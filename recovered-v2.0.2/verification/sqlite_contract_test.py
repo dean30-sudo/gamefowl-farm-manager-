@@ -92,8 +92,6 @@ class SchemaContractTests(unittest.TestCase):
         self.insert_movement(db, 'receipt', 'GOODS_RECEIPT', 20.0, 'owner')
         self.insert_movement(db, 'usage1', 'VACCINATION_USAGE', -4.0, 'handler')
         self.insert_movement(db, 'usage2', 'VACCINATION_USAGE', -4.0, 'handler')
-        self.insert_movement(db, 'inbound1', 'REVERSAL_INBOUND', 4.0, 'handler')
-        self.insert_movement(db, 'inbound2', 'REVERSAL_INBOUND', 4.1, 'handler')
 
     @staticmethod
     def insert_movement(db, movement_id, movement_type, quantity, actor):
@@ -170,31 +168,27 @@ class SchemaContractTests(unittest.TestCase):
         )
         self.assertEqual(db.execute("SELECT case_state FROM bird_correction_cases WHERE case_id='case-deceased'").fetchone()[0], 'APPROVED')
 
-    def test_c10_reversal_quantity_roles_and_three_person_boundary(self):
+    def test_c10_reversal_fails_closed_without_verified_physical_identity(self):
         db = self.db_v2()
         self.seed_c10(db)
-        # Exact equality to the original eligible usage is permitted.
-        db.execute(
-            "INSERT INTO stock_reversal_requests VALUES('r1','f','usage1',4.0,'handler','owner','manager','inbound1','exact cap','now')"
+
+        # The current offline app cannot prove three distinct humans or durable physical verification.
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_movement(db, 'inbound1', 'REVERSAL_INBOUND', 4.0, 'handler')
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.execute(
+                "INSERT INTO stock_reversal_requests VALUES('r1','f','usage1',4.0,'handler','owner','manager','inbound1','physical proof unavailable','now')"
+            )
+
+        self.assertEqual(
+            db.execute("SELECT COUNT(*) FROM stock_reversal_requests").fetchone()[0],
+            0,
         )
-        with self.assertRaises(sqlite3.IntegrityError):
-            db.execute("UPDATE stock_reversal_requests SET reason='edit' WHERE reversal_id='r1'")
-        # A quantity above the original outbound usage is rejected even with a matching inbound row.
-        with self.assertRaises(sqlite3.IntegrityError):
-            db.execute(
-                "INSERT INTO stock_reversal_requests VALUES('r2','f','usage2',4.1,'handler','owner','manager','inbound2','over cap','now')"
-            )
-        # A non-manager/non-owner cannot approve, although all three people are distinct and active.
-        with self.assertRaises(sqlite3.IntegrityError):
-            db.execute(
-                "INSERT INTO stock_reversal_requests VALUES('r3','f','usage2',4.0,'handler','witness','manager','inbound1','wrong role','now')"
-            )
-        # Actor and approver must be distinct (also covered by the table CHECK constraint).
-        with self.assertRaises(sqlite3.IntegrityError):
-            db.execute(
-                "INSERT INTO stock_reversal_requests VALUES('r4','f','usage2',4.0,'handler','handler','manager','inbound1','same person','now')"
-            )
-        self.assertEqual(db.execute("SELECT COUNT(*) FROM stock_reversal_requests").fetchone()[0], 1)
+        self.assertEqual(
+            db.execute("SELECT COUNT(*) FROM inventory_stock_movements WHERE movement_type='REVERSAL_INBOUND'").fetchone()[0],
+            0,
+        )
 
     def test_legacy_per_egg_migration_guard_is_non_destructive(self):
         db = sqlite3.connect(':memory:')
