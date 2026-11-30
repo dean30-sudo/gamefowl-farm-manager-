@@ -1,59 +1,56 @@
 # GFM Source Recovery Follow-up — 2026-12-01
 
 ## Objective
-Continue the v2.0.2 source recovery using the already-present Dropbox artifacts, without asking the owner to upload the same files again and without changing application source prematurely.
+Correct the earlier recovery status using Dropbox's connected content-extraction capability. Do not ask the owner to upload the same archives again.
 
-## Actions performed
-- Re-listed `/Gamefowl Farm/GFM2.0.2/` and confirmed the two ZIP files remain present:
-  - `GFM_v2.0 (1).zip` — 192,244 bytes
-  - `GFM_v2.0 (2).zip` — 88,005 bytes
-- Re-listed `/Gamefowl Farm/GFM2.0.2/AI_Studio_Handoff/`.
-- Read the SHA256 sidecar, source inventory, final transfer status, verified transfer manifest, schema migration contract, verified test report, and Gradle build log.
-- Created temporary Dropbox download URLs for the two ZIPs. The isolated build/container runtime could not resolve Dropbox download hostnames (`Temporary failure in name resolution`), so no ZIP bytes were downloaded, extracted, or hashed in this runtime.
-- Read back selected text source files directly from Dropbox.
+## Verified Dropbox source
+- Folder: `/Gamefowl Farm/GFM2.0.2/`
+- Source archive: `GFM_v2.0 (1).zip` — 192,244 bytes.
+- Evidence archive: `GFM_v2.0 (2).zip` — 88,005 bytes.
+- Dropbox `fetch` successfully extracted readable text from both ZIP files. A direct external download of the binary ZIP was not required for source-text inspection.
+- The source ZIP extraction exposes 48 package paths.
+- The existing GitHub recovery branch `recovery/gfm-v2.0.2-source` already contains 47 staged UTF-8 text files under `recovered-v2.0.2/`.
+- Binary `gradle/wrapper/gradle-wrapper.jar` cannot be reconstructed from the text extraction output.
+- The extracted `AndroidManifest.xml` is lossy because the extraction service strips XML markup. It must not be used as a valid build manifest. The standalone `strings.xml` and `themes.xml` copies were restored separately.
+- The Dropbox checksum sidecar records SHA-256 `2a75758502bdef8657b723c6feb4c1c578dda8bcf7f830b56f143d5a11e68b6d` for a file named `GFM_v2.0.2_Repaired_source.zip`, but the visible Dropbox filename differs. The raw ZIP bytes were not downloaded, so this SHA-256 has not been independently recomputed.
 
-## New source evidence read back
-The incomplete handoff does contain usable text copies of several architectural components:
-- `GfmDaos.kt` (23,548 bytes): DAO interfaces for core farm/person/session, birds and status correction, breeding/parentage, hatch, and other feature data.
-- `HomeViewModel.kt` (10,172 bytes): Hilt ViewModel combining session, farm, bird, breeding, hatch, health, and inventory repository flows into a `HomeUiState`.
-- `AppNavGraph.kt` (5,289 bytes): Navigation Compose graph wiring Home, Birds, Breeding, Hatch, More, Health, Inventory, and Reports routes.
-- `001_v2_0_0_to_v2_0_1_triggers.sql` (9,028 bytes): SQL migration trigger definitions covering C-07 correction review, lineage, breeding/parentage, hatch count guards, health subject XOR, and positive feeding quantities.
-- The Gradle build log records `BUILD SUCCESSFUL`, production Kotlin + Room KSP compilation, Android test source compilation, and debug APK assembly for the separate repaired v2.0.2 work copy.
+## Direct Dropbox ↔ GitHub content comparison
+The following seven critical text files were fetched independently from Dropbox's ZIP content extraction and from the GitHub recovery branch. Their content matched exactly after removing only trailing extraction newlines:
+1. `GfmDatabase.kt` — 35,930 characters.
+2. `GfmEntities.kt` — 43,275 characters.
+3. `GfmRepositories.kt` — 70,486 characters.
+4. `HatchScreen.kt` — 49,609 characters.
+5. `gfm_schema_v2.sql` — 44,763 characters.
+6. Room schema `2.json` — 146,540 characters.
+7. `REPAIR_VERIFICATION.md` — 7,807 characters.
 
-This is meaningful additional architectural evidence, but it does not make the text handoff complete. The core Room database, entities, repositories, canonical v2/v3 SQL assets, schema snapshots, and six major feature screens remain listed as missing by the transfer status document. Five transferred files remain explicitly marked inexact and unsafe to use.
+This is strong direct evidence that the recovered GitHub text files match the Dropbox source extraction for these critical components. It is not a raw ZIP checksum verification.
 
-## Important archive identity discrepancy
-The Dropbox folder contains files named `GFM_v2.0 (1).zip` and `GFM_v2.0 (2).zip`, while `SHA256SUMS.txt` records expected checksums for differently named files:
-- `GFM_v2.0.2_Repaired_source.zip`
-- `GFM_v2.0.2_build_evidence.zip`
-- `GFM_v2.0.2_debug.apk`
+## Recovery branch
+- Branch: `recovery/gfm-v2.0.2-source`
+- Existing head at time of inspection: `25860d05e11af5cfd56b9b576ace51fdd8154814`
+- Recovered source root: `recovered-v2.0.2/`
+- This remains an isolated source snapshot. It has not been merged into the incomplete integration scaffold or default branch.
 
-The Dropbox download-link response also returned Dropbox content hashes, which are not substitutes for the SHA-256 values in the sidecar. Since the ZIP bytes could not be fetched in this runtime, archive identity remains unverified. Do not assume the two ZIPs are the repaired source/evidence archives solely from their folder location.
+## Remaining recovery limitations
+- The binary Gradle wrapper JAR still needs byte-preserving recovery or a trusted official replacement.
+- The staged Android manifest is lossy and must be restored from a byte-preserving source or verified standalone source.
+- The raw archive SHA-256 is not independently verified.
+- Historical build/test reports belong to the repaired v2.0.2 work copy; this recovery branch has not been rebuilt in the current runtime.
+- Android device runtime, Room migration execution on device, UI/accessibility, Burmese localization completeness, and backup/restore acceptance remain unverified.
 
-## Current conclusion
-**Recovery is partially advanced, but complete source recovery is still BLOCKED.**
+## Actions completed
+- Listed the Dropbox source and handoff folders.
+- Used Dropbox `fetch` directly on both existing ZIPs and inspected the extracted content.
+- Confirmed the recovered GitHub branch and inspected its source inventory.
+- Compared seven critical Dropbox/GitHub files; all seven matched exactly.
+- No Dropbox originals were modified.
+- No source was merged into the integration branch or default branch.
+- No APK was built and no device test was run in this follow-up.
 
-Verified:
-- The Dropbox ZIPs and text handoff exist.
-- Several significant Kotlin/SQL source files can be read back from Dropbox.
-- The separate repaired v2.0.2 work-copy reports a successful debug build and 14/14 Python SQLite contract probes.
+## Corrected status
+**Source text recovery: COMPLETE for the 47 staged UTF-8 files.**
+**Binary/manifest recovery and raw archive checksum verification: OUTSTANDING.**
+**Architecture repair, build validation and device verification: NOT YET COMPLETE.**
 
-Not verified:
-- That either ZIP is the exact repaired source archive named in the SHA256 sidecar.
-- The ZIP SHA-256 values.
-- The missing Room database/entities/repositories/schema and six feature-screen source files.
-- That the current GitHub integration branch builds or is equivalent to the repaired v2.0.2 work copy.
-- Android device/runtime migration and UI tests.
-
-## Recommended next steps
-1. Use a byte-preserving Dropbox download route that is reachable from a network-enabled environment; download the two existing ZIPs without modifying the Dropbox originals.
-2. Compute SHA-256 locally and identify each archive by its actual contents before extraction.
-3. If the existing ZIPs are not the repaired source archive, recover that exact archive from the original build workspace or delivery location.
-4. Extract to an isolated workspace; inventory and compare all files before any port.
-5. Keep the GitHub integration branch unchanged until the complete Room graph and schema history are verified.
-
-## Change safety
-- No Dropbox files were changed, moved, deleted, copied, restored, or shared.
-- No GitHub application source files were changed.
-- No APK was rebuilt in this runtime.
-- This document records recovery evidence and limitations only.
+The previous statement that complete source recovery was blocked because Dropbox ZIP download DNS failed was incorrect: Dropbox's connected text-extraction capability was sufficient to recover and verify the text source content.
