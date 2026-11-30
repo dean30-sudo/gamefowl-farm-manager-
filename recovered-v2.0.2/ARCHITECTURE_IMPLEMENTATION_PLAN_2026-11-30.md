@@ -98,10 +98,13 @@ Use Cases should delegate persistence to repositories, validate domain invariant
 ## Sequenced execution
 
 ### Phase A — Make the recovered source buildable
-- Restore the original Android manifest and Gradle wrapper JAR through a byte-preserving route.
-- Reconcile the source archive and staged text files with checksums.
-- Establish the recovered v2 source as the active project root on a dedicated branch.
-- Build before any architectural refactor.
+- [x] Recover the 47 staged UTF-8 source/project files through Dropbox content extraction and compare critical source files with the recovered GitHub snapshot.
+- [x] Restore the official Gradle 8.13.0 wrapper JAR from upstream Gradle tag v8.13.0; verify its Git blob SHA against upstream.
+- [x] Set the Linux `gradlew` script to executable mode 100755.
+- [x] Reconstruct a valid Android manifest from verified application/activity/resources; XML parsing passes, but byte-for-byte equivalence to the original is not proven.
+- [x] Establish the recovered and hardened v2.0.2 source as the active Gradle project root on isolated branch `integration/gfm-v2.0.2-active-root`.
+- [ ] Obtain a build-capable environment with Gradle 8.13 and Android SDK API 36, then run a clean build on this exact branch.
+- [ ] Verify the manifest against the original APK/source and independently recompute the raw source archive SHA-256.
 
 ### Phase B — Safety fixes and baseline tests
 - Keep the feeding UI correction and C-10 fail-closed changes.
@@ -130,4 +133,4 @@ Use Cases should delegate persistence to repositories, validate domain invariant
 - Release signing remains user-controlled; do not create or expose signing secrets.
 
 ## Current readiness
-**Not build-ready.** The recovery/implementation branch is for source review and hardening only. The original manifest and wrapper JAR are missing from the text-extracted copy, and the source is not yet integrated at the repository's active Gradle root. No build or device verification has been performed on this branch.
+**Integrated as an isolated active-root candidate, but not yet build-verified.** The official Gradle 8.13.0 wrapper JAR is restored and the recovered v2.0.2 source is now at the Gradle project root on `integration/gfm-v2.0.2-active-root`. The Android manifest is a clearly labelled valid reconstruction, not a byte-for-byte recovery. No clean build, Room/KSP compile, instrumentation run, APK build or device verification has been performed on this exact branch.
