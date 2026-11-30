@@ -1,44 +1,32 @@
 package com.dean.gamefowlmanager.domain.policy
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class GfmV1InvariantRulesTest {
     private val rules = GfmV1InvariantRules
 
     @Test fun hatchAssignmentAcceptsExactCapacityBoundary() {
-        val result = rules.validateHatchAssignment(
-            quantity = 20,
-            availableCapacity = 20,
-            cycleStatus = rules.CycleStatus.ACTIVE,
-        )
+        val result = rules.validateHatchAssignment(20, 20, rules.CycleStatus.ACTIVE)
         assertTrue(result.valid)
     }
 
     @Test fun hatchAssignmentRejectsCapacityPlusOne() {
-        val result = rules.validateHatchAssignment(
-            quantity = 21,
-            availableCapacity = 20,
-            cycleStatus = rules.CycleStatus.ACTIVE,
-        )
+        val result = rules.validateHatchAssignment(21, 20, rules.CycleStatus.ACTIVE)
         assertEquals("HATCH_CAPACITY_EXCEEDED", result.code)
     }
 
     @Test fun hatchAssignmentRejectsCompletedCycle() {
-        val result = rules.validateHatchAssignment(
-            quantity = 1,
-            availableCapacity = 20,
-            cycleStatus = rules.CycleStatus.COMPLETED,
-        )
+        val result = rules.validateHatchAssignment(1, 20, rules.CycleStatus.COMPLETED)
         assertEquals("HATCH_CYCLE_NOT_ASSIGNABLE", result.code)
     }
 
     @Test fun hatchOutcomesCannotExceedAssignment() {
         val result = rules.validateHatchOutcomes(
-            assignedQuantity = 10,
-            outcomes = rules.HatchOutcomes(
+            10,
+            rules.HatchOutcomes(
                 mapOf(
                     rules.HatchOutcomeCategory.HATCHED to 8,
                     rules.HatchOutcomeCategory.INFERTILE to 3,
@@ -50,8 +38,8 @@ class GfmV1InvariantRulesTest {
 
     @Test fun hatchOutcomesRejectNegativeCounts() {
         val result = rules.validateHatchOutcomes(
-            assignedQuantity = 10,
-            outcomes = rules.HatchOutcomes(mapOf(rules.HatchOutcomeCategory.HATCHED to -1)),
+            10,
+            rules.HatchOutcomes(mapOf(rules.HatchOutcomeCategory.HATCHED to -1)),
         )
         assertEquals("HATCH_OUTCOME_NEGATIVE", result.code)
     }
@@ -69,7 +57,7 @@ class GfmV1InvariantRulesTest {
     @Test fun stockIssueCannotExceedCurrentBalance() {
         val result = rules.validateNewStockMovement(
             rules.StockMovement("3", "feed", rules.MovementDirection.OUT, 66),
-            currentBalance = 65,
+            65,
         )
         assertEquals("STOCK_INSUFFICIENT_BALANCE", result.code)
     }
@@ -96,5 +84,22 @@ class GfmV1InvariantRulesTest {
         )
         assertFalse(result.valid)
         assertEquals("C10_RESTRICTED_REVERSAL_DISABLED", result.code)
+    }
+
+    @Test fun restrictedReversalRejectsDuplicateActorIds() {
+        val result = rules.authorizeRestrictedReversal(
+            rules.ReversalAuthorization(
+                requesterId = "same",
+                approverId = "same",
+                verifierId = "third",
+                requesterRole = rules.ActorRole.FARM_OWNER,
+                approverRole = rules.ActorRole.MANAGER,
+                verifierRole = rules.ActorRole.MANAGER,
+                physicalVerificationEvidenceId = "evidence-1",
+                distinctHumanSeparationVerified = true,
+                enforcementAvailable = true,
+            ),
+        )
+        assertEquals("C10_ACTORS_NOT_DISTINCT", result.code)
     }
 }
