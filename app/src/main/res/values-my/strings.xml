@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Gamefowl Farm Manager</string>
+    <string name="home_eyebrow">ခြံလုပ်ငန်း စီမံခန့်ခွဲမှု</string>
+    <string name="home_title">သင့်ခြံလုပ်ငန်းကို စနစ်တကျ စီမံပါ။</string>
+    <string name="home_subtitle">ခြံမှတ်တမ်းများအတွက် အင်တာနက်မလိုသော ကိုယ်ပိုင်လုပ်ငန်းခွင်။</string>
+    <string name="foundation_label">အခြေခံတည်ဆောက်မှု</string>
+    <string name="foundation_message">အက်ပ်၏ အခြေခံမျက်နှာပြင်ကို ပြင်ဆင်ထားပါသည်။ အတည်ပြုထားသော ဒေတာဘေ့စ်နှင့် Repository များ ပေါင်းစည်းပြီးမှသာ အမှန်တကယ် ခြံစာရင်းအင်းများကို ပြသပါမည်။ နမူနာကိန်းဂဏန်းများကို မသုံးထားပါ။</string>
+    <string name="feature_not_implemented">ဤလုပ်ဆောင်ချက်၏ အခြေခံဖွဲ့စည်းပုံကိုသာ ပြင်ဆင်ထားပြီး အကောင်အထည်မဖော်ရသေးပါ။ ဤ build တွင် မှတ်တမ်းအသစ် မဖန်တီးပါ။</string>
+</resources>
