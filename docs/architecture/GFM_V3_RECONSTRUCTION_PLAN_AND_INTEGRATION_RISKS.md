@@ -31,7 +31,7 @@ The Dropbox handoff's `DOCS__SCHEMA_MIGRATION_CONTRACT.md` describes a v3 contra
 - Reported Python SQLite suite: 14/14.
 - Reported Room/schema and Android instrumentation sources compiled, but actual Room fresh-create/migration execution was not performed on an emulator/device.
 
-The handoff's `SOURCE__tools__generate_v3_contract.py` was directly inspected. It reads v2 SQL and `GfmDatabase.kt`, applies text-block replacements, derives the app-owned trigger/view refresh list, checks SQL/Kotlin inventory equality, and writes v3 SQL.
+**Cross-check completed in this session:** the uploaded local v2 SQL asset hashes to `8ffd887a976a4075a7f2d3ee25528451f94b5e9ff8b6c71c20647f8afc2955aa`, exactly matching the v2 SQL hash in the handoff. Its measured inventory is 1,036 lines, 41 triggers, and 3 views. This establishes that the local v2 SQL asset is the same byte-level input claimed by the handoff; it does not establish that all Kotlin/Room source files are identical.\n\nThe handoff's `SOURCE__tools__generate_v3_contract.py` was directly inspected. It reads v2 SQL and `GfmDatabase.kt`, applies text-block replacements, derives the app-owned trigger/view refresh list, checks SQL/Kotlin inventory equality, and writes v3 SQL.
 
 **Important provenance limitation:** The generator source is available as extracted Dropbox text, but the complete exact v3 Room database/entities/repository source and schema snapshots are not available as a verified coherent source set. The v3 output hash and test claims are therefore historical handoff claims, not a fresh local reproduction.
 
