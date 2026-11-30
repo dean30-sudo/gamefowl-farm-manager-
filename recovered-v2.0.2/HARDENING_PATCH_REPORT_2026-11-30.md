@@ -43,16 +43,19 @@ Seven additional critical files were separately compared in the source-recovery 
 
 ## Verification performed
 - Read back all six changed source/test files from the implementation branch.
+- Retrieved the official Gradle 8.13.0 wrapper JAR from the upstream Gradle repository, added it as a binary Git blob, and re-fetched it in base64 to confirm its Git blob SHA and base64 content match upstream exactly.
+- Set the Linux `gradlew` script's Git mode to executable (`100755`).
+- Updated the recovery-artifact status document to distinguish the restored wrapper JAR from the still-reconstructed manifest.
 - Static checks confirm the old ID-only C-10 trigger body is absent and the new inbound/request guards are present.
 - A separate minimal SQLite smoke test executed the two new trigger definitions: both prohibited insert operations raised `sqlite3.IntegrityError`, and both affected tables remained at zero new rows.
 - The updated full SQLite contract test suite was **not run** in this environment.
 - No Gradle build, Room/KSP compile, Android instrumentation test, APK build, or device test was run on this branch.
 
 ## Outstanding build blockers
-- The Dropbox text extraction cannot provide binary `gradle-wrapper.jar`.
-- The ZIP text extractor stripped XML markup from `AndroidManifest.xml`. The lossy extracted copy was removed and a clearly labelled reconstructed manifest was added; it parses as XML, but it is not byte-for-byte verified against the original and must be reviewed before release.
+- The original ZIP's `AndroidManifest.xml` was stripped by text extraction. The lossy copy was replaced by a clearly labelled reconstructed manifest. It is valid XML and references the verified Application class, Activity, app-name string and theme, but it is not byte-for-byte verified against the original and must be reviewed before release.
+- The official Gradle 8.13.0 wrapper JAR has now been restored from the upstream `gradle/gradle` repository tag `v8.13.0`. Its Git blob SHA `9bbc975c742b298b441bfb90dbc124400a3751b9` matches the upstream blob exactly. `gradlew` has Git executable mode `100755`.
 - The recovered source is still isolated under a subdirectory; it has not been integrated as the repository root.
-- The local audit runtime has Java 21 but no Gradle executable, Android SDK or ADB, so it cannot perform an Android build or device test.
+- The local audit runtime has Java 21 but no Gradle executable or Android SDK/ADB. The wrapper still needs to download the Gradle distribution, and this runtime cannot resolve external DNS; therefore no Android build/device test was run.
 - No clean build or runtime verification has been produced for this branch.
 
 ## Remaining architecture/product work
