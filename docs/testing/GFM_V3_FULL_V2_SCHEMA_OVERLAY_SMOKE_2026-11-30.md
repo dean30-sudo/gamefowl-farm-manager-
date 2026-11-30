@@ -25,7 +25,7 @@ Validate the proposed v3 C-07 and C-10 trigger overlay against the actual recove
 - Confirmed `PRAGMA foreign_key_check` returns no violations after the C-07 operation.
 
 ## Result
-<badge>PASS</badge> C-07 database-owned successor creation and C-10 inbound fail-closed guard worked against the full recovered v2 SQL schema.
+**PASS** — C-07 database-owned successor creation and C-10 inbound fail-closed guard worked against the full recovered v2 SQL schema.
 
 ## Scope limitation
 This is a SQLite SQL-overlay smoke test. It does not validate Room's generated schema identity hash, the Kotlin migration class compilation, the complete DAO/repository graph, or Android device execution. The C-10 request-table guard is present in the overlay and has a dedicated minimal-schema test; the full-schema smoke above exercises the earlier inbound movement guard because the legacy repository creates that movement first inside its transaction.
