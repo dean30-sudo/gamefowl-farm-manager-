@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">Gamefowl Farm Manager</string>
+    <string name="nav_home">ပင်မ</string>
+    <string name="nav_birds">ကြက်များ</string>
+    <string name="nav_breeding">မျိုးဖောက်</string>
+    <string name="nav_hatch">သားဖောက်</string>
+    <string name="nav_more">အခြား</string>
+    <string name="dashboard_eyebrow">ခြံအခြေအနေ</string>
+    <string name="home_welcome">သင့်ခြံ၏ အခြေအနေအကျဉ်း</string>
+    <string name="home_headline">ခြံစီမံခန့်ခွဲမှုကို ပိုမိုလွယ်ကူစေမည်။</string>
+    <string name="home_description">ကြက်မှတ်တမ်း၊ မျိုးဖောက်မှု၊ သားဖောက်မှုနှင့် နေ့စဉ်လုပ်ငန်းများကို တစ်နေရာတည်းတွင် စီမံပါ။</string>
+    <string name="offline_ready">အင်တာနက်မရှိဘဲ အသုံးပြုနိုင်ရန် ဒီဇိုင်းပြုလုပ်ထားသည်</string>
+    <string name="overview_title">ခြံအကျဉ်းချုပ်</string>
+    <string name="overview_subtitle">ခြံမှတ်တမ်းများ ထည့်သွင်းပြီးပါက လက်ရှိစာရင်းများကို ပြသပါမည်။</string>
+    <string name="metric_birds">ကြက်အရေအတွက်</string>
+    <string name="metric_active_pairs">လက်ရှိအတွဲများ</string>
+    <string name="metric_hatch_batches">သားဖောက်အသုတ်များ</string>
+    <string name="metric_stock_alerts">ပစ္စည်းသတိပေးချက်</string>
+    <string name="getting_started">ခြံမှတ်တမ်း စတင်ထည့်သွင်းပါ</string>
+    <string name="getting_started_body">ခြံမှတ်တမ်းမှန်ကန်စွာ စုဆောင်းနိုင်ရန် ပထမဆုံးကြက်တစ်ကောင်ကို စတင်ထည့်သွင်းပါ။ နမူနာကိန်းဂဏန်းများ မပြသဘဲ သင့်မှတ်တမ်းများကိုသာ အသုံးပြုပါမည်။</string>
+    <string name="birds_title">ကြက်စာရင်း</string>
+    <string name="birds_empty">ပထမဆုံးကြက်ကို ထည့်သွင်းပြီးပါက ကြက်စာရင်းကို ဤနေရာတွင် ပြသပါမည်။</string>
+    <string name="breeding_title">မျိုးဖောက်မှု</string>
+    <string name="breeding_empty">မျိုးဖောက်အတွဲများနှင့် လုပ်ဆောင်မှုမှတ်တမ်းများကို ဤနေရာတွင် ပြသပါမည်။</string>
+    <string name="hatch_title">သားဖောက်မှု</string>
+    <string name="hatch_empty">ဥဖောက်စက်ဝန်း၊ ခွဲဝေမှုနှင့် ရလဒ်များကို ဤနေရာတွင် ပြသပါမည်။</string>
+    <string name="more_health">ကျန်းမာရေးနှင့် ကာကွယ်ဆေး</string>
+    <string name="more_feeding">အစာကျွေးမှတ်တမ်း</string>
+    <string name="more_inventory">ပစ္စည်းနှင့် လက်ကျန်စာရင်း</string>
+    <string name="more_reports">အစီရင်ခံစာများ</string>
+    <string name="more_settings">ဆက်တင်များ</string>
+    <string name="more_backup">အရန်သိမ်းခြင်းနှင့် ပြန်လည်ရယူခြင်း</string>
+</resources>
