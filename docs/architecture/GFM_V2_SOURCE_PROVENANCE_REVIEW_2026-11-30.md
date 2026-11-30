@@ -10,8 +10,8 @@ Reconcile the current integration scaffold with the owner-provided repaired v2.0
 - `GFM_v2.0 (2).zip` — 88,005 bytes.
 - Dropbox `fetch` successfully extracts readable text content from both ZIP files. A raw binary download is not necessary to inspect and recover the UTF-8 source files.
 - Source ZIP text extraction exposes 48 package paths. The dedicated GitHub recovery branch already stages 47 UTF-8 text files under `recovered-v2.0.2/`.
-- The binary `gradle/wrapper/gradle-wrapper.jar` cannot be reconstructed from text extraction.
-- The source ZIP's AndroidManifest.xml is lossy in the extraction output because XML markup is stripped. The implementation branch contains a clearly labelled reconstructed manifest; it is not byte-for-byte verified.
+- The binary `gradle/wrapper/gradle-wrapper.jar` cannot be reconstructed from text extraction. It has since been restored from official Gradle repository tag `v8.13.0` on the hardening/active-root branches; its Git blob SHA `9bbc975c742b298b441bfb90dbc124400a3751b9` matches upstream exactly. The Linux `gradlew` mode is `100755`.
+- The source ZIP's AndroidManifest.xml is lossy in the extraction output because XML markup is stripped. The hardening/active-root branches contain a clearly labelled reconstructed manifest that passes XML parsing and references the verified application/activity/resources; it is not byte-for-byte verified.
 - The sidecar records SHA-256 `2a75758502bdef8657b723c6feb4c1c578dda8bcf7f830b56f143d5a11e68b6d` for `GFM_v2.0.2_Repaired_source.zip`. The Dropbox display filename differs, and raw ZIP bytes were not obtained, so the raw archive checksum is not independently verified.
 
 ## Dropbox ↔ GitHub source comparison
@@ -41,7 +41,7 @@ The repaired v2.0.2 handover reports Gradle 8.13 build/Kotlin+Room KSP compile a
 ## Corrected conclusion
 **Source text recovery is complete for the 47 staged UTF-8 files.** The earlier statement that source recovery was blocked by Dropbox download DNS was incorrect: Dropbox's connected content-extraction tool was sufficient to retrieve and inspect the text source.
 
-**Outstanding:** raw archive SHA-256 verification; byte-preserving recovery of the wrapper JAR; validation/recovery of the original manifest; fresh build and device testing; and remaining architecture/product hardening.
+**Outstanding:** raw archive SHA-256 verification; byte-for-byte validation/recovery of the original manifest; fresh build and device testing on `integration/gfm-v2.0.2-active-root`; and remaining architecture/product hardening. The official Gradle wrapper JAR is restored.
 
 ## Actions completed
 - Re-listed Dropbox source and handoff folders.
