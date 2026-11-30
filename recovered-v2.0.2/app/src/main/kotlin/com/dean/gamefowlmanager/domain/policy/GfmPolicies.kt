@@ -59,6 +59,7 @@ sealed class PolicyViolation(message: String) : IllegalStateException(message) {
     class Po06DistinctParentsRequired : PolicyViolation("PO-06: Pairing requires two distinct birds (one Sire and one Dam).")
     class HealthClosedVoidedReopenBlocked : PolicyViolation("Health: CLOSED and VOIDED cases cannot be reopened automatically.")
     class C10ThreePersonSeparationRequired : PolicyViolation("C-10: Actor, Approver, and Physical Verifier must be three distinct people.")
+    class C10PhysicalVerificationUnavailable : PolicyViolation("C-10: Stock reversals are disabled until distinct human identities and durable physical verification can be proven.")
     class C10UnauthorizedApprover : PolicyViolation("C-10: Approver must be an active FARM_OWNER or MANAGER.")
     class C10ReversalCapOrTypeViolation : PolicyViolation("C-10: Reversal must reference an eligible movement and stay within original quantity.")
     class C10DuplicateReversalBlocked : PolicyViolation("C-10: Original movement has already been reversed.")
@@ -141,6 +142,7 @@ object GfmBusinessRules {
      * - Eligible movement type (VACCINATION_USAGE) and finite reversedQty in (0, abs(originalDelta)]
      * - No duplicate reversal
      */
+    @Suppress("UNUSED_PARAMETER")
     fun validateStockReversal(
         actorPersonId: String,
         approverPersonId: String,
@@ -152,26 +154,9 @@ object GfmBusinessRules {
         reversedQuantity: Double,
         alreadyReversed: Boolean
     ) {
-        if (alreadyReversed) {
-            throw PolicyViolation.C10DuplicateReversalBlocked()
-        }
-        val distinctIds = setOf(actorPersonId, approverPersonId, verifierPersonId)
-        if (distinctIds.size != 3) {
-            throw PolicyViolation.C10ThreePersonSeparationRequired()
-        }
-        val authorizedRole = approverRole == FarmRole.FARM_OWNER || approverRole == FarmRole.MANAGER
-        if (!approverActive || !authorizedRole) {
-            throw PolicyViolation.C10UnauthorizedApprover()
-        }
-        if (!originalQuantityDelta.isFinite() ||
-            !reversedQuantity.isFinite() ||
-            originalType != StockMovementType.VACCINATION_USAGE ||
-            originalQuantityDelta >= 0.0 ||
-            reversedQuantity <= 0.0 ||
-            reversedQuantity > kotlin.math.abs(originalQuantityDelta)
-        ) {
-            throw PolicyViolation.C10ReversalCapOrTypeViolation()
-        }
+        // Unique account/person IDs do not prove three distinct human participants.
+        // Fail closed until durable independent physical verification is implemented.
+        throw PolicyViolation.C10PhysicalVerificationUnavailable()
     }
 
 
