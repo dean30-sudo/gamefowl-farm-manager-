@@ -516,62 +516,21 @@ object GfmSchemaContract {
                 SELECT RAISE(ABORT, 'Inventory ledger rule: lot balance cannot drop below zero');
             END;
             """.trimIndent(),
+            "DROP TRIGGER IF EXISTS trg_c10_reversal_validation",
+            "DROP TRIGGER IF EXISTS trg_c10_reversal_inbound_disabled",
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_c10_reversal_inbound_disabled
+            BEFORE INSERT ON inventory_stock_movements
+            WHEN NEW.movement_type = 'REVERSAL_INBOUND'
+            BEGIN
+                SELECT RAISE(ABORT, 'C-10 disabled: verified distinct human identities and durable physical verification are not available');
+            END;
+            """.trimIndent(),
             """
             CREATE TRIGGER IF NOT EXISTS trg_c10_reversal_validation
             BEFORE INSERT ON stock_reversal_requests
             BEGIN
-                SELECT CASE
-                    WHEN NEW.actor_person_id = NEW.approver_person_id
-                      OR NEW.actor_person_id = NEW.verifier_person_id
-                      OR NEW.approver_person_id = NEW.verifier_person_id THEN
-                        RAISE(ABORT, 'C-10 violation: actor, approver, and verifier must be three distinct people')
-                    WHEN NOT EXISTS (
-                        SELECT 1 FROM farm_person_links fpl
-                        WHERE fpl.farm_id = NEW.farm_id
-                          AND fpl.person_id = NEW.actor_person_id
-                          AND fpl.is_active = 1
-                    ) THEN
-                        RAISE(ABORT, 'C-10 violation: actor must be an active farm member')
-                    WHEN NOT EXISTS (
-                        SELECT 1 FROM farm_person_links fpl
-                        WHERE fpl.farm_id = NEW.farm_id
-                          AND fpl.person_id = NEW.verifier_person_id
-                          AND fpl.is_active = 1
-                    ) THEN
-                        RAISE(ABORT, 'C-10 violation: verifier must be an active farm member')
-                    WHEN NOT EXISTS (
-                        SELECT 1 FROM farm_person_links fpl
-                        WHERE fpl.farm_id = NEW.farm_id
-                          AND fpl.person_id = NEW.approver_person_id
-                          AND fpl.role IN ('FARM_OWNER', 'MANAGER')
-                          AND fpl.is_active = 1
-                    ) THEN
-                        RAISE(ABORT, 'C-10 violation: approver must be active FARM_OWNER or MANAGER')
-                    WHEN NOT EXISTS (
-                        SELECT 1 FROM inventory_stock_movements m
-                        WHERE m.farm_id = NEW.farm_id
-                          AND m.movement_id = NEW.original_movement_id
-                          AND m.movement_type IN ('VACCINATION_USAGE')
-                          AND m.quantity_delta < 0.0
-                          AND NEW.reversed_quantity > 0.0
-                          AND NEW.reversed_quantity <= ABS(m.quantity_delta)
-                    ) THEN
-                        RAISE(ABORT, 'C-10 violation: reversal requires eligible outbound movement and quantity within original cap')
-                    WHEN NOT EXISTS (
-                        SELECT 1
-                        FROM inventory_stock_movements orig
-                        JOIN inventory_stock_movements inb
-                          ON inb.farm_id = orig.farm_id
-                         AND inb.item_id = orig.item_id
-                         AND inb.lot_id = orig.lot_id
-                        WHERE orig.farm_id = NEW.farm_id
-                          AND orig.movement_id = NEW.original_movement_id
-                          AND inb.movement_id = NEW.inbound_movement_id
-                          AND inb.movement_type = 'REVERSAL_INBOUND'
-                          AND ABS(inb.quantity_delta - NEW.reversed_quantity) < 0.000001
-                    ) THEN
-                        RAISE(ABORT, 'C-10 violation: paired inbound movement must be REVERSAL_INBOUND matching item, lot, and reversed_quantity')
-                END;
+                SELECT RAISE(ABORT, 'C-10 disabled: stock reversal requires verified distinct human identities and durable physical verification');
             END;
             """.trimIndent(),
             """
