@@ -42,8 +42,9 @@ Historical reversal rows are not deleted or rewritten. The new guards prevent ne
 
 ## Outstanding build blockers
 - The Dropbox text extraction cannot provide binary `gradle-wrapper.jar`.
-- The ZIP text extractor stripped XML markup from `AndroidManifest.xml`; that staged manifest is invalid and must be restored from a byte-preserving source or reconstructed and independently reviewed before build.
+- The ZIP text extractor stripped XML markup from `AndroidManifest.xml`; the invalid extracted manifest was deleted from this implementation branch. Restore the exact original manifest through a byte-preserving source or create a clearly labelled reconstruction and review it before build.
 - The recovered source is still isolated under a subdirectory; it has not been integrated as the repository root.
+- The local audit runtime has Java 21 but no Gradle executable, Android SDK or ADB, so it cannot perform an Android build or device test.
 - No clean build or runtime verification has been produced for this branch.
 
 ## Remaining architecture/product work
