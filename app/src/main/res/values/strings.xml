@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Gamefowl Farm Manager</string>
+    <string name="home_eyebrow">FARM OPERATIONS</string>
+    <string name="home_title">Your farm, clearly managed.</string>
+    <string name="home_subtitle">A private, offline workspace for your farm records.</string>
+    <string name="foundation_label">Foundation build</string>
+    <string name="foundation_message">The application shell is ready. Live farm metrics will appear only after the approved local database and repositories are integrated. No sample figures are shown.</string>
+    <string name="feature_not_implemented">This feature is scaffolded but not implemented yet. No records are created or modified in this foundation build.</string>
+</resources>
