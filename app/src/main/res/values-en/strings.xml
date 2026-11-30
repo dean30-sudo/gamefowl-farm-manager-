@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">Gamefowl Farm Manager</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_birds">Birds</string>
+    <string name="nav_breeding">Breeding</string>
+    <string name="nav_hatch">Hatch</string>
+    <string name="nav_more">More</string>
+    <string name="dashboard_eyebrow">FARM OVERVIEW</string>
+    <string name="home_welcome">YOUR FARM, AT A GLANCE</string>
+    <string name="home_headline">A calmer way to manage your farm.</string>
+    <string name="home_description">Keep bird records, breeding, hatch cycles and daily operations organised in one place.</string>
+    <string name="offline_ready">Designed for offline use</string>
+    <string name="overview_title">Farm overview</string>
+    <string name="overview_subtitle">Your live totals will appear when farm records are added.</string>
+    <string name="metric_birds">Birds</string>
+    <string name="metric_active_pairs">Active pairs</string>
+    <string name="metric_hatch_batches">Hatch batches</string>
+    <string name="metric_stock_alerts">Stock alerts</string>
+    <string name="getting_started">Start with your farm records</string>
+    <string name="getting_started_body">Add your first bird to begin building a reliable farm history. No sample figures are shown, so your dashboard reflects only your own records.</string>
+    <string name="birds_title">Birds</string>
+    <string name="birds_empty">Your bird registry will appear here after the first bird is added.</string>
+    <string name="breeding_title">Breeding</string>
+    <string name="breeding_empty">Pairing records and breeding activity will appear here.</string>
+    <string name="hatch_title">Hatch</string>
+    <string name="hatch_empty">Incubation cycles, assignments and outcomes will appear here.</string>
+    <string name="more_health">Health &amp; Vaccination</string>
+    <string name="more_feeding">Feeding observations</string>
+    <string name="more_inventory">Inventory &amp; Stock</string>
+    <string name="more_reports">Reports</string>
+    <string name="more_settings">Settings</string>
+    <string name="more_backup">Backup &amp; Restore</string>
+</resources>
