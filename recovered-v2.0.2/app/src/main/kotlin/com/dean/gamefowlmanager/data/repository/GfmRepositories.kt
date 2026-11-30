@@ -1582,6 +1582,7 @@ class InventoryRepository @Inject constructor(
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     suspend fun reverseVaccinationUsage(
         farmId: String,
         originalMovementId: String,
@@ -1591,80 +1592,7 @@ class InventoryRepository @Inject constructor(
         verifierPersonId: String,
         reason: String
     ) {
-        coreRepository.requireActiveOperator(farmId, actorPersonId, "reverseVaccinationUsage")
-        val original = inventoryDao.getMovement(farmId, originalMovementId)
-            ?: throw IllegalArgumentException("Original movement not found")
-        val verifierMembership = coreDao.getMembership(farmId, verifierPersonId)
-        val approverMembership = coreDao.getMembership(farmId, approverPersonId)
-
-        require(verifierMembership != null && verifierMembership.isActive == 1) {
-            "C-10: Verifier must be an active member of farm $farmId"
-        }
-
-        val approverRole = approverMembership?.let { runCatching { FarmRole.valueOf(it.role) }.getOrNull() }
-        val alreadyReversed = inventoryDao.existsReversalForMovement(farmId, originalMovementId)
-
-        GfmBusinessRules.validateStockReversal(
-            actorPersonId = actorPersonId,
-            approverPersonId = approverPersonId,
-            verifierPersonId = verifierPersonId,
-            approverRole = approverRole,
-            approverActive = approverMembership?.isActive == 1,
-            originalType = StockMovementType.valueOf(original.movementType),
-            originalQuantityDelta = original.quantityDelta,
-            reversedQuantity = reversedQuantity,
-            alreadyReversed = alreadyReversed
-        )
-
-        val now = Instant.now().toString()
-        val inboundMovementId = "mov-${UUID.randomUUID()}"
-        val reversalId = "rev-${UUID.randomUUID()}"
-
-        db.withTransaction {
-            if (inventoryDao.existsReversalForMovement(farmId, originalMovementId)) {
-                throw PolicyViolation.C10DuplicateReversalBlocked()
-            }
-            inventoryDao.insertMovement(
-                InventoryStockMovementEntity(
-                    movementId = inboundMovementId,
-                    farmId = farmId,
-                    itemId = original.itemId,
-                    lotId = original.lotId,
-                    movementType = StockMovementType.REVERSAL_INBOUND.name,
-                    quantityDelta = reversedQuantity,
-                    occurredAtUtc = now,
-                    actorPersonId = actorPersonId,
-                    referenceId = originalMovementId,
-                    note = "C-10 Approved Reversal: $reason"
-                )
-            )
-            inventoryDao.insertStockReversalRequest(
-                StockReversalRequestEntity(
-                    reversalId = reversalId,
-                    farmId = farmId,
-                    originalMovementId = originalMovementId,
-                    reversedQuantity = reversedQuantity,
-                    actorPersonId = actorPersonId,
-                    approverPersonId = approverPersonId,
-                    verifierPersonId = verifierPersonId,
-                    inboundMovementId = inboundMovementId,
-                    reason = reason.trim(),
-                    createdAtUtc = now
-                )
-            )
-            coreDao.insertAuditLog(
-                AuditLogEntity(
-                    auditId = "aud-${UUID.randomUUID()}",
-                    farmId = farmId,
-                    actorPersonId = actorPersonId,
-                    entityType = "STOCK_REVERSAL_REQUEST",
-                    entityId = reversalId,
-                    action = "REVERSAL_INBOUND",
-                    detailJson = "{\"originalMovementId\":\"$originalMovementId\",\"reversedQuantity\":$reversedQuantity}",
-                    createdAtUtc = now
-                )
-            )
-        }
+        throw PolicyViolation.C10PhysicalVerificationUnavailable()
     }
 
     suspend fun createFeedFormulation(
