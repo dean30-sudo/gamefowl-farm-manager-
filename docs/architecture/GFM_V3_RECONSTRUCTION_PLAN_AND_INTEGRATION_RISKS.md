@@ -85,6 +85,23 @@ The v3 handoff specifies refresh of only app-owned trigger/view names, C-07 back
 
 Do not use destructive fallback or `fallbackToDestructiveMigration`.
 
+
+### R6 — Reported 14-test suite does not prove the complete v2→v3 migration contract
+
+The handoff's Python test source was directly inspected. It covers fresh v3 SQL, C-07 direct-SQL approval/rejection/self-approval/rollback/immutability, replacement of one stale same-named trigger, Hatch insert/update capacity guards, C-10 role/quantity/ID checks, and v1→v2 legacy-data preflight guards.
+
+However, the visible 14-test suite does not contain dedicated cases for:
+- v2→v3 backfill of a valid APPROVED correction case whose successor event is missing;
+- fail-closed behavior when a reserved successor ID already exists with conflicting fields;
+- repeat-running the v2→v3 migration for idempotence;
+- preservation of an unrelated/user-owned trigger and view;
+- migration rollback after a failure during backfill;
+- Room runtime migration parity.
+
+The stale-trigger replacement test is useful, but it is not a substitute for these missing cases. The handoff itself states that actual Room fresh-create/migration execution was not performed.
+
+**Required resolution:** Add these cases to the reconstructed migration test suite, and run the equivalent tests against the actual Room database on an emulator/device. Keep the 14/14 historical Python result labelled as the historical SQLite contract result only.
+
 ### R5 — Aggregate Hatch guards need update-path coverage
 
 The v3 generator adds assignment UPDATE and outcome UPDATE guards, in addition to INSERT guards. Tests must prove that edits cannot exceed source-lot capacity or assigned quantity, and assignments require an ACTIVE/LOCKDOWN incubation cycle. INSERT-only testing is insufficient.
