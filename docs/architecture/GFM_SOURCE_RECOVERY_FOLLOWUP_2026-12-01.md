@@ -10,8 +10,8 @@ Correct the earlier recovery status using Dropbox's connected content-extraction
 - Dropbox `fetch` successfully extracted readable text from both ZIP files. A direct external download of the binary ZIP was not required for source-text inspection.
 - The source ZIP extraction exposes 48 package paths.
 - The existing GitHub recovery branch `recovery/gfm-v2.0.2-source` already contains 47 staged UTF-8 text files under `recovered-v2.0.2/`.
-- Binary `gradle/wrapper/gradle-wrapper.jar` cannot be reconstructed from the text extraction output.
-- The extracted `AndroidManifest.xml` is lossy because the extraction service strips XML markup. It must not be used as a valid build manifest. The standalone `strings.xml` and `themes.xml` copies were restored separately.
+- Binary `gradle/wrapper/gradle-wrapper.jar` cannot be reconstructed from the text extraction output. It has since been restored on the isolated hardening/integration branches from the official Gradle repository tag `v8.13.0`; Git blob SHA `9bbc975c742b298b441bfb90dbc124400a3751b9` matches upstream exactly, and `gradlew` is executable (`100755`).
+- The extracted `AndroidManifest.xml` is lossy because the extraction service strips XML markup. A clearly labelled reconstruction was added to the hardening branch and passed XML parsing, but it is not byte-for-byte verified against the original. The standalone `strings.xml` and `themes.xml` copies were restored separately.
 - The Dropbox checksum sidecar records SHA-256 `2a75758502bdef8657b723c6feb4c1c578dda8bcf7f830b56f143d5a11e68b6d` for a file named `GFM_v2.0.2_Repaired_source.zip`, but the visible Dropbox filename differs. The raw ZIP bytes were not downloaded, so this SHA-256 has not been independently recomputed.
 
 ## Direct Dropbox ↔ GitHub content comparison
@@ -50,7 +50,7 @@ This is strong direct evidence that the recovered GitHub text files match the Dr
 
 ## Corrected status
 **Source text recovery: COMPLETE for the 47 staged UTF-8 files.**
-**Binary/manifest recovery and raw archive checksum verification: OUTSTANDING.**
-**Architecture repair, build validation and device verification: NOT YET COMPLETE.**
+**Wrapper JAR recovery: COMPLETE using the official Gradle 8.13.0 upstream binary.** Original manifest byte-for-byte recovery and raw archive SHA-256 verification remain OUTSTANDING; a valid reconstructed manifest is staged.
+**Active-root integration: COMPLETE on isolated branch `integration/gfm-v2.0.2-active-root`.** Clean build validation and device verification are NOT YET COMPLETE.
 
 The previous statement that complete source recovery was blocked because Dropbox ZIP download DNS failed was incorrect: Dropbox's connected text-extraction capability was sufficient to recover and verify the text source content.
