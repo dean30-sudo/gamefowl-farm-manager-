@@ -34,13 +34,13 @@ Applied at multiple layers:
 Historical reversal rows are not deleted or rewritten. The new guards prevent new reversal writes.
 
 ## Additional source provenance verification — 2026-12-01
-The connected Dropbox `fetch` tool successfully extracted the source ZIP text directly. A separate comparison against the recovery branch confirmed exact text matches (after trimming extraction-only trailing newlines) for 12 files:
+The connected Dropbox `fetch` tool successfully extracted the source ZIP text directly. A separate comparison against the recovery branch confirmed exact text matches (after trimming extraction-only trailing newlines) for **17 unique files**:
 - Core: `GfmDatabase.kt`, `GfmEntities.kt`, `GfmDaos.kt`, `GfmRepositories.kt`.
 - Feature UI: `BirdsScreen.kt`, `BreedingScreen.kt`, `HatchScreen.kt`, `HealthScreen.kt`, `HomeScreen.kt`, `InventoryScreen.kt`, `MoreScreen.kt`.
-- Build/project docs: `PROJECT_HANDOVER.md`, `README.md`, and app `build.gradle.kts`.
+- SQL/schema/evidence: `gfm_schema_v2.sql`, Room schema snapshot `2.json`, `REPAIR_VERIFICATION.md`.
+- Build/project files: `PROJECT_HANDOVER.md`, `README.md`, and app `build.gradle.kts`.
 
-Seven additional critical files were separately compared in the source-recovery follow-up: v2 SQL asset, Room schema snapshot, `REPAIR_VERIFICATION.md`, and others. All seven matched exactly. This confirms the staged text source matches Dropbox extraction for 12 individually checked source files plus seven additional critical files. It does not verify raw ZIP SHA-256 or binary artifacts.
-
+All 17 comparisons matched. This confirms the staged text source matches Dropbox extraction for the listed files. It does not verify raw ZIP SHA-256 or the original binary Android manifest.
 ## Verification performed
 - Read back all six changed source/test files from the implementation branch.
 - Retrieved the official Gradle 8.13.0 wrapper JAR from the upstream Gradle repository, added it as a binary Git blob, and re-fetched it in base64 to confirm its Git blob SHA and base64 content match upstream exactly.
