@@ -1,0 +1,4434 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "6c43bb6be685706826af1275b41e0fea",
+    "entities": [
+      {
+        "tableName": "farms",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`farm_id` TEXT NOT NULL, `name` TEXT NOT NULL, `location` TEXT NOT NULL, `created_at_utc` TEXT NOT NULL, PRIMARY KEY(`farm_id`))",
+        "fields": [
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "location",
+            "columnName": "location",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtUtc",
+            "columnName": "created_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "farm_id"
+          ]
+        }
+      },
+      {
+        "tableName": "persons",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`person_id` TEXT NOT NULL, `full_name` TEXT NOT NULL, `contact_note` TEXT NOT NULL, `is_active` INTEGER NOT NULL, `created_at_utc` TEXT NOT NULL, PRIMARY KEY(`person_id`))",
+        "fields": [
+          {
+            "fieldPath": "personId",
+            "columnName": "person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fullName",
+            "columnName": "full_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contactNote",
+            "columnName": "contact_note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isActive",
+            "columnName": "is_active",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtUtc",
+            "columnName": "created_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "person_id"
+          ]
+        }
+      },
+      {
+        "tableName": "farm_person_links",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`farm_id` TEXT NOT NULL, `person_id` TEXT NOT NULL, `role` TEXT NOT NULL, `is_active` INTEGER NOT NULL, `assigned_at_utc` TEXT NOT NULL, PRIMARY KEY(`farm_id`, `person_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`person_id`) REFERENCES `persons`(`person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "personId",
+            "columnName": "person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isActive",
+            "columnName": "is_active",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "assignedAtUtc",
+            "columnName": "assigned_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "farm_id",
+            "person_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_farm_person_links_farm_id_person_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_farm_person_links_farm_id_person_id` ON `${TABLE_NAME}` (`farm_id`, `person_id`)"
+          },
+          {
+            "name": "index_farm_person_links_person_id",
+            "unique": false,
+            "columnNames": [
+              "person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_farm_person_links_person_id` ON `${TABLE_NAME}` (`person_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          },
+          {
+            "table": "persons",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "person_id"
+            ],
+            "referencedColumns": [
+              "person_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "idempotency_records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`farm_id` TEXT NOT NULL, `idempotency_key` TEXT NOT NULL, `operation_type` TEXT NOT NULL, `target_entity_id` TEXT NOT NULL, `created_at_utc` TEXT NOT NULL, PRIMARY KEY(`farm_id`, `idempotency_key`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idempotencyKey",
+            "columnName": "idempotency_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "operationType",
+            "columnName": "operation_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetEntityId",
+            "columnName": "target_entity_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtUtc",
+            "columnName": "created_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "farm_id",
+            "idempotency_key"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_idempotency_records_farm_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_idempotency_records_farm_id` ON `${TABLE_NAME}` (`farm_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "attachments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`attachment_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `entity_type` TEXT NOT NULL, `entity_id` TEXT NOT NULL, `local_uri` TEXT NOT NULL, `sha256_hex` TEXT NOT NULL, `mime_type` TEXT NOT NULL, `created_at_utc` TEXT NOT NULL, PRIMARY KEY(`attachment_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "attachmentId",
+            "columnName": "attachment_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "entityType",
+            "columnName": "entity_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "entityId",
+            "columnName": "entity_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localUri",
+            "columnName": "local_uri",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sha256Hex",
+            "columnName": "sha256_hex",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mimeType",
+            "columnName": "mime_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtUtc",
+            "columnName": "created_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "attachment_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_attachments_farm_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_attachments_farm_id` ON `${TABLE_NAME}` (`farm_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "activity_logs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`activity_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `actor_person_id` TEXT, `module_name` TEXT NOT NULL, `summary` TEXT NOT NULL, `occurred_at_utc` TEXT NOT NULL, PRIMARY KEY(`activity_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `actor_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "activityId",
+            "columnName": "activity_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "actorPersonId",
+            "columnName": "actor_person_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "moduleName",
+            "columnName": "module_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary",
+            "columnName": "summary",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "occurredAtUtc",
+            "columnName": "occurred_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "activity_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_activity_logs_farm_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_activity_logs_farm_id` ON `${TABLE_NAME}` (`farm_id`)"
+          },
+          {
+            "name": "index_activity_logs_farm_id_actor_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "actor_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_activity_logs_farm_id_actor_person_id` ON `${TABLE_NAME}` (`farm_id`, `actor_person_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "actor_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "audit_logs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`audit_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `actor_person_id` TEXT, `entity_type` TEXT NOT NULL, `entity_id` TEXT NOT NULL, `action` TEXT NOT NULL, `detail_json` TEXT NOT NULL, `created_at_utc` TEXT NOT NULL, PRIMARY KEY(`audit_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "auditId",
+            "columnName": "audit_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "actorPersonId",
+            "columnName": "actor_person_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "entityType",
+            "columnName": "entity_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "entityId",
+            "columnName": "entity_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "action",
+            "columnName": "action",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detailJson",
+            "columnName": "detail_json",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtUtc",
+            "columnName": "created_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "audit_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_audit_logs_farm_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_audit_logs_farm_id` ON `${TABLE_NAME}` (`farm_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "reminders",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`reminder_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `module_name` TEXT NOT NULL, `target_entity_id` TEXT NOT NULL, `title` TEXT NOT NULL, `due_at_utc` TEXT NOT NULL, `status` TEXT NOT NULL, PRIMARY KEY(`reminder_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "reminderId",
+            "columnName": "reminder_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "moduleName",
+            "columnName": "module_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetEntityId",
+            "columnName": "target_entity_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dueAtUtc",
+            "columnName": "due_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "reminder_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_reminders_farm_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_reminders_farm_id` ON `${TABLE_NAME}` (`farm_id`)"
+          },
+          {
+            "name": "index_reminders_farm_id_reminder_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "reminder_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_reminders_farm_id_reminder_id` ON `${TABLE_NAME}` (`farm_id`, `reminder_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "reminder_deliveries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`delivery_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `reminder_id` TEXT NOT NULL, `delivered_at_utc` TEXT NOT NULL, `channel` TEXT NOT NULL, PRIMARY KEY(`delivery_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `reminder_id`) REFERENCES `reminders`(`farm_id`, `reminder_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "deliveryId",
+            "columnName": "delivery_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reminderId",
+            "columnName": "reminder_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deliveredAtUtc",
+            "columnName": "delivered_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "channel",
+            "columnName": "channel",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "delivery_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_reminder_deliveries_farm_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_reminder_deliveries_farm_id` ON `${TABLE_NAME}` (`farm_id`)"
+          },
+          {
+            "name": "index_reminder_deliveries_farm_id_reminder_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "reminder_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_reminder_deliveries_farm_id_reminder_id` ON `${TABLE_NAME}` (`farm_id`, `reminder_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          },
+          {
+            "table": "reminders",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "reminder_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "reminder_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "custom_field_definitions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`field_def_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `entity_type` TEXT NOT NULL, `field_key` TEXT NOT NULL, `field_label` TEXT NOT NULL, `field_type` TEXT NOT NULL, PRIMARY KEY(`field_def_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "fieldDefId",
+            "columnName": "field_def_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "entityType",
+            "columnName": "entity_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fieldKey",
+            "columnName": "field_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fieldLabel",
+            "columnName": "field_label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fieldType",
+            "columnName": "field_type",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "field_def_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_custom_field_definitions_farm_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_custom_field_definitions_farm_id` ON `${TABLE_NAME}` (`farm_id`)"
+          },
+          {
+            "name": "index_custom_field_definitions_farm_id_entity_type_field_key",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "entity_type",
+              "field_key"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_custom_field_definitions_farm_id_entity_type_field_key` ON `${TABLE_NAME}` (`farm_id`, `entity_type`, `field_key`)"
+          },
+          {
+            "name": "index_custom_field_definitions_farm_id_field_def_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "field_def_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_custom_field_definitions_farm_id_field_def_id` ON `${TABLE_NAME}` (`farm_id`, `field_def_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "custom_field_values",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`field_value_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `field_def_id` TEXT NOT NULL, `entity_id` TEXT NOT NULL, `value_text` TEXT NOT NULL, `updated_at_utc` TEXT NOT NULL, PRIMARY KEY(`field_value_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `field_def_id`) REFERENCES `custom_field_definitions`(`farm_id`, `field_def_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "fieldValueId",
+            "columnName": "field_value_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fieldDefId",
+            "columnName": "field_def_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "entityId",
+            "columnName": "entity_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valueText",
+            "columnName": "value_text",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtUtc",
+            "columnName": "updated_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "field_value_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_custom_field_values_farm_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_custom_field_values_farm_id` ON `${TABLE_NAME}` (`farm_id`)"
+          },
+          {
+            "name": "index_custom_field_values_farm_id_field_def_id_entity_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "field_def_id",
+              "entity_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_custom_field_values_farm_id_field_def_id_entity_id` ON `${TABLE_NAME}` (`farm_id`, `field_def_id`, `entity_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          },
+          {
+            "table": "custom_field_definitions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "field_def_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "field_def_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "breeds",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`breed_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `name` TEXT NOT NULL, `origin_note` TEXT NOT NULL, PRIMARY KEY(`breed_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "breedId",
+            "columnName": "breed_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "originNote",
+            "columnName": "origin_note",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "breed_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_breeds_farm_id_name",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "name"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_breeds_farm_id_name` ON `${TABLE_NAME}` (`farm_id`, `name`)"
+          },
+          {
+            "name": "index_breeds_farm_id_breed_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "breed_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_breeds_farm_id_breed_id` ON `${TABLE_NAME}` (`farm_id`, `breed_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "bloodlines",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`bloodline_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `breed_id` TEXT, `name` TEXT NOT NULL, `lineage_note` TEXT NOT NULL, PRIMARY KEY(`bloodline_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `breed_id`) REFERENCES `breeds`(`farm_id`, `breed_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "bloodlineId",
+            "columnName": "bloodline_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "breedId",
+            "columnName": "breed_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lineageNote",
+            "columnName": "lineage_note",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "bloodline_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_bloodlines_farm_id_name",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "name"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_bloodlines_farm_id_name` ON `${TABLE_NAME}` (`farm_id`, `name`)"
+          },
+          {
+            "name": "index_bloodlines_farm_id_bloodline_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "bloodline_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_bloodlines_farm_id_bloodline_id` ON `${TABLE_NAME}` (`farm_id`, `bloodline_id`)"
+          },
+          {
+            "name": "index_bloodlines_farm_id_breed_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "breed_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bloodlines_farm_id_breed_id` ON `${TABLE_NAME}` (`farm_id`, `breed_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          },
+          {
+            "table": "breeds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "breed_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "breed_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "birds",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`bird_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `wing_band` TEXT NOT NULL, `leg_band` TEXT NOT NULL, `call_name` TEXT NOT NULL, `sex` TEXT NOT NULL, `hatch_date_utc` TEXT, `breed_id` TEXT, `sire_bird_id` TEXT, `dam_bird_id` TEXT, `plumage_color` TEXT NOT NULL, `comb_type` TEXT NOT NULL, `notes` TEXT NOT NULL, `created_at_utc` TEXT NOT NULL, PRIMARY KEY(`bird_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `breed_id`) REFERENCES `breeds`(`farm_id`, `breed_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `sire_bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `dam_bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "birdId",
+            "columnName": "bird_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wingBand",
+            "columnName": "wing_band",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "legBand",
+            "columnName": "leg_band",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "callName",
+            "columnName": "call_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sex",
+            "columnName": "sex",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hatchDateUtc",
+            "columnName": "hatch_date_utc",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "breedId",
+            "columnName": "breed_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sireBirdId",
+            "columnName": "sire_bird_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "damBirdId",
+            "columnName": "dam_bird_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "plumageColor",
+            "columnName": "plumage_color",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "combType",
+            "columnName": "comb_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtUtc",
+            "columnName": "created_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "bird_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_birds_farm_id_bird_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_birds_farm_id_bird_id` ON `${TABLE_NAME}` (`farm_id`, `bird_id`)"
+          },
+          {
+            "name": "index_birds_farm_id_wing_band",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "wing_band"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_birds_farm_id_wing_band` ON `${TABLE_NAME}` (`farm_id`, `wing_band`)"
+          },
+          {
+            "name": "index_birds_farm_id_breed_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "breed_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_birds_farm_id_breed_id` ON `${TABLE_NAME}` (`farm_id`, `breed_id`)"
+          },
+          {
+            "name": "index_birds_farm_id_sire_bird_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "sire_bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_birds_farm_id_sire_bird_id` ON `${TABLE_NAME}` (`farm_id`, `sire_bird_id`)"
+          },
+          {
+            "name": "index_birds_farm_id_dam_bird_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "dam_bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_birds_farm_id_dam_bird_id` ON `${TABLE_NAME}` (`farm_id`, `dam_bird_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          },
+          {
+            "table": "breeds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "breed_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "breed_id"
+            ]
+          },
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "sire_bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          },
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "dam_bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "bird_bloodline_assignments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`assignment_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `bird_id` TEXT NOT NULL, `bloodline_id` TEXT NOT NULL, `percentage` REAL NOT NULL, PRIMARY KEY(`assignment_id`), FOREIGN KEY(`farm_id`, `bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `bloodline_id`) REFERENCES `bloodlines`(`farm_id`, `bloodline_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "assignmentId",
+            "columnName": "assignment_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "birdId",
+            "columnName": "bird_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bloodlineId",
+            "columnName": "bloodline_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "percentage",
+            "columnName": "percentage",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "assignment_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_bird_bloodline_assignments_farm_id_bird_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bird_bloodline_assignments_farm_id_bird_id` ON `${TABLE_NAME}` (`farm_id`, `bird_id`)"
+          },
+          {
+            "name": "index_bird_bloodline_assignments_farm_id_bloodline_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "bloodline_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bird_bloodline_assignments_farm_id_bloodline_id` ON `${TABLE_NAME}` (`farm_id`, `bloodline_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          },
+          {
+            "table": "bloodlines",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "bloodline_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bloodline_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "bird_status_events",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`event_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `bird_id` TEXT NOT NULL, `status` TEXT NOT NULL, `effective_at_utc` TEXT NOT NULL, `recorded_by_person_id` TEXT NOT NULL, `reason` TEXT NOT NULL, `is_correction_successor` INTEGER NOT NULL, `supersedes_event_id` TEXT, PRIMARY KEY(`event_id`), FOREIGN KEY(`farm_id`, `bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `recorded_by_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `bird_id`, `supersedes_event_id`) REFERENCES `bird_status_events`(`farm_id`, `bird_id`, `event_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "eventId",
+            "columnName": "event_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "birdId",
+            "columnName": "bird_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "effectiveAtUtc",
+            "columnName": "effective_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordedByPersonId",
+            "columnName": "recorded_by_person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isCorrectionSuccessor",
+            "columnName": "is_correction_successor",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "supersedesEventId",
+            "columnName": "supersedes_event_id",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "event_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_bird_status_events_farm_id_bird_id_event_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "bird_id",
+              "event_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_bird_status_events_farm_id_bird_id_event_id` ON `${TABLE_NAME}` (`farm_id`, `bird_id`, `event_id`)"
+          },
+          {
+            "name": "index_bird_status_events_farm_id_recorded_by_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "recorded_by_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bird_status_events_farm_id_recorded_by_person_id` ON `${TABLE_NAME}` (`farm_id`, `recorded_by_person_id`)"
+          },
+          {
+            "name": "index_bird_status_events_farm_id_bird_id_supersedes_event_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "bird_id",
+              "supersedes_event_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bird_status_events_farm_id_bird_id_supersedes_event_id` ON `${TABLE_NAME}` (`farm_id`, `bird_id`, `supersedes_event_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "recorded_by_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          },
+          {
+            "table": "bird_status_events",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "bird_id",
+              "supersedes_event_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id",
+              "event_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "bird_correction_cases",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`case_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `bird_id` TEXT NOT NULL, `source_event_id` TEXT NOT NULL, `proposed_status` TEXT NOT NULL, `reason` TEXT NOT NULL, `requested_by_person_id` TEXT NOT NULL, `requested_at_utc` TEXT NOT NULL, `case_state` TEXT NOT NULL, `reviewed_by_person_id` TEXT, `reviewed_at_utc` TEXT, `review_note` TEXT, `reserved_successor_event_id` TEXT NOT NULL, PRIMARY KEY(`case_id`), FOREIGN KEY(`farm_id`, `bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `bird_id`, `source_event_id`) REFERENCES `bird_status_events`(`farm_id`, `bird_id`, `event_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `requested_by_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `reviewed_by_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "caseId",
+            "columnName": "case_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "birdId",
+            "columnName": "bird_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceEventId",
+            "columnName": "source_event_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "proposedStatus",
+            "columnName": "proposed_status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "requestedByPersonId",
+            "columnName": "requested_by_person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "requestedAtUtc",
+            "columnName": "requested_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "caseState",
+            "columnName": "case_state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reviewedByPersonId",
+            "columnName": "reviewed_by_person_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "reviewedAtUtc",
+            "columnName": "reviewed_at_utc",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "reviewNote",
+            "columnName": "review_note",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "reservedSuccessorEventId",
+            "columnName": "reserved_successor_event_id",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "case_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_bird_correction_cases_reserved_successor_event_id",
+            "unique": true,
+            "columnNames": [
+              "reserved_successor_event_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_bird_correction_cases_reserved_successor_event_id` ON `${TABLE_NAME}` (`reserved_successor_event_id`)"
+          },
+          {
+            "name": "index_bird_correction_cases_farm_id_bird_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bird_correction_cases_farm_id_bird_id` ON `${TABLE_NAME}` (`farm_id`, `bird_id`)"
+          },
+          {
+            "name": "index_bird_correction_cases_farm_id_bird_id_source_event_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "bird_id",
+              "source_event_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bird_correction_cases_farm_id_bird_id_source_event_id` ON `${TABLE_NAME}` (`farm_id`, `bird_id`, `source_event_id`)"
+          },
+          {
+            "name": "index_bird_correction_cases_farm_id_requested_by_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "requested_by_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bird_correction_cases_farm_id_requested_by_person_id` ON `${TABLE_NAME}` (`farm_id`, `requested_by_person_id`)"
+          },
+          {
+            "name": "index_bird_correction_cases_farm_id_reviewed_by_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "reviewed_by_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bird_correction_cases_farm_id_reviewed_by_person_id` ON `${TABLE_NAME}` (`farm_id`, `reviewed_by_person_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          },
+          {
+            "table": "bird_status_events",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "bird_id",
+              "source_event_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id",
+              "event_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "requested_by_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "reviewed_by_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "pairings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`pairing_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `sire_bird_id` TEXT NOT NULL, `dam_bird_id` TEXT NOT NULL, `pen_label` TEXT NOT NULL, `status` TEXT NOT NULL, `start_date_utc` TEXT NOT NULL, `end_date_utc` TEXT, `overlap_warning_acknowledged` INTEGER NOT NULL, `notes` TEXT NOT NULL, PRIMARY KEY(`pairing_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `sire_bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `dam_bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "pairingId",
+            "columnName": "pairing_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sireBirdId",
+            "columnName": "sire_bird_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "damBirdId",
+            "columnName": "dam_bird_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "penLabel",
+            "columnName": "pen_label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startDateUtc",
+            "columnName": "start_date_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endDateUtc",
+            "columnName": "end_date_utc",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "overlapWarningAcknowledged",
+            "columnName": "overlap_warning_acknowledged",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "pairing_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_pairings_farm_id_pairing_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "pairing_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_pairings_farm_id_pairing_id` ON `${TABLE_NAME}` (`farm_id`, `pairing_id`)"
+          },
+          {
+            "name": "index_pairings_farm_id_sire_bird_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "sire_bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_pairings_farm_id_sire_bird_id` ON `${TABLE_NAME}` (`farm_id`, `sire_bird_id`)"
+          },
+          {
+            "name": "index_pairings_farm_id_dam_bird_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "dam_bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_pairings_farm_id_dam_bird_id` ON `${TABLE_NAME}` (`farm_id`, `dam_bird_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          },
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "sire_bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          },
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "dam_bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "observed_breeding_events",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`breeding_event_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `pairing_id` TEXT NOT NULL, `observed_at_utc` TEXT NOT NULL, `observer_person_id` TEXT NOT NULL, `observation_note` TEXT NOT NULL, PRIMARY KEY(`breeding_event_id`), FOREIGN KEY(`farm_id`, `pairing_id`) REFERENCES `pairings`(`farm_id`, `pairing_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `observer_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "breedingEventId",
+            "columnName": "breeding_event_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pairingId",
+            "columnName": "pairing_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observedAtUtc",
+            "columnName": "observed_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observerPersonId",
+            "columnName": "observer_person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observationNote",
+            "columnName": "observation_note",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "breeding_event_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_observed_breeding_events_farm_id_pairing_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "pairing_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_observed_breeding_events_farm_id_pairing_id` ON `${TABLE_NAME}` (`farm_id`, `pairing_id`)"
+          },
+          {
+            "name": "index_observed_breeding_events_farm_id_observer_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "observer_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_observed_breeding_events_farm_id_observer_person_id` ON `${TABLE_NAME}` (`farm_id`, `observer_person_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "pairings",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "pairing_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "pairing_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "observer_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "parentage_assertions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`assertion_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `bird_id` TEXT NOT NULL, `sire_bird_id` TEXT, `dam_bird_id` TEXT, `evidence_type` TEXT NOT NULL, `verified_by_person_id` TEXT NOT NULL, `verified_at_utc` TEXT NOT NULL, PRIMARY KEY(`assertion_id`), FOREIGN KEY(`farm_id`, `bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `sire_bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `dam_bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `verified_by_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "assertionId",
+            "columnName": "assertion_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "birdId",
+            "columnName": "bird_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sireBirdId",
+            "columnName": "sire_bird_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "damBirdId",
+            "columnName": "dam_bird_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "evidenceType",
+            "columnName": "evidence_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "verifiedByPersonId",
+            "columnName": "verified_by_person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "verifiedAtUtc",
+            "columnName": "verified_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "assertion_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_parentage_assertions_farm_id_bird_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_parentage_assertions_farm_id_bird_id` ON `${TABLE_NAME}` (`farm_id`, `bird_id`)"
+          },
+          {
+            "name": "index_parentage_assertions_farm_id_sire_bird_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "sire_bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_parentage_assertions_farm_id_sire_bird_id` ON `${TABLE_NAME}` (`farm_id`, `sire_bird_id`)"
+          },
+          {
+            "name": "index_parentage_assertions_farm_id_dam_bird_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "dam_bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_parentage_assertions_farm_id_dam_bird_id` ON `${TABLE_NAME}` (`farm_id`, `dam_bird_id`)"
+          },
+          {
+            "name": "index_parentage_assertions_farm_id_verified_by_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "verified_by_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_parentage_assertions_farm_id_verified_by_person_id` ON `${TABLE_NAME}` (`farm_id`, `verified_by_person_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          },
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "sire_bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          },
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "dam_bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "verified_by_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "coi_snapshots",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`coi_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `sire_bird_id` TEXT NOT NULL, `dam_bird_id` TEXT NOT NULL, `coi_percentage` REAL NOT NULL, `generations_evaluated` INTEGER NOT NULL, `calculated_at_utc` TEXT NOT NULL, PRIMARY KEY(`coi_id`), FOREIGN KEY(`farm_id`, `sire_bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `dam_bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "coiId",
+            "columnName": "coi_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sireBirdId",
+            "columnName": "sire_bird_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "damBirdId",
+            "columnName": "dam_bird_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "coiPercentage",
+            "columnName": "coi_percentage",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "generationsEvaluated",
+            "columnName": "generations_evaluated",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calculatedAtUtc",
+            "columnName": "calculated_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "coi_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_coi_snapshots_farm_id_sire_bird_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "sire_bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_coi_snapshots_farm_id_sire_bird_id` ON `${TABLE_NAME}` (`farm_id`, `sire_bird_id`)"
+          },
+          {
+            "name": "index_coi_snapshots_farm_id_dam_bird_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "dam_bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_coi_snapshots_farm_id_dam_bird_id` ON `${TABLE_NAME}` (`farm_id`, `dam_bird_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "sire_bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          },
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "dam_bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "egg_collection_lots",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`lot_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `pairing_id` TEXT, `collected_date_utc` TEXT NOT NULL, `egg_count` INTEGER NOT NULL, `storage_location` TEXT NOT NULL, `notes` TEXT NOT NULL, PRIMARY KEY(`lot_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `pairing_id`) REFERENCES `pairings`(`farm_id`, `pairing_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "lotId",
+            "columnName": "lot_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pairingId",
+            "columnName": "pairing_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "collectedDateUtc",
+            "columnName": "collected_date_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eggCount",
+            "columnName": "egg_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "storageLocation",
+            "columnName": "storage_location",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "lot_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_egg_collection_lots_farm_id_lot_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "lot_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_egg_collection_lots_farm_id_lot_id` ON `${TABLE_NAME}` (`farm_id`, `lot_id`)"
+          },
+          {
+            "name": "index_egg_collection_lots_farm_id_pairing_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "pairing_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_egg_collection_lots_farm_id_pairing_id` ON `${TABLE_NAME}` (`farm_id`, `pairing_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          },
+          {
+            "table": "pairings",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "pairing_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "pairing_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "incubation_assignments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`assignment_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `cycle_id` TEXT NOT NULL, `source_lot_id` TEXT NOT NULL, `quantity_set` INTEGER NOT NULL, `assigned_at_utc` TEXT NOT NULL, PRIMARY KEY(`assignment_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `source_lot_id`) REFERENCES `egg_collection_lots`(`farm_id`, `lot_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `cycle_id`) REFERENCES `incubation_cycles`(`farm_id`, `cycle_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "assignmentId",
+            "columnName": "assignment_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cycleId",
+            "columnName": "cycle_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceLotId",
+            "columnName": "source_lot_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quantitySet",
+            "columnName": "quantity_set",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "assignedAtUtc",
+            "columnName": "assigned_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "assignment_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_incubation_assignments_farm_id_assignment_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "assignment_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_incubation_assignments_farm_id_assignment_id` ON `${TABLE_NAME}` (`farm_id`, `assignment_id`)"
+          },
+          {
+            "name": "index_incubation_assignments_farm_id_source_lot_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "source_lot_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_incubation_assignments_farm_id_source_lot_id` ON `${TABLE_NAME}` (`farm_id`, `source_lot_id`)"
+          },
+          {
+            "name": "index_incubation_assignments_farm_id_cycle_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "cycle_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_incubation_assignments_farm_id_cycle_id` ON `${TABLE_NAME}` (`farm_id`, `cycle_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          },
+          {
+            "table": "egg_collection_lots",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "source_lot_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "lot_id"
+            ]
+          },
+          {
+            "table": "incubation_cycles",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "cycle_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "cycle_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "hatch_outcomes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`outcome_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `assignment_id` TEXT NOT NULL, `hatched_count` INTEGER NOT NULL, `failed_count` INTEGER NOT NULL, `infertile_count` INTEGER NOT NULL, `unknown_count` INTEGER NOT NULL, `recorded_at_utc` TEXT NOT NULL, `note` TEXT NOT NULL, PRIMARY KEY(`outcome_id`), FOREIGN KEY(`farm_id`, `assignment_id`) REFERENCES `incubation_assignments`(`farm_id`, `assignment_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "outcomeId",
+            "columnName": "outcome_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "assignmentId",
+            "columnName": "assignment_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hatchedCount",
+            "columnName": "hatched_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "failedCount",
+            "columnName": "failed_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "infertileCount",
+            "columnName": "infertile_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unknownCount",
+            "columnName": "unknown_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordedAtUtc",
+            "columnName": "recorded_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "outcome_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_hatch_outcomes_farm_id_assignment_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "assignment_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_hatch_outcomes_farm_id_assignment_id` ON `${TABLE_NAME}` (`farm_id`, `assignment_id`)"
+          },
+          {
+            "name": "index_hatch_outcomes_farm_id_outcome_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "outcome_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_hatch_outcomes_farm_id_outcome_id` ON `${TABLE_NAME}` (`farm_id`, `outcome_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "incubation_assignments",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "assignment_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "assignment_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "incubation_cycles",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cycle_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `incubator_name` TEXT NOT NULL, `started_at_utc` TEXT NOT NULL, `expected_hatch_utc` TEXT NOT NULL, `status` TEXT NOT NULL, PRIMARY KEY(`cycle_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "cycleId",
+            "columnName": "cycle_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "incubatorName",
+            "columnName": "incubator_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAtUtc",
+            "columnName": "started_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expectedHatchUtc",
+            "columnName": "expected_hatch_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "cycle_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_incubation_cycles_farm_id_cycle_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "cycle_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_incubation_cycles_farm_id_cycle_id` ON `${TABLE_NAME}` (`farm_id`, `cycle_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "candling_sessions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`session_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `cycle_id` TEXT NOT NULL, `candled_at_utc` TEXT NOT NULL, `fertile_count` INTEGER NOT NULL, `infertile_count` INTEGER NOT NULL, `early_dead_count` INTEGER NOT NULL, `notes` TEXT NOT NULL, PRIMARY KEY(`session_id`), FOREIGN KEY(`farm_id`, `cycle_id`) REFERENCES `incubation_cycles`(`farm_id`, `cycle_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "sessionId",
+            "columnName": "session_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cycleId",
+            "columnName": "cycle_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "candledAtUtc",
+            "columnName": "candled_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fertileCount",
+            "columnName": "fertile_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "infertileCount",
+            "columnName": "infertile_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "earlyDeadCount",
+            "columnName": "early_dead_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "session_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_candling_sessions_farm_id_cycle_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "cycle_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_candling_sessions_farm_id_cycle_id` ON `${TABLE_NAME}` (`farm_id`, `cycle_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "incubation_cycles",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "cycle_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "cycle_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "hatch_batches",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`batch_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `cycle_id` TEXT NOT NULL, `hatched_at_utc` TEXT NOT NULL, `eggs_set` INTEGER NOT NULL, `chicks_hatched` INTEGER NOT NULL, `unhatched_count` INTEGER NOT NULL, PRIMARY KEY(`batch_id`), FOREIGN KEY(`farm_id`, `cycle_id`) REFERENCES `incubation_cycles`(`farm_id`, `cycle_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "batchId",
+            "columnName": "batch_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cycleId",
+            "columnName": "cycle_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hatchedAtUtc",
+            "columnName": "hatched_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eggsSet",
+            "columnName": "eggs_set",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chicksHatched",
+            "columnName": "chicks_hatched",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unhatchedCount",
+            "columnName": "unhatched_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "batch_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_hatch_batches_farm_id_batch_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "batch_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_hatch_batches_farm_id_batch_id` ON `${TABLE_NAME}` (`farm_id`, `batch_id`)"
+          },
+          {
+            "name": "index_hatch_batches_farm_id_cycle_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "cycle_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_hatch_batches_farm_id_cycle_id` ON `${TABLE_NAME}` (`farm_id`, `cycle_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "incubation_cycles",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "cycle_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "cycle_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "chick_cohorts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cohort_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `batch_id` TEXT NOT NULL, `cohort_label` TEXT NOT NULL, `created_at_utc` TEXT NOT NULL, PRIMARY KEY(`cohort_id`), FOREIGN KEY(`farm_id`, `batch_id`) REFERENCES `hatch_batches`(`farm_id`, `batch_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "cohortId",
+            "columnName": "cohort_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "batchId",
+            "columnName": "batch_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cohortLabel",
+            "columnName": "cohort_label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtUtc",
+            "columnName": "created_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "cohort_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_chick_cohorts_farm_id_cohort_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "cohort_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_chick_cohorts_farm_id_cohort_id` ON `${TABLE_NAME}` (`farm_id`, `cohort_id`)"
+          },
+          {
+            "name": "index_chick_cohorts_farm_id_batch_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "batch_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_chick_cohorts_farm_id_batch_id` ON `${TABLE_NAME}` (`farm_id`, `batch_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "hatch_batches",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "batch_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "batch_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "chick_cohort_count_events",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`event_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `cohort_id` TEXT NOT NULL, `event_type` TEXT NOT NULL, `delta_count` INTEGER NOT NULL, `occurred_at_utc` TEXT NOT NULL, `note` TEXT NOT NULL, PRIMARY KEY(`event_id`), FOREIGN KEY(`farm_id`, `cohort_id`) REFERENCES `chick_cohorts`(`farm_id`, `cohort_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "eventId",
+            "columnName": "event_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cohortId",
+            "columnName": "cohort_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventType",
+            "columnName": "event_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deltaCount",
+            "columnName": "delta_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "occurredAtUtc",
+            "columnName": "occurred_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "event_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_chick_cohort_count_events_farm_id_cohort_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "cohort_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_chick_cohort_count_events_farm_id_cohort_id` ON `${TABLE_NAME}` (`farm_id`, `cohort_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "chick_cohorts",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "cohort_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "cohort_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "bird_cohort_memberships",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`membership_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `bird_id` TEXT NOT NULL, `cohort_id` TEXT NOT NULL, `identified_at_utc` TEXT NOT NULL, PRIMARY KEY(`membership_id`), FOREIGN KEY(`farm_id`, `bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `cohort_id`) REFERENCES `chick_cohorts`(`farm_id`, `cohort_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "membershipId",
+            "columnName": "membership_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "birdId",
+            "columnName": "bird_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cohortId",
+            "columnName": "cohort_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "identifiedAtUtc",
+            "columnName": "identified_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "membership_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_bird_cohort_memberships_farm_id_bird_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_bird_cohort_memberships_farm_id_bird_id` ON `${TABLE_NAME}` (`farm_id`, `bird_id`)"
+          },
+          {
+            "name": "index_bird_cohort_memberships_farm_id_cohort_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "cohort_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bird_cohort_memberships_farm_id_cohort_id` ON `${TABLE_NAME}` (`farm_id`, `cohort_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          },
+          {
+            "table": "chick_cohorts",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "cohort_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "cohort_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "health_subjects",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`subject_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `subject_type` TEXT NOT NULL, `bird_id` TEXT, `cohort_id` TEXT, `created_at_utc` TEXT NOT NULL, PRIMARY KEY(`subject_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `bird_id`) REFERENCES `birds`(`farm_id`, `bird_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `cohort_id`) REFERENCES `chick_cohorts`(`farm_id`, `cohort_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "subjectId",
+            "columnName": "subject_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subjectType",
+            "columnName": "subject_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "birdId",
+            "columnName": "bird_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "cohortId",
+            "columnName": "cohort_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAtUtc",
+            "columnName": "created_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "subject_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_health_subjects_farm_id_subject_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "subject_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_health_subjects_farm_id_subject_id` ON `${TABLE_NAME}` (`farm_id`, `subject_id`)"
+          },
+          {
+            "name": "index_health_subjects_farm_id_bird_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "bird_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_health_subjects_farm_id_bird_id` ON `${TABLE_NAME}` (`farm_id`, `bird_id`)"
+          },
+          {
+            "name": "index_health_subjects_farm_id_cohort_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "cohort_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_health_subjects_farm_id_cohort_id` ON `${TABLE_NAME}` (`farm_id`, `cohort_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          },
+          {
+            "table": "birds",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "bird_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "bird_id"
+            ]
+          },
+          {
+            "table": "chick_cohorts",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "cohort_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "cohort_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "health_cases",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`case_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `subject_id` TEXT NOT NULL, `title` TEXT NOT NULL, `severity` TEXT NOT NULL, `status` TEXT NOT NULL, `opened_at_utc` TEXT NOT NULL, `closed_at_utc` TEXT, `notes` TEXT NOT NULL, PRIMARY KEY(`case_id`), FOREIGN KEY(`farm_id`, `subject_id`) REFERENCES `health_subjects`(`farm_id`, `subject_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "caseId",
+            "columnName": "case_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subjectId",
+            "columnName": "subject_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "severity",
+            "columnName": "severity",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "openedAtUtc",
+            "columnName": "opened_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "closedAtUtc",
+            "columnName": "closed_at_utc",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "case_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_health_cases_farm_id_case_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "case_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_health_cases_farm_id_case_id` ON `${TABLE_NAME}` (`farm_id`, `case_id`)"
+          },
+          {
+            "name": "index_health_cases_farm_id_subject_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "subject_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_health_cases_farm_id_subject_id` ON `${TABLE_NAME}` (`farm_id`, `subject_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "health_subjects",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "subject_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "subject_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "health_observations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`observation_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `case_id` TEXT NOT NULL, `observed_at_utc` TEXT NOT NULL, `symptoms` TEXT NOT NULL, `temperature_c` REAL, `observer_person_id` TEXT NOT NULL, `notes` TEXT NOT NULL, PRIMARY KEY(`observation_id`), FOREIGN KEY(`farm_id`, `case_id`) REFERENCES `health_cases`(`farm_id`, `case_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `observer_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "observationId",
+            "columnName": "observation_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "caseId",
+            "columnName": "case_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observedAtUtc",
+            "columnName": "observed_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "symptoms",
+            "columnName": "symptoms",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "temperatureC",
+            "columnName": "temperature_c",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "observerPersonId",
+            "columnName": "observer_person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "observation_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_health_observations_farm_id_case_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "case_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_health_observations_farm_id_case_id` ON `${TABLE_NAME}` (`farm_id`, `case_id`)"
+          },
+          {
+            "name": "index_health_observations_farm_id_observer_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "observer_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_health_observations_farm_id_observer_person_id` ON `${TABLE_NAME}` (`farm_id`, `observer_person_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "health_cases",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "case_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "case_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "observer_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "treatment_administrations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`treatment_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `case_id` TEXT NOT NULL, `medication_name` TEXT NOT NULL, `dosage` TEXT NOT NULL, `administered_at_utc` TEXT NOT NULL, `administered_by_person_id` TEXT NOT NULL, PRIMARY KEY(`treatment_id`), FOREIGN KEY(`farm_id`, `case_id`) REFERENCES `health_cases`(`farm_id`, `case_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `administered_by_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "treatmentId",
+            "columnName": "treatment_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "caseId",
+            "columnName": "case_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "medicationName",
+            "columnName": "medication_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dosage",
+            "columnName": "dosage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "administeredAtUtc",
+            "columnName": "administered_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "administeredByPersonId",
+            "columnName": "administered_by_person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "treatment_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_treatment_administrations_farm_id_case_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "case_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_treatment_administrations_farm_id_case_id` ON `${TABLE_NAME}` (`farm_id`, `case_id`)"
+          },
+          {
+            "name": "index_treatment_administrations_farm_id_administered_by_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "administered_by_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_treatment_administrations_farm_id_administered_by_person_id` ON `${TABLE_NAME}` (`farm_id`, `administered_by_person_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "health_cases",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "case_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "case_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "administered_by_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "vaccination_programs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`program_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `name` TEXT NOT NULL, `target_disease` TEXT NOT NULL, `recommended_age_days` INTEGER NOT NULL, PRIMARY KEY(`program_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "programId",
+            "columnName": "program_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetDisease",
+            "columnName": "target_disease",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recommendedAgeDays",
+            "columnName": "recommended_age_days",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "program_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_vaccination_programs_farm_id_program_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "program_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_vaccination_programs_farm_id_program_id` ON `${TABLE_NAME}` (`farm_id`, `program_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "vaccination_records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`vaccination_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `program_id` TEXT NOT NULL, `subject_id` TEXT NOT NULL, `administered_at_utc` TEXT NOT NULL, `administered_by_person_id` TEXT NOT NULL, `lot_number` TEXT NOT NULL, `next_due_at_utc` TEXT, PRIMARY KEY(`vaccination_id`), FOREIGN KEY(`farm_id`, `program_id`) REFERENCES `vaccination_programs`(`farm_id`, `program_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `subject_id`) REFERENCES `health_subjects`(`farm_id`, `subject_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `administered_by_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "vaccinationId",
+            "columnName": "vaccination_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "programId",
+            "columnName": "program_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subjectId",
+            "columnName": "subject_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "administeredAtUtc",
+            "columnName": "administered_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "administeredByPersonId",
+            "columnName": "administered_by_person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lotNumber",
+            "columnName": "lot_number",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextDueAtUtc",
+            "columnName": "next_due_at_utc",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "vaccination_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_vaccination_records_farm_id_program_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "program_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_vaccination_records_farm_id_program_id` ON `${TABLE_NAME}` (`farm_id`, `program_id`)"
+          },
+          {
+            "name": "index_vaccination_records_farm_id_subject_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "subject_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_vaccination_records_farm_id_subject_id` ON `${TABLE_NAME}` (`farm_id`, `subject_id`)"
+          },
+          {
+            "name": "index_vaccination_records_farm_id_administered_by_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "administered_by_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_vaccination_records_farm_id_administered_by_person_id` ON `${TABLE_NAME}` (`farm_id`, `administered_by_person_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "vaccination_programs",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "program_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "program_id"
+            ]
+          },
+          {
+            "table": "health_subjects",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "subject_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "subject_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "administered_by_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "inventory_categories",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`category_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `name` TEXT NOT NULL, PRIMARY KEY(`category_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "categoryId",
+            "columnName": "category_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "category_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_inventory_categories_farm_id_name",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "name"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_categories_farm_id_name` ON `${TABLE_NAME}` (`farm_id`, `name`)"
+          },
+          {
+            "name": "index_inventory_categories_farm_id_category_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "category_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_categories_farm_id_category_id` ON `${TABLE_NAME}` (`farm_id`, `category_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "inventory_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `category_id` TEXT NOT NULL, `sku` TEXT NOT NULL, `name` TEXT NOT NULL, `unit` TEXT NOT NULL, `reorder_threshold` REAL NOT NULL, PRIMARY KEY(`item_id`), FOREIGN KEY(`farm_id`, `category_id`) REFERENCES `inventory_categories`(`farm_id`, `category_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "itemId",
+            "columnName": "item_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "categoryId",
+            "columnName": "category_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sku",
+            "columnName": "sku",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unit",
+            "columnName": "unit",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reorderThreshold",
+            "columnName": "reorder_threshold",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "item_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_inventory_items_farm_id_item_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "item_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_items_farm_id_item_id` ON `${TABLE_NAME}` (`farm_id`, `item_id`)"
+          },
+          {
+            "name": "index_inventory_items_farm_id_sku",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "sku"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_items_farm_id_sku` ON `${TABLE_NAME}` (`farm_id`, `sku`)"
+          },
+          {
+            "name": "index_inventory_items_farm_id_category_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "category_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_inventory_items_farm_id_category_id` ON `${TABLE_NAME}` (`farm_id`, `category_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "inventory_categories",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "category_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "category_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "inventory_lots",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`lot_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `item_id` TEXT NOT NULL, `lot_code` TEXT NOT NULL, `received_at_utc` TEXT NOT NULL, `expiry_date_utc` TEXT, PRIMARY KEY(`lot_id`), FOREIGN KEY(`farm_id`, `item_id`) REFERENCES `inventory_items`(`farm_id`, `item_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "lotId",
+            "columnName": "lot_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemId",
+            "columnName": "item_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lotCode",
+            "columnName": "lot_code",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "receivedAtUtc",
+            "columnName": "received_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expiryDateUtc",
+            "columnName": "expiry_date_utc",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "lot_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_inventory_lots_farm_id_item_id_lot_code",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "item_id",
+              "lot_code"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_lots_farm_id_item_id_lot_code` ON `${TABLE_NAME}` (`farm_id`, `item_id`, `lot_code`)"
+          },
+          {
+            "name": "index_inventory_lots_farm_id_lot_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "lot_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_lots_farm_id_lot_id` ON `${TABLE_NAME}` (`farm_id`, `lot_id`)"
+          },
+          {
+            "name": "index_inventory_lots_farm_id_item_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "item_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_inventory_lots_farm_id_item_id` ON `${TABLE_NAME}` (`farm_id`, `item_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "inventory_items",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "item_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "item_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "inventory_stock_movements",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`movement_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `item_id` TEXT NOT NULL, `lot_id` TEXT NOT NULL, `movement_type` TEXT NOT NULL, `quantity_delta` REAL NOT NULL, `occurred_at_utc` TEXT NOT NULL, `actor_person_id` TEXT NOT NULL, `reference_id` TEXT NOT NULL, `note` TEXT NOT NULL, PRIMARY KEY(`movement_id`), FOREIGN KEY(`farm_id`, `item_id`) REFERENCES `inventory_items`(`farm_id`, `item_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `lot_id`) REFERENCES `inventory_lots`(`farm_id`, `lot_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `actor_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "movementId",
+            "columnName": "movement_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemId",
+            "columnName": "item_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lotId",
+            "columnName": "lot_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "movementType",
+            "columnName": "movement_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quantityDelta",
+            "columnName": "quantity_delta",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "occurredAtUtc",
+            "columnName": "occurred_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "actorPersonId",
+            "columnName": "actor_person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "referenceId",
+            "columnName": "reference_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "movement_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_inventory_stock_movements_farm_id_movement_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "movement_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventory_stock_movements_farm_id_movement_id` ON `${TABLE_NAME}` (`farm_id`, `movement_id`)"
+          },
+          {
+            "name": "index_inventory_stock_movements_farm_id_item_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "item_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_inventory_stock_movements_farm_id_item_id` ON `${TABLE_NAME}` (`farm_id`, `item_id`)"
+          },
+          {
+            "name": "index_inventory_stock_movements_farm_id_lot_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "lot_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_inventory_stock_movements_farm_id_lot_id` ON `${TABLE_NAME}` (`farm_id`, `lot_id`)"
+          },
+          {
+            "name": "index_inventory_stock_movements_farm_id_actor_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "actor_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_inventory_stock_movements_farm_id_actor_person_id` ON `${TABLE_NAME}` (`farm_id`, `actor_person_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "inventory_items",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "item_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "item_id"
+            ]
+          },
+          {
+            "table": "inventory_lots",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "lot_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "lot_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "actor_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "stock_reversal_requests",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`reversal_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `original_movement_id` TEXT NOT NULL, `reversed_quantity` REAL NOT NULL, `actor_person_id` TEXT NOT NULL, `approver_person_id` TEXT NOT NULL, `verifier_person_id` TEXT NOT NULL, `inbound_movement_id` TEXT NOT NULL, `reason` TEXT NOT NULL, `created_at_utc` TEXT NOT NULL, PRIMARY KEY(`reversal_id`), FOREIGN KEY(`farm_id`, `original_movement_id`) REFERENCES `inventory_stock_movements`(`farm_id`, `movement_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `inbound_movement_id`) REFERENCES `inventory_stock_movements`(`farm_id`, `movement_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `actor_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `approver_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `verifier_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "reversalId",
+            "columnName": "reversal_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "originalMovementId",
+            "columnName": "original_movement_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reversedQuantity",
+            "columnName": "reversed_quantity",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "actorPersonId",
+            "columnName": "actor_person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "approverPersonId",
+            "columnName": "approver_person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "verifierPersonId",
+            "columnName": "verifier_person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inboundMovementId",
+            "columnName": "inbound_movement_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtUtc",
+            "columnName": "created_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "reversal_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_stock_reversal_requests_farm_id_original_movement_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "original_movement_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_stock_reversal_requests_farm_id_original_movement_id` ON `${TABLE_NAME}` (`farm_id`, `original_movement_id`)"
+          },
+          {
+            "name": "index_stock_reversal_requests_farm_id_inbound_movement_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "inbound_movement_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_stock_reversal_requests_farm_id_inbound_movement_id` ON `${TABLE_NAME}` (`farm_id`, `inbound_movement_id`)"
+          },
+          {
+            "name": "index_stock_reversal_requests_farm_id_actor_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "actor_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_stock_reversal_requests_farm_id_actor_person_id` ON `${TABLE_NAME}` (`farm_id`, `actor_person_id`)"
+          },
+          {
+            "name": "index_stock_reversal_requests_farm_id_approver_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "approver_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_stock_reversal_requests_farm_id_approver_person_id` ON `${TABLE_NAME}` (`farm_id`, `approver_person_id`)"
+          },
+          {
+            "name": "index_stock_reversal_requests_farm_id_verifier_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "verifier_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_stock_reversal_requests_farm_id_verifier_person_id` ON `${TABLE_NAME}` (`farm_id`, `verifier_person_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "inventory_stock_movements",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "original_movement_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "movement_id"
+            ]
+          },
+          {
+            "table": "inventory_stock_movements",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "inbound_movement_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "movement_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "actor_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "approver_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "verifier_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "feed_formulations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`formulation_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `name` TEXT NOT NULL, `target_stage` TEXT NOT NULL, `ingredients_summary` TEXT NOT NULL, PRIMARY KEY(`formulation_id`), FOREIGN KEY(`farm_id`) REFERENCES `farms`(`farm_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "formulationId",
+            "columnName": "formulation_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetStage",
+            "columnName": "target_stage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ingredientsSummary",
+            "columnName": "ingredients_summary",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "formulation_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_feed_formulations_farm_id_name",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "name"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_feed_formulations_farm_id_name` ON `${TABLE_NAME}` (`farm_id`, `name`)"
+          },
+          {
+            "name": "index_feed_formulations_farm_id_formulation_id",
+            "unique": true,
+            "columnNames": [
+              "farm_id",
+              "formulation_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_feed_formulations_farm_id_formulation_id` ON `${TABLE_NAME}` (`farm_id`, `formulation_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "farms",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id"
+            ],
+            "referencedColumns": [
+              "farm_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "feeding_records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`feeding_id` TEXT NOT NULL, `farm_id` TEXT NOT NULL, `formulation_id` TEXT NOT NULL, `lot_id` TEXT NOT NULL, `quantity_fed` REAL NOT NULL, `fed_at_utc` TEXT NOT NULL, `fed_by_person_id` TEXT NOT NULL, PRIMARY KEY(`feeding_id`), FOREIGN KEY(`farm_id`, `formulation_id`) REFERENCES `feed_formulations`(`farm_id`, `formulation_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `lot_id`) REFERENCES `inventory_lots`(`farm_id`, `lot_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`farm_id`, `fed_by_person_id`) REFERENCES `farm_person_links`(`farm_id`, `person_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "feedingId",
+            "columnName": "feeding_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "farmId",
+            "columnName": "farm_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "formulationId",
+            "columnName": "formulation_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lotId",
+            "columnName": "lot_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quantityFed",
+            "columnName": "quantity_fed",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fedAtUtc",
+            "columnName": "fed_at_utc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fedByPersonId",
+            "columnName": "fed_by_person_id",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "feeding_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_feeding_records_farm_id_formulation_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "formulation_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_feeding_records_farm_id_formulation_id` ON `${TABLE_NAME}` (`farm_id`, `formulation_id`)"
+          },
+          {
+            "name": "index_feeding_records_farm_id_lot_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "lot_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_feeding_records_farm_id_lot_id` ON `${TABLE_NAME}` (`farm_id`, `lot_id`)"
+          },
+          {
+            "name": "index_feeding_records_farm_id_fed_by_person_id",
+            "unique": false,
+            "columnNames": [
+              "farm_id",
+              "fed_by_person_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_feeding_records_farm_id_fed_by_person_id` ON `${TABLE_NAME}` (`farm_id`, `fed_by_person_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "feed_formulations",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "formulation_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "formulation_id"
+            ]
+          },
+          {
+            "table": "inventory_lots",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "lot_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "lot_id"
+            ]
+          },
+          {
+            "table": "farm_person_links",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "farm_id",
+              "fed_by_person_id"
+            ],
+            "referencedColumns": [
+              "farm_id",
+              "person_id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6c43bb6be685706826af1275b41e0fea')"
+    ]
+  }
+}
