@@ -598,145 +598,16 @@ fun InventoryScreen(
                             ) { Text(if (isSubmitting) "Committing..." else "Commit Ledger Entry") }
                         }
                     }
-
-                    // C-10 3-Person Vaccination Usage Reversal
-                    val eligibleMovements = remember(state.movements, reversedOrigIds) {
-                        state.movements.filter {
-                            it.movementType == StockMovementType.VACCINATION_USAGE.name &&
-                                it.quantityDelta < 0.0 &&
-                                !reversedOrigIds.contains(it.movementId)
-                        }
-                    }
+                    // C-10 reversal remains disabled until distinct human identities and durable physical verification can be enforced.
                     GfmCard {
-                        Text("C-10 Vaccination Reversal (3-Person Separation)", style = MaterialTheme.typography.titleMedium)
+                        Text("C-10 Stock Reversal — Disabled", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Requires 3 distinct active staff members: Actor, Approver (FARM_OWNER or MANAGER), and Physical Verifier.",
+                            "Stock reversals are disabled. Different staff IDs do not prove three different people, and this app cannot independently verify a physical check. No reversal movement can be recorded until a verifiable separation-of-duties process is implemented.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        if (eligibleMovements.isEmpty()) {
-                            Text("No un-reversed VACCINATION_USAGE movements available.", style = MaterialTheme.typography.bodyMedium)
-                        } else if (state.staff.size < 3) {
-                            GfmBanner(
-                                title = "3 Distinct Staff Required",
-                                message = "Currently ${state.staff.size} staff member(s) registered. Add additional staff in More -> Staff & Roles to test C-10.",
-                                tone = StatusTone.WARNING
-                            )
-                        } else {
-                            val selectedOrig = revMovement ?: eligibleMovements.first()
-                            LaunchedEffect(selectedOrig.movementId) {
-                                if (revQty.isBlank()) {
-                                    revQty = kotlin.math.abs(selectedOrig.quantityDelta).toString()
-                                }
-                            }
-                            GfmDropdownSelector(
-                                label = "Original VACCINATION_USAGE Movement *",
-                                options = eligibleMovements,
-                                selected = selectedOrig,
-                                optionLabel = { m ->
-                                    val i = itemById[m.itemId]
-                                    "${i?.name ?: m.itemId} (${m.quantityDelta}) Â· ${m.occurredAtUtc}"
-                                },
-                                onSelected = {
-                                    revMovement = it
-                                    revQty = kotlin.math.abs(it.quantityDelta).toString()
-                                }
-                            )
-                            val actorPick = revActor ?: state.staff.find { it.personId == state.activePersonId } ?: state.staff.first()
-                            val approverPick = revApprover ?: state.staff.find {
-                                it.isActive == 1 && (it.role == FarmRole.FARM_OWNER.name || it.role == FarmRole.MANAGER.name)
-                            } ?: state.staff.first()
-                            val verifierPick = revVerifier ?: state.staff.last()
-
-                            GfmDropdownSelector(
-                                label = "Actor (Initiator)",
-                                options = state.staff,
-                                selected = actorPick,
-                                optionLabel = { "${it.fullName} (${it.role}${if (it.isActive == 0) ", INACTIVE" else ""})" },
-                                onSelected = { revActor = it }
-                            )
-                            GfmDropdownSelector(
-                                label = "Approver (FARM_OWNER / MANAGER)",
-                                options = state.staff,
-                                selected = approverPick,
-                                optionLabel = { "${it.fullName} (${it.role}${if (it.isActive == 0) ", INACTIVE" else ""})" },
-                                onSelected = { revApprover = it }
-                            )
-                            GfmDropdownSelector(
-                                label = "Physical Verifier",
-                                options = state.staff,
-                                selected = verifierPick,
-                                optionLabel = { "${it.fullName} (${it.role}${if (it.isActive == 0) ", INACTIVE" else ""})" },
-                                onSelected = { revVerifier = it }
-                            )
-
-                            val distinctThree = setOf(actorPick.personId, approverPick.personId, verifierPick.personId).size == 3
-                            val approverOk = approverPick.isActive == 1 &&
-                                (approverPick.role == FarmRole.FARM_OWNER.name || approverPick.role == FarmRole.MANAGER.name)
-                            val maxRevQty = kotlin.math.abs(selectedOrig.quantityDelta)
-                            val parsedRevQty = revQty.toDoubleOrNull() ?: 0.0
-                            val qtyValid = parsedRevQty > 0.0 && parsedRevQty <= maxRevQty
-
-                            if (!distinctThree || !approverOk) {
-                                GfmBanner(
-                                    title = "C-10 Policy Gate Check",
-                                    message = buildString {
-                                        if (!distinctThree) append("Actor, Approver, and Verifier must be 3 distinct people. ")
-                                        if (!approverOk) append("Approver must be an active FARM_OWNER or MANAGER.")
-                                    },
-                                    tone = StatusTone.WARNING
-                                )
-                            }
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
-                                OutlinedTextField(
-                                    value = revQty,
-                                    onValueChange = { revQty = it },
-                                    label = { Text("Reversed Qty (<= $maxRevQty) *") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            OutlinedTextField(
-                                value = revReason,
-                                onValueChange = { revReason = it },
-                                label = { Text("Reversal Reason *") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            if (showReversalConfirm) {
-                                GfmConfirmDialog(
-                                    title = "Confirm Atomic C-10 Reversal",
-                                    message = "Commit +$parsedRevQty REVERSAL_INBOUND ledger entry with Actor ${actorPick.fullName}, Approver ${approverPick.fullName}, and Verifier ${verifierPick.fullName}? Append-only entries cannot be edited or deleted.",
-                                    confirmLabel = "Commit C-10 Reversal",
-                                    onConfirm = {
-                                        showReversalConfirm = false
-                                        isSubmitting = true
-                                        viewModel.reverseVaccination(
-                                            originalMovementId = selectedOrig.movementId,
-                                            reversedQuantity = parsedRevQty,
-                                            actorPersonId = actorPick.personId,
-                                            approverPersonId = approverPick.personId,
-                                            verifierPersonId = verifierPick.personId,
-                                            reason = revReason
-                                        ) { err ->
-                                            isSubmitting = false
-                                            if (err != null) feedback = err to true else {
-                                                feedback = "Committed atomic C-10 reversal (+$parsedRevQty inbound)" to false
-                                                revQty = ""; revReason = ""
-                                            }
-                                        }
-                                    },
-                                    onDismiss = { showReversalConfirm = false }
-                                )
-                            }
-
-                            Button(
-                                onClick = { showReversalConfirm = true },
-                                enabled = !isSubmitting && revReason.isNotBlank() && qtyValid
-                            ) { Text("Execute C-10 Reversal") }
-                        }
                     }
+
 
                     if (state.reversals.isNotEmpty()) {
                         Text("Committed Reversal Requests (${state.reversals.size})", style = MaterialTheme.typography.titleMedium)
@@ -806,7 +677,7 @@ fun InventoryScreen(
                     }
 
                     GfmCard {
-                        Text("Log Feeding & Atomically Deduct Stock", style = MaterialTheme.typography.titleMedium)
+                        Text("Log Feeding Observation", style = MaterialTheme.typography.titleMedium)
                         if (state.formulations.isEmpty() || state.lotBalances.isEmpty()) {
                             Text(
                                 "Ensure at least one feed formulation and one inventory stock lot exist.",
@@ -846,13 +717,13 @@ fun InventoryScreen(
                                     viewModel.recordFeeding(activeForm.formulationId, activeLot.lotId, q) { err ->
                                         isSubmitting = false
                                         if (err != null) feedback = err to true else {
-                                            feedback = "Logged feeding (-$q from ${activeLot.lotCode})" to false
+                                            feedback = "Feeding observation saved. Inventory balance was not changed." to false
                                             feedQty = ""
                                         }
                                     }
                                 },
                                 enabled = !isSubmitting && (feedQty.toDoubleOrNull() ?: 0.0) > 0.0
-                            ) { Text("Record Feeding & Deduct Lot") }
+                            ) { Text("Record Feeding Observation") }
                         }
                     }
 
