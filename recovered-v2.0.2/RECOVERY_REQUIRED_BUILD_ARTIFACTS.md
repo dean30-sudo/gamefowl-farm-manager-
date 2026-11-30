@@ -1,8 +1,6 @@
 # Recovery-required build artifacts
 
-The following artifacts were not safely recoverable through Dropbox text extraction and are intentionally absent from this implementation branch:
+1. `gradle/wrapper/gradle-wrapper.jar` remains unavailable. It is a binary file and could not be transferred by the Dropbox text extraction route. Restore the exact Gradle 8.13 wrapper JAR through a byte-preserving transfer and verify its checksum.
+2. `app/src/main/AndroidManifest.xml` is now a clearly labelled reconstruction based on the verified Hilt Application class, MainActivity, app label and theme. It is not claimed to be byte-for-byte identical to the original. Compare it against the original manifest or APK metadata before release.
 
-1. `app/src/main/AndroidManifest.xml`: XML tag extraction was lossy and produced whitespace-only content. The invalid extracted file was deleted from this branch rather than allowing a misleading build input. Restore the exact original manifest through a byte-preserving transfer or create a clearly labelled reconstruction and review it before use.
-2. `gradle/wrapper/gradle-wrapper.jar`: binary file; not transferred by the text extraction route. Restore the exact Gradle 8.13 wrapper JAR from the original archive or official Gradle source, then verify its checksum.
-
-Until both are restored and the source is integrated at the active project root, this branch is a source-review/hardening staging branch, not a buildable project.
+The source remains staged under `recovered-v2.0.2/`, not integrated as the repository's active Gradle root. Until the wrapper JAR is restored, the manifest is reviewed, and the source is moved into a clean active project root, this branch is not a verified build candidate.
