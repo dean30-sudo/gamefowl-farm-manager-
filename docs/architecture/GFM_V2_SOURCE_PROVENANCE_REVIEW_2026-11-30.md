@@ -1,82 +1,53 @@
-# GFM v2 Source Provenance and Dropbox Transfer Review — 2026-11-30
+# GFM v2 Source Provenance and Dropbox Transfer Review — corrected 2026-12-01
 
 ## Objective
-Reconcile the current GitHub integration branch with the repaired v2.0.2 source and its Dropbox handoff artifacts before attempting source recovery or implementation.
+Reconcile the current integration scaffold with the owner-provided repaired v2.0.2 source using the connected Dropbox tools. This correction supersedes the earlier conclusion that source recovery was blocked.
 
-## Verified Dropbox locations
+## Dropbox locations and artifacts
 - Source archive folder: `/Gamefowl Farm/GFM2.0.2/`
 - Text handoff folder: `/Gamefowl Farm/GFM2.0.2/AI_Studio_Handoff/`
-- Both ZIP files are present in the source folder:
-  - `GFM_v2.0 (1).zip` — 192,244 bytes
-  - `GFM_v2.0 (2).zip` — 88,005 bytes
-- The archive bytes were not extracted or independently hashed in this audit runtime. The checksums below are read from the Dropbox checksum sidecar, not recomputed from the ZIP bytes here.
+- `GFM_v2.0 (1).zip` — 192,244 bytes.
+- `GFM_v2.0 (2).zip` — 88,005 bytes.
+- Dropbox `fetch` successfully extracts readable text content from both ZIP files. A raw binary download is not necessary to inspect and recover the UTF-8 source files.
+- Source ZIP text extraction exposes 48 package paths. The dedicated GitHub recovery branch already stages 47 UTF-8 text files under `recovered-v2.0.2/`.
+- The binary `gradle/wrapper/gradle-wrapper.jar` cannot be reconstructed from text extraction.
+- The source ZIP's AndroidManifest.xml is lossy in the extraction output because XML markup is stripped. The implementation branch contains a clearly labelled reconstructed manifest; it is not byte-for-byte verified.
+- The sidecar records SHA-256 `2a75758502bdef8657b723c6feb4c1c578dda8bcf7f830b56f143d5a11e68b6d` for `GFM_v2.0.2_Repaired_source.zip`. The Dropbox display filename differs, and raw ZIP bytes were not obtained, so the raw archive checksum is not independently verified.
 
-## Recorded checksums
-Dropbox `SHA256SUMS.txt` records:
-- `GFM_v2.0.2_Repaired_source.zip`: `2a75758502bdef8657b723c6feb4c1c578dda8bcf7f830b56f143d5a11e68b6d`
-- `GFM_v2.0.2_build_evidence.zip`: `09c7b5bc5ca052a207cc62aaffbf2f3c9fd04969de658af70b8216c718a67539`
-- `GFM_v2.0.2_debug.apk`: `2faa4fdcebfc9d0f370f8d4abd108f27d394578ff3643d73dba4212f2eec236d`
+## Dropbox ↔ GitHub source comparison
+Seven critical files were fetched independently from Dropbox's ZIP extraction and GitHub branch `recovery/gfm-v2.0.2-source`. All seven matched exactly after removing only trailing extraction newlines:
+- `GfmDatabase.kt` — 35,930 characters.
+- `GfmEntities.kt` — 43,275 characters.
+- `GfmRepositories.kt` — 70,486 characters.
+- `HatchScreen.kt` — 49,609 characters.
+- `gfm_schema_v2.sql` — 44,763 characters.
+- Room schema snapshot `2.json` — 146,540 characters.
+- `REPAIR_VERIFICATION.md` — 7,807 characters.
 
-The later AI Studio handoff sidecar records a separately rebuilt debug APK:
-- SHA-256: `bd959f735a1e830a97f5b9c96e8cc8f383d1df9a0a819c5b76161e762d4a6953`
-- Size: 19,150,940 bytes
-- Package: `com.dean.gamefowlmanager.debug`
-- Version: `2.0.2-debug`
-- Debug-signed, not a release artifact.
-- The APK binary itself is explicitly absent from the Dropbox handoff folder.
+The handoff text folder remains incomplete (its transfer status records 32/45 planned source text files and five inexact files). However, the full source ZIP extraction provides the missing source content. The incomplete handoff should not be mistaken for the source archive itself.
 
-The supplied root APK and rebuilt APK have different debug signer certificate SHA-256 values; they are not normally update-compatible. Do not confuse either debug APK with a release build.
+## Branches and separation
+- Recovered source branch: `recovery/gfm-v2.0.2-source`, head `25860d05e11af5cfd56b9b576ace51fdd8154814`.
+- Isolated hardening branch: `implementation/gfm-v2.0.2-hardening`, head `d9648473796e7ebc4f06a1749fd592ffc9e21d4d`.
+- The hardening branch is 16 commits ahead of the recovery branch and contains documented feeding UI and C-10 fail-closed patches.
+- The incomplete `integration/gfm-v3-database` branch and the default branch have not been merged with the recovered source.
 
-## Verification evidence reconciled
-The later `DOCS__VERIFIED_TEST_REPORT.md` and `DOCS__FINAL_TRANSFER_STATUS.md` report:
-- Gradle 8.13 debug build and Android test APK assembly: PASS.
-- Room/KSP production Kotlin compile: PASS.
-- Android instrumentation source compile: PASS, but no device was attached and no assertions ran.
-- JVM unit tests: NO-SOURCE (zero JVM assertions).
-- Python SQLite contract suite: PASS 14/14; SQLite-only, not Room runtime tests.
-- Actual Room fresh-create/migration, Android device runtime, accessibility, Burmese localization, backup/restore and physical-person separation evidence remain unverified.
-These are historical reports from the separate repaired v2 work copy, not evidence that the current GitHub integration branch builds or contains that source.
+## Historical verification evidence
+The repaired v2.0.2 handover reports Gradle 8.13 build/Kotlin+Room KSP compile and debug APK assembly PASS, and an earlier SQLite contract suite 7/7 PASS. Another later handoff report records SQLite contract 14/14 PASS. These are historical evidence snapshots and must not be conflated with a fresh build of the current hardening branch.
+- JVM unit tests were NO-SOURCE in the historical report.
+- Instrumentation sources compiled, but no assertions ran because the emulator did not finish booting.
+- Fresh Room migration/device runtime, UI/accessibility, Burmese localization completeness, and backup/restore acceptance remain unverified.
 
-An earlier `Repair_verification_report_—_GFM_v2.0.md` reports an earlier repair snapshot as NOT READY and says no Android build/APK was produced at that earlier point. The later final report describes subsequent work and should be treated as a later evidence snapshot, not silently merged with the earlier state.
+## Corrected conclusion
+**Source text recovery is complete for the 47 staged UTF-8 files.** The earlier statement that source recovery was blocked by Dropbox download DNS was incorrect: Dropbox's connected content-extraction tool was sufficient to retrieve and inspect the text source.
 
-## Dropbox text handoff integrity — critical
-`DOCS__FINAL_TRANSFER_STATUS.md` records 32 of 45 planned source text files transferred, 13 missing, and 5 created files marked INEXACT_DO_NOT_USE. The verified manifest identifies these missing critical files:
-- `GfmDatabase.kt`
-- `GfmEntities.kt`
-- `GfmRepositories.kt`
-- Room schema snapshots v2 and v3
-- `gfm_schema_v2.sql` and `gfm_schema_v3.sql`
-- `BirdsScreen.kt`, `BreedingScreen.kt`, `HatchScreen.kt`, `HealthScreen.kt`, `HomeScreen.kt`, `InventoryScreen.kt`
+**Outstanding:** raw archive SHA-256 verification; byte-preserving recovery of the wrapper JAR; validation/recovery of the original manifest; fresh build and device testing; and remaining architecture/product hardening.
 
-Five inexact transferred source files include:
-- `GfmPolicies.kt`
-- `MoreScreen.kt`
-- `GfmComponents.kt`
-- `gradlew`
-- `gradlew.bat`
-
-Therefore the Dropbox text handoff is **not a complete or safe source-of-truth package**. Do not reconstruct the application by blindly concatenating those files or by using the five inexact files.
-
-## Reconciliation with current GitHub branch
-The current `integration/gfm-v3-database` branch has a minimal Compose shell and an isolated migration proposal, but it does not contain the canonical v2 Room graph, v2/v3 schema snapshots, or full feature screens. The current branch is not the same source snapshot as the repaired v2 build report.
-
-## Decision
-**Source recovery is BLOCKED pending a complete, byte-verified source package.**
-
-Safe next route:
-1. Obtain the complete repaired v2 source archive or the original local delivery directory from its owner/agent.
-2. Transfer binary source archive through a byte-preserving mechanism; do not rely on the incomplete text-only Dropbox manifest.
-3. Recompute SHA-256 locally and compare to the approved source checksum.
-4. Extract into an isolated workspace and inventory every file.
-5. Compare canonical Room entities/DAOs/repositories/schema snapshots with the v3 integration branch.
-6. Only then plan a source port on a new dedicated branch; do not overwrite the default branch or silently mix source histories.
-
-## Actions completed in this review
-- Listed the Dropbox v2.0.2 source folder and handoff folder.
-- Read the source inventory, final transfer status, verified transfer manifest, architecture/navigation contract, schema migration contract, verification report, Gradle build log, APK metadata, and checksum sidecars.
-- Did not modify, move, delete, restore, or share any Dropbox files.
-- Did not import any Dropbox source text into the GitHub app source.
-- No source code, database, Gradle, or Android resource files were changed.
-
-## Status
-Audit and provenance review are documented. Full source recovery, integration, Room migration tests, complete feature implementation, backup/restore, and device verification remain outstanding.
+## Actions completed
+- Re-listed Dropbox source and handoff folders.
+- Fetched both ZIPs directly through Dropbox content extraction.
+- Verified the existing recovered-source and implementation branches.
+- Compared seven critical Dropbox/GitHub files exactly.
+- Read the hardening patch report and inspected the current fail-closed C-10 guards and feeding UI copy.
+- No Dropbox originals were modified.
+- No default-branch merge or deployment was performed.
