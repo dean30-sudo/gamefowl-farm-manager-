@@ -19,13 +19,7 @@ Continue Phases 1–5 in order while preserving the v2 baseline and avoiding unv
 - **Blocked:** authoritative v3 Room database/entities/repositories, v2/v3 schema snapshots, SQL assets, six feature screens and Gradle wrapper JAR are not present in the available handoff. Do not claim Room v3 reconstruction or migration completion.
 
 ### Phase 2 — Critical domain rules
-- Added pure Kotlin `GfmV1InvariantRules.kt` with:
-  - Hatch assignment eligibility and capacity validation.
-  - Aggregate hatch outcome nonnegative/assigned-total validation.
-  - Stock balance derived from append-only movements.
-  - Stock issue balance checks.
-  - Reversal quantity checks.
-  - Fail-closed restricted C-10 reversal authorization.
+- Added pure Kotlin `GfmV1InvariantRules.kt` with hatch assignment/outcome validation, stock ledger balance derivation, stock issue validation, reversal quantity checks and fail-closed restricted C-10 authorization.
 - Added JUnit test source `GfmV1InvariantRulesTest.kt`.
 - Repository/Room transaction integration remains pending.
 
@@ -36,8 +30,10 @@ Continue Phases 1–5 in order while preserving the v2 baseline and avoiding unv
 - This is a functional UI shell only; feature CRUD screens, real repository data, visual polish, device review and accessibility validation remain pending.
 
 ### Phase 4 — Offline and localization foundation
-- Added English and Burmese string resources for the current shell.
+- Added English fallback, explicit English locale and Burmese string resources.
+- Added Android per-app language configuration for `en` and `my`.
 - Added `docs/architecture/OFFLINE_LOCALIZATION_BACKUP_SPEC.md`.
+- XML syntax validation passed for the four resource/manifest XML files checked; English/Burmese resources have matching 31 string keys.
 - No Room persistence, DataStore settings, backup/restore implementation or runtime localization validation is claimed.
 
 ### Phase 5 — QA foundation
@@ -47,7 +43,7 @@ Continue Phases 1–5 in order while preserving the v2 baseline and avoiding unv
 
 ## Evidence
 
-- GitHub source recovery gate: `docs/architecture/V3_SOURCE_RECOVERY_GATE.md`
+- Source recovery gate: `docs/architecture/V3_SOURCE_RECOVERY_GATE.md`
 - Feature contract: `docs/architecture/GFM_V1_FEATURE_ACCEPTANCE_SPEC.md`
 - Premium UI specification: `docs/ui/GFM_V1_PREMIUM_UI_SPEC.md`
 - Offline/localization/backup specification: `docs/architecture/OFFLINE_LOCALIZATION_BACKUP_SPEC.md`
@@ -55,6 +51,7 @@ Continue Phases 1–5 in order while preserving the v2 baseline and avoiding unv
 - Domain policy: `app/src/main/java/com/dean/gamefowlmanager/domain/policy/GfmV1InvariantRules.kt`
 - Domain tests: `app/src/test/java/com/dean/gamefowlmanager/domain/policy/GfmV1InvariantRulesTest.kt`
 - UI shell: `app/src/main/java/com/dean/gamefowlmanager/ui/GfmApp.kt`
+- Locale resources: `app/src/main/res/values-en/strings.xml`, `app/src/main/res/values-my/strings.xml`, `app/src/main/res/xml/locales_config.xml`
 
 ## Environment limitations
 
@@ -85,8 +82,8 @@ Therefore:
 
 ## Integrity and safety
 
-- Main branch unchanged.
-- Baseline scaffold branch unchanged.
+- Reconstruction branch is isolated and is 22 commits ahead of the scaffold baseline at the time of review.
+- Main branch and baseline scaffold branch were not modified by this work.
 - No Notion records modified.
 - No signing keys, credentials or secrets added.
 - No release build or deployment performed.
