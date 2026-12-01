@@ -82,6 +82,8 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn('require(command.evidenceReference.startsWith("content://"))', repository)
         self.assertIn("C-10 evidence file hash does not match", repository)
         self.assertIn("C10ThreePersonSeparationRequired", repository)
+        self.assertIn("requireCurrentSessionActor", repository)
+        self.assertIn("current active farm/operator session", repository)
         self.assertIn("C10UnauthorizedApprover", repository)
         self.assertIn("NEW.evidence_reference NOT LIKE 'content://%'", database)
         self.assertIn("a.mime_type=NEW.evidence_mime_type", database)
