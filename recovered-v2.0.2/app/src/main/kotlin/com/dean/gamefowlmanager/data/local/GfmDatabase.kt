@@ -796,6 +796,22 @@ object V3StockSchemaContract {
                 END;
                 """.trimIndent(),
                 """
+                CREATE TRIGGER IF NOT EXISTS trg_v3_stock_reversal_cases_create_movement
+                AFTER INSERT ON v3_stock_reversal_cases
+                BEGIN
+                    INSERT INTO v3_stock_movements (
+                        movement_id, farm_id, item_id, lot_id, movement_type,
+                        quantity_delta_base_units, occurred_at_utc, recorded_by_person_id,
+                        source_type, source_id, idempotency_key, payload_hash
+                    ) VALUES (
+                        NEW.inbound_movement_id, NEW.farm_id, NEW.item_id, NEW.lot_id,
+                        'C10_REVERSAL_INBOUND', NEW.reversed_quantity_base_units,
+                        NEW.created_at_utc, NEW.actor_person_id, 'C10_REVERSAL',
+                        NEW.reversal_id, 'C10:' || NEW.idempotency_key, NEW.movement_payload_hash
+                    );
+                END;
+                """.trimIndent(),
+                """
                 CREATE TRIGGER IF NOT EXISTS trg_v3_stock_reversal_cases_append_only_update
                 BEFORE UPDATE ON v3_stock_reversal_cases
                 BEGIN SELECT RAISE(ABORT, 'v3_stock_reversal_cases is append-only'); END;
