@@ -73,6 +73,24 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
 
 
 
+    def test_integer_ledger_c10_requires_verified_evidence_and_separation(self):
+        repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
+        database = (KOTLIN / "data/local/GfmDatabase.kt").read_text(encoding="utf-8")
+        entities = (KOTLIN / "data/local/GfmEntities.kt").read_text(encoding="utf-8")
+        inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
+
+        self.assertIn('require(command.evidenceReference.startsWith("content://"))', repository)
+        self.assertIn("C-10 evidence file hash does not match", repository)
+        self.assertIn("C10ThreePersonSeparationRequired", repository)
+        self.assertIn("C10UnauthorizedApprover", repository)
+        self.assertIn("NEW.evidence_reference NOT LIKE 'content://%'", database)
+        self.assertIn("a.mime_type=NEW.evidence_mime_type", database)
+        self.assertIn("c.movement_payload_hash=NEW.payload_hash", database)
+        self.assertIn("trg_v3_c10_evidence_attachments_append_only_delete", database)
+        self.assertIn("evidence_mime_type", entities)
+        self.assertIn("Open evidence", inventory)
+        self.assertIn("C-10 physical count must equal current lot ledger balance", repository)
+
     def test_new_inventory_writes_use_scaled_integer_ledger(self):
         inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
         repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
