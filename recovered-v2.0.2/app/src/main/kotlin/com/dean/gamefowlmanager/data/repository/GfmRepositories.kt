@@ -1655,6 +1655,24 @@ object V3StockUnits {
     }
 }
 
+
+data class V3StockReversalCommand(
+    val farmId: String,
+    val originalMovementId: String,
+    val reversedQuantity: BigDecimal,
+    val physicalCount: BigDecimal,
+    val physicalCondition: String,
+    val inspectionMethod: String,
+    val inspectedAtUtc: String,
+    val evidenceReference: String,
+    val evidenceSha256: String,
+    val actorPersonId: String,
+    val approverPersonId: String,
+    val verifierPersonId: String,
+    val reason: String,
+    val idempotencyKey: String
+)
+
 data class V3StockMovementCommand(
     val farmId: String,
     val itemId: String,
@@ -1676,6 +1694,7 @@ data class V3StockMovementCommand(
 class V3StockRepository @Inject constructor(
     private val db: GfmDatabase,
     private val dao: V3StockDao,
+    private val coreDao: CoreDao,
     private val coreRepository: CoreRepository
 ) {
     fun observeItems(farmId: String): Flow<List<V3InventoryItemEntity>> = dao.observeItems(farmId)
@@ -1754,6 +1773,153 @@ class V3StockRepository @Inject constructor(
         )
         dao.insertMovement(movement)
         movement
+    }
+
+
+    fun observeReversalCases(farmId: String): Flow<List<V3StockReversalCaseEntity>> =
+        dao.observeReversalCases(farmId)
+
+    /**
+     * Reconcile an eligible outbound movement against an independently recorded physical count.
+     * Three separate active membership accounts and an owner/manager approval are required.
+     * This is account-level separation; the offline app cannot biometrically prove three humans.
+     */
+    suspend fun reverseMovement(command: V3StockReversalCommand): V3StockReversalCaseEntity = db.withTransaction {
+        require(command.actorPersonId != command.approverPersonId &&
+            command.actorPersonId != command.verifierPersonId &&
+            command.approverPersonId != command.verifierPersonId) {
+            throw PolicyViolation.C10ThreePersonSeparationRequired()
+        }
+        val actor = coreRepository.requireActiveOperator(command.farmId, command.actorPersonId, "C10 reversal initiator")
+        val verifier = coreRepository.requireActiveOperator(command.farmId, command.verifierPersonId, "C10 physical verifier")
+        val approver = coreRepository.getMembership(command.farmId, command.approverPersonId)
+            ?: throw PolicyViolation.C10UnauthorizedApprover()
+        val approverRole = runCatching { FarmRole.valueOf(approver.role) }.getOrNull()
+        if (approver.isActive != 1 || approverRole !in setOf(FarmRole.FARM_OWNER, FarmRole.MANAGER)) {
+            throw PolicyViolation.C10UnauthorizedApprover()
+        }
+        require(actor.isActive == 1 && verifier.isActive == 1)
+        require(command.idempotencyKey.isNotBlank()) { "C-10 idempotency key is required" }
+        require(command.reason.trim().length >= 8) { "C-10 reversal reason must contain at least 8 characters" }
+        require(command.evidenceReference.isNotBlank()) { "C-10 evidence reference is required" }
+        require(command.evidenceSha256.matches(Regex("^[0-9a-fA-F]{64}$"))) {
+            "C-10 evidence SHA-256 must be 64 hexadecimal characters"
+        }
+        require(command.inspectionMethod in setOf("PHYSICAL_COUNT", "WEIGH_SCALE", "SEALED_PACKAGE_COUNT", "OTHER")) {
+            "C-10 inspection method is invalid"
+        }
+        require(command.physicalCondition in setOf("USABLE", "DAMAGED", "QUARANTINED", "EXPIRED")) {
+            "C-10 physical condition is invalid"
+        }
+        val inspectedAt = Instant.parse(command.inspectedAtUtc)
+        require(!inspectedAt.isAfter(Instant.now().plusSeconds(300))) { "C-10 inspection time cannot be in the future" }
+
+        val original = requireNotNull(dao.getMovement(command.farmId, command.originalMovementId)) {
+            "C-10 original stock movement was not found"
+        }
+        require(original.quantityDeltaBaseUnits < 0L &&
+            original.movementType in setOf("STOCK_ISSUE", "VACCINATION_USAGE", "ADJUSTMENT_OUT")) {
+            throw PolicyViolation.C10ReversalCapOrTypeViolation()
+        }
+        val lotId = requireNotNull(original.lotId) {
+            "C-10 physical reconciliation requires an original movement tied to a specific stock lot"
+        }
+        val lot = requireNotNull(dao.getLot(command.farmId, lotId)) { "C-10 stock lot was not found" }
+        require(lot.itemId == original.itemId) { "C-10 original movement and lot item do not match" }
+        val item = requireNotNull(dao.getActiveItem(command.farmId, original.itemId)) {
+            "C-10 inventory item is not active"
+        }
+
+        val reversedBase = V3StockUnits.toBaseUnits(command.reversedQuantity, item.unitScale)
+        val physicalBase = V3StockUnits.toBaseUnits(command.physicalCount, item.unitScale)
+        require(reversedBase > 0L) { "C-10 reversal quantity must be positive" }
+        require(physicalBase >= 0L) { "C-10 physical count cannot be negative" }
+
+        dao.getReversalByIdempotencyKey(command.farmId, command.idempotencyKey)?.let { existing ->
+            require(existing.originalMovementId == command.originalMovementId &&
+                existing.reversedQuantityBaseUnits == reversedBase &&
+                existing.physicalCountBaseUnits == physicalBase &&
+                existing.physicalCondition == command.physicalCondition &&
+                existing.inspectionMethod == command.inspectionMethod &&
+                existing.evidenceReference == command.evidenceReference.trim() &&
+                existing.evidenceSha256.equals(command.evidenceSha256, ignoreCase = true) &&
+                existing.actorPersonId == command.actorPersonId &&
+                existing.approverPersonId == command.approverPersonId &&
+                existing.verifierPersonId == command.verifierPersonId) {
+                "C-10 idempotency key was already used for a different reversal payload"
+            }
+            return@withTransaction existing
+        }
+
+        val alreadyReversed = dao.getReversedBaseUnits(command.farmId, original.movementId)
+        val remaining = Math.subtractExact(Math.negateExact(original.quantityDeltaBaseUnits), alreadyReversed)
+        require(reversedBase <= remaining && remaining > 0L) {
+            throw PolicyViolation.C10ReversalCapOrTypeViolation()
+        }
+        val currentPhysicalLedgerBalance = dao.getLotBalance(command.farmId, lotId)
+        require(physicalBase == Math.addExact(currentPhysicalLedgerBalance, reversedBase)) {
+            "C-10 physical count must equal current lot ledger balance plus the proposed reversal quantity"
+        }
+
+        val now = Instant.now().toString()
+        val reversalId = "c10-\${UUID.randomUUID()}"
+        val inboundMovementId = "c10m-\${UUID.randomUUID()}"
+        val evidenceHash = command.evidenceSha256.lowercase()
+        val case = V3StockReversalCaseEntity(
+            reversalId = reversalId,
+            farmId = command.farmId,
+            originalMovementId = original.movementId,
+            inboundMovementId = inboundMovementId,
+            itemId = original.itemId,
+            lotId = lotId,
+            reversedQuantityBaseUnits = reversedBase,
+            physicalCountBaseUnits = physicalBase,
+            physicalCondition = command.physicalCondition,
+            inspectionMethod = command.inspectionMethod,
+            inspectedAtUtc = inspectedAt.toString(),
+            evidenceReference = command.evidenceReference.trim(),
+            evidenceSha256 = evidenceHash,
+            actorPersonId = command.actorPersonId,
+            approverPersonId = command.approverPersonId,
+            verifierPersonId = command.verifierPersonId,
+            reason = command.reason.trim(),
+            idempotencyKey = command.idempotencyKey.trim(),
+            createdAtUtc = now
+        )
+        dao.insertReversalCase(case)
+        dao.updateLotQuality(command.farmId, lotId, command.physicalCondition)
+        val movementPayload = listOf(
+            command.farmId, original.itemId, lotId, "C10_REVERSAL_INBOUND",
+            reversedBase.toString(), now, command.actorPersonId, "C10_REVERSAL", reversalId
+        ).joinToString("|")
+        val movement = V3StockMovementEntity(
+            movementId = inboundMovementId,
+            farmId = command.farmId,
+            itemId = original.itemId,
+            lotId = lotId,
+            movementType = "C10_REVERSAL_INBOUND",
+            quantityDeltaBaseUnits = reversedBase,
+            occurredAtUtc = now,
+            recordedByPersonId = command.actorPersonId,
+            sourceType = "C10_REVERSAL",
+            sourceId = reversalId,
+            idempotencyKey = "C10:\${command.idempotencyKey.trim()}",
+            payloadHash = digest(movementPayload)
+        )
+        dao.insertMovement(movement)
+        coreDao.insertAuditLog(
+            AuditLogEntity(
+                auditId = "aud-\${UUID.randomUUID()}",
+                farmId = command.farmId,
+                actorPersonId = command.actorPersonId,
+                entityType = "V3_STOCK_REVERSAL",
+                entityId = reversalId,
+                action = "C10_PHYSICAL_REVERSAL_COMMITTED",
+                detailJson = "original=\${original.movementId}; inbound=$inboundMovementId; baseUnits=$reversedBase; physicalCount=$physicalBase; approver=\${command.approverPersonId}; verifier=\${command.verifierPersonId}; evidenceSha256=$evidenceHash",
+                createdAtUtc = now
+            )
+        )
+        case
     }
 
     fun observeMovements(farmId: String): Flow<List<V3StockMovementEntity>> = dao.observeMovements(farmId)
