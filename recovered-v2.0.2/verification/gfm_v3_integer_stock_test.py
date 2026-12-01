@@ -23,7 +23,7 @@ CREATE UNIQUE INDEX index_v3_stock_movements_farm_id_idempotency_key ON v3_stock
 CREATE INDEX index_v3_stock_movements_farm_id_item_id_occurred_at_utc ON v3_stock_movements(farm_id,item_id,occurred_at_utc);
 CREATE INDEX index_v3_stock_movements_farm_id_lot_id ON v3_stock_movements(farm_id,lot_id);
 CREATE INDEX index_v3_stock_movements_farm_id_recorded_by_person_id ON v3_stock_movements(farm_id,recorded_by_person_id);
-CREATE TABLE v3_stock_reversal_cases(reversal_id TEXT NOT NULL PRIMARY KEY,farm_id TEXT NOT NULL,original_movement_id TEXT NOT NULL,inbound_movement_id TEXT NOT NULL,item_id TEXT NOT NULL,lot_id TEXT NOT NULL,reversed_quantity_base_units INTEGER NOT NULL,physical_count_base_units INTEGER NOT NULL,physical_condition TEXT NOT NULL,inspection_method TEXT NOT NULL,inspected_at_utc TEXT NOT NULL,evidence_reference TEXT NOT NULL,evidence_sha256 TEXT NOT NULL,actor_person_id TEXT NOT NULL,approver_person_id TEXT NOT NULL,verifier_person_id TEXT NOT NULL,reason TEXT NOT NULL,idempotency_key TEXT NOT NULL,created_at_utc TEXT NOT NULL,FOREIGN KEY(farm_id) REFERENCES farms(farm_id),FOREIGN KEY(farm_id,original_movement_id) REFERENCES v3_stock_movements(farm_id,movement_id),FOREIGN KEY(farm_id,lot_id) REFERENCES v3_inventory_lots(farm_id,lot_id),FOREIGN KEY(farm_id,actor_person_id) REFERENCES farm_person_links(farm_id,person_id),FOREIGN KEY(farm_id,approver_person_id) REFERENCES farm_person_links(farm_id,person_id),FOREIGN KEY(farm_id,verifier_person_id) REFERENCES farm_person_links(farm_id,person_id));
+CREATE TABLE v3_stock_reversal_cases(reversal_id TEXT NOT NULL PRIMARY KEY,farm_id TEXT NOT NULL,original_movement_id TEXT NOT NULL,inbound_movement_id TEXT NOT NULL,movement_payload_hash TEXT NOT NULL,item_id TEXT NOT NULL,lot_id TEXT NOT NULL,reversed_quantity_base_units INTEGER NOT NULL,physical_count_base_units INTEGER NOT NULL,physical_condition TEXT NOT NULL,inspection_method TEXT NOT NULL,inspected_at_utc TEXT NOT NULL,evidence_reference TEXT NOT NULL,evidence_sha256 TEXT NOT NULL,actor_person_id TEXT NOT NULL,approver_person_id TEXT NOT NULL,verifier_person_id TEXT NOT NULL,reason TEXT NOT NULL,idempotency_key TEXT NOT NULL,created_at_utc TEXT NOT NULL,FOREIGN KEY(farm_id) REFERENCES farms(farm_id),FOREIGN KEY(farm_id,original_movement_id) REFERENCES v3_stock_movements(farm_id,movement_id),FOREIGN KEY(farm_id,lot_id) REFERENCES v3_inventory_lots(farm_id,lot_id),FOREIGN KEY(farm_id,actor_person_id) REFERENCES farm_person_links(farm_id,person_id),FOREIGN KEY(farm_id,approver_person_id) REFERENCES farm_person_links(farm_id,person_id),FOREIGN KEY(farm_id,verifier_person_id) REFERENCES farm_person_links(farm_id,person_id));
 CREATE UNIQUE INDEX index_v3_stock_reversal_cases_farm_id_inbound_movement_id ON v3_stock_reversal_cases(farm_id,inbound_movement_id);
 CREATE UNIQUE INDEX index_v3_stock_reversal_cases_farm_id_idempotency_key ON v3_stock_reversal_cases(farm_id,idempotency_key);
 CREATE TRIGGER trg_v3_stock_reversal_cases_validate BEFORE INSERT ON v3_stock_reversal_cases BEGIN
@@ -39,6 +39,12 @@ CREATE TRIGGER trg_v3_stock_reversal_cases_validate BEFORE INSERT ON v3_stock_re
  WHEN NOT EXISTS(SELECT 1 FROM farm_person_links WHERE farm_id=NEW.farm_id AND person_id=NEW.actor_person_id AND is_active=1) OR NOT EXISTS(SELECT 1 FROM farm_person_links WHERE farm_id=NEW.farm_id AND person_id=NEW.verifier_person_id AND is_active=1) THEN RAISE(ABORT,'C-10 actor and verifier must be active')
  WHEN NOT EXISTS(SELECT 1 FROM farm_person_links WHERE farm_id=NEW.farm_id AND person_id=NEW.approver_person_id AND is_active=1 AND role IN ('FARM_OWNER','MANAGER')) THEN RAISE(ABORT,'C-10 approver must be owner or manager')
  END; END;
+CREATE TRIGGER trg_v3_stock_reversal_cases_create_movement AFTER INSERT ON v3_stock_reversal_cases BEGIN
+ INSERT INTO v3_stock_movements VALUES(
+ NEW.inbound_movement_id,NEW.farm_id,NEW.item_id,NEW.lot_id,'C10_REVERSAL_INBOUND',
+ NEW.reversed_quantity_base_units,NEW.created_at_utc,NEW.actor_person_id,'C10_REVERSAL',
+ NEW.reversal_id,'C10:'||NEW.idempotency_key,NEW.movement_payload_hash);
+END;
 CREATE TRIGGER trg_v3_stock_reversal_cases_append_only_update BEFORE UPDATE ON v3_stock_reversal_cases BEGIN SELECT RAISE(ABORT,'v3_stock_reversal_cases is append-only'); END;
 CREATE TRIGGER trg_v3_stock_reversal_cases_append_only_delete BEFORE DELETE ON v3_stock_reversal_cases BEGIN SELECT RAISE(ABORT,'v3_stock_reversal_cases is append-only'); END;
 CREATE TRIGGER trg_v3_stock_movements_append_only_update BEFORE UPDATE ON v3_stock_movements BEGIN SELECT RAISE(ABORT,'v3_stock_movements is append-only'); END;
@@ -142,7 +148,7 @@ class V3StockContractTests(unittest.TestCase):
     def _insert_c10_case(self, reversed_qty=400, physical_count=1000, actor="p", approver="o", verifier="v"):
         self.db.execute("INSERT INTO attachments VALUES('att-c10','f','STOCK_REVERSAL','c10-1','content://evidence/photo-1','" + "a"*64 + "','image/jpeg','2026-12-01T00:00:01Z')")
         self.db.execute("""INSERT INTO v3_stock_reversal_cases VALUES(
-            'c10-1','f','m2','c10m-1','i','l',?,?,'USABLE','PHYSICAL_COUNT',
+            'c10-1','f','m2','c10m-1','hash-c10','i','l',?,?,'USABLE','PHYSICAL_COUNT',
             '2026-12-01T00:00:00Z','content://evidence/photo-1',?,?,?, ?,
             'correction after physical inspection','c10-key','2026-12-01T00:00:01Z')""",
             (reversed_qty, physical_count, "a"*64, actor, approver, verifier))
@@ -150,9 +156,6 @@ class V3StockContractTests(unittest.TestCase):
     def test_c10_reversal_requires_three_separate_accounts_and_reconciles(self):
         self._prepare_reversal()
         self._insert_c10_case()
-        self.db.execute("""INSERT INTO v3_stock_movements VALUES(
-            'c10m-1','f','i','l','C10_REVERSAL_INBOUND',400,
-            '2026-12-01T00:00:01Z','p','C10_REVERSAL','c10-1','C10:c10-key','hash-c10')""")
         balance=self.db.execute("SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE lot_id='l'").fetchone()[0]
         self.assertEqual(balance,1000)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM v3_stock_reversal_cases").fetchone()[0],1)
