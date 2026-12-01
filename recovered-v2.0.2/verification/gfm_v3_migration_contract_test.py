@@ -47,9 +47,19 @@ CREATE TABLE stock_reversal_requests(
  reversed_quantity REAL NOT NULL, actor_person_id TEXT NOT NULL, approver_person_id TEXT NOT NULL,
  verifier_person_id TEXT NOT NULL, inbound_movement_id TEXT NOT NULL, reason TEXT NOT NULL,
  created_at_utc TEXT NOT NULL);
+CREATE TRIGGER trg_c10_reversal_validation BEFORE INSERT ON stock_reversal_requests
+BEGIN SELECT RAISE(ABORT,'legacy C-10 reversal validation'); END;
+CREATE TRIGGER trg_c10_reversal_inbound_disabled BEFORE INSERT ON inventory_stock_movements
+WHEN NEW.movement_type='REVERSAL_INBOUND'
+BEGIN SELECT RAISE(ABORT,'legacy C-10 inbound guard'); END;
 """
 
 OVERLAY = """
+DROP TRIGGER IF EXISTS trg_c07_create_successor_after_approval;
+DROP TRIGGER IF EXISTS trg_c10_reversal_validation;
+DROP TRIGGER IF EXISTS trg_c10_reversal_inbound_disabled;
+DROP TRIGGER IF EXISTS trg_c10_v3_reversal_fail_closed;
+DROP TRIGGER IF EXISTS trg_c10_v3_inbound_fail_closed;
 CREATE TRIGGER trg_c07_create_successor_after_approval
 AFTER UPDATE OF case_state ON bird_correction_cases
 WHEN NEW.case_state='APPROVED' AND OLD.case_state!='APPROVED'
@@ -66,6 +76,25 @@ CREATE TRIGGER trg_c10_v3_inbound_fail_closed BEFORE INSERT ON inventory_stock_m
 WHEN NEW.movement_type='REVERSAL_INBOUND'
 BEGIN SELECT RAISE(ABORT,'C-10 disabled in v3'); END;
 """
+
+PREFLIGHT_SQL = """
+SELECT COUNT(*)
+FROM bird_correction_cases c
+LEFT JOIN bird_status_events e
+  ON e.event_id = c.reserved_successor_event_id
+WHERE c.case_state = 'APPROVED'
+  AND (
+    e.event_id IS NULL
+    OR e.farm_id != c.farm_id
+    OR e.bird_id != c.bird_id
+    OR e.status != c.proposed_status
+    OR COALESCE(e.effective_at_utc, '') != COALESCE(c.reviewed_at_utc, '')
+    OR e.is_correction_successor != 1
+    OR COALESCE(e.supersedes_event_id, '') != c.source_event_id
+    OR COALESCE(e.recorded_by_person_id, '') != COALESCE(c.reviewed_by_person_id, '')
+  )
+"""
+
 
 class MigrationContractTests(unittest.TestCase):
     def setUp(self):
@@ -97,6 +126,61 @@ class MigrationContractTests(unittest.TestCase):
         self.assertEqual(rows,[('succ','DECEASED','2026-01-03','reviewer',
                                 'original request reason',1,'src')])
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM bird_status_events WHERE event_id='succ'").fetchone()[0],1)
+
+
+    def test_overlay_replaces_legacy_c10_guards_and_is_idempotent(self):
+        names = {row[0] for row in self.db.execute(
+            "SELECT name FROM sqlite_master WHERE type='trigger'"
+        )}
+        self.assertNotIn("trg_c10_reversal_validation", names)
+        self.assertNotIn("trg_c10_reversal_inbound_disabled", names)
+        self.assertIn("trg_c10_v3_reversal_fail_closed", names)
+        self.assertIn("trg_c10_v3_inbound_fail_closed", names)
+        self.db.executescript(OVERLAY)
+
+    def test_migration_preflight_accepts_valid_historical_v2_successor(self):
+        db = self._legacy_approved_case(with_successor=True, effective_at="2026-01-03")
+        try:
+            invalid = db.execute(PREFLIGHT_SQL).fetchone()[0]
+            self.assertEqual(invalid, 0)
+        finally:
+            db.close()
+
+    def test_migration_preflight_rejects_missing_or_mismatched_successor(self):
+        for successor, effective_at in ((False, None), (True, "2026-01-04")):
+            with self.subTest(successor=successor, effective_at=effective_at):
+                db = self._legacy_approved_case(
+                    with_successor=successor, effective_at=effective_at
+                )
+                try:
+                    invalid = db.execute(PREFLIGHT_SQL).fetchone()[0]
+                    self.assertEqual(invalid, 1)
+                finally:
+                    db.close()
+
+    @staticmethod
+    def _legacy_approved_case(with_successor, effective_at):
+        db = sqlite3.connect(":memory:")
+        db.execute("PRAGMA foreign_keys=ON")
+        db.executescript(BASE)
+        db.execute("INSERT INTO farms VALUES('f','Farm','2026-01-01')")
+        for pid, role in [('requester','HANDLER'),('reviewer','FARM_OWNER')]:
+            db.execute("INSERT INTO persons VALUES(?,?)",(pid,pid))
+            db.execute("INSERT INTO farm_person_links VALUES('f',?,?,1,'2026-01-01')",(pid,role))
+        db.execute("INSERT INTO birds VALUES('b','f','WB1','Bird','MALE','2026-01-01')")
+        db.execute("""INSERT INTO bird_status_events VALUES
+          ('src','f','b','ACTIVE','2026-01-01','requester','original',0,NULL)""")
+        db.execute("""INSERT INTO bird_correction_cases VALUES
+          ('case','f','b','src','DECEASED','original request reason','requester',
+           '2026-01-02','OPEN',NULL,NULL,NULL,'succ')""")
+        db.execute("""UPDATE bird_correction_cases SET case_state='APPROVED',
+          reviewed_by_person_id='reviewer', reviewed_at_utc='2026-01-03',
+          review_note='reviewed' WHERE case_id='case'""")
+        if with_successor:
+            db.execute("""INSERT INTO bird_status_events VALUES
+              ('succ','f','b','DECEASED',?,'reviewer',
+               'Approved correction case case: reviewed',1,'src')""",(effective_at,))
+        return db
 
     def test_rejected_case_does_not_create_successor(self):
         self.db.execute("""UPDATE bird_correction_cases SET case_state='REJECTED',
