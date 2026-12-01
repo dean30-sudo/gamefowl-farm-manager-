@@ -23,6 +23,7 @@ These changes prevent stale/inactive operators from being silently selected as t
 - Scanned the Kotlin source snapshot for `staff.firstOrNull()` and `farms.firstOrNull()` session fallbacks; found inactive-staff fallbacks in MainActivity, Birds, Breeding, Hatch, Health, Home, and Inventory, plus a cross-farm fallback in Reports.
 - Applied targeted replacements to nine Kotlin files through GitHub contents API.
 - Re-read all eight edited files; static scan confirms no remaining bare `staff.firstOrNull()` fallback and no Reports `farms.firstOrNull()` session fallback.
+- Added `verification/session_context_static_test.py` as a repeatable source-regression guard for these nine files. It has not been executed.
 - No Kotlin/Gradle build, unit test, Room test, or device test ran in this environment.
 
 ## Required verification before merge
