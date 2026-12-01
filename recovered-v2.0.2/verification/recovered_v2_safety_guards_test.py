@@ -79,6 +79,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("V3StockUnits.toBaseUnits", repository)
         self.assertIn("quantity_delta_base_units", daos)
         self.assertIn("Legacy REAL stock writes are read-only", inventory)
+        self.assertNotIn(r"\${", inventory)
         self.assertNotIn("inventoryRepository.receiveLotAndStock", inventory)
         self.assertNotIn("inventoryRepository.recordStockMovement", inventory)
 
