@@ -678,7 +678,7 @@ object V3StockSchemaContract {
                     WHEN NEW.movement_type IN ('STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT') AND NEW.quantity_delta_base_units > 0
                         THEN RAISE(ABORT, 'Outbound stock movement must be negative')
                     WHEN NEW.movement_type = 'REVERSAL_INBOUND'
-                        THEN RAISE(ABORT, 'Legacy reversal movement type is not supported in the integer ledger')
+                        THEN RAISE(ABORT, 'C-10 disabled for legacy reversal movement type')
                     WHEN NEW.movement_type = 'C10_REVERSAL_INBOUND' AND (
                         NEW.quantity_delta_base_units < 0 OR NOT EXISTS (
                             SELECT 1 FROM v3_stock_reversal_cases c
