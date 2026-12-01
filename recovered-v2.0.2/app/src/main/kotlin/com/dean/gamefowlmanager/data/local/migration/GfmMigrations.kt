@@ -226,6 +226,7 @@ object GfmMigrations {
                     inspected_at_utc TEXT NOT NULL,
                     evidence_reference TEXT NOT NULL,
                     evidence_sha256 TEXT NOT NULL,
+                    evidence_mime_type TEXT NOT NULL,
                     actor_person_id TEXT NOT NULL,
                     approver_person_id TEXT NOT NULL,
                     verifier_person_id TEXT NOT NULL,
