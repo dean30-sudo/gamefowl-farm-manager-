@@ -965,3 +965,52 @@ data class V3StockMovementEntity(
     @ColumnInfo(name = "idempotency_key") val idempotencyKey: String,
     @ColumnInfo(name = "payload_hash") val payloadHash: String
 )
+
+
+/**
+ * C-10 evidence-backed reversal case for the canonical integer stock ledger.
+ * The planned inbound movement ID is stored before its append-only movement is inserted
+ * in the same database transaction; the database trigger binds the two records.
+ */
+@Entity(
+    tableName = "v3_stock_reversal_cases",
+    indices = [
+        Index(value = ["farm_id", "reversal_id"], unique = true),
+        Index(value = ["farm_id", "original_movement_id"]),
+        Index(value = ["farm_id", "inbound_movement_id"], unique = true),
+        Index(value = ["farm_id", "lot_id"]),
+        Index(value = ["farm_id", "actor_person_id"]),
+        Index(value = ["farm_id", "approver_person_id"]),
+        Index(value = ["farm_id", "verifier_person_id"]),
+        Index(value = ["farm_id", "idempotency_key"], unique = true)
+    ],
+    foreignKeys = [
+        ForeignKey(entity = FarmEntity::class, parentColumns = ["farm_id"], childColumns = ["farm_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3StockMovementEntity::class, parentColumns = ["farm_id", "movement_id"], childColumns = ["farm_id", "original_movement_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3InventoryLotEntity::class, parentColumns = ["farm_id", "lot_id"], childColumns = ["farm_id", "lot_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = FarmPersonLinkEntity::class, parentColumns = ["farm_id", "person_id"], childColumns = ["farm_id", "actor_person_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = FarmPersonLinkEntity::class, parentColumns = ["farm_id", "person_id"], childColumns = ["farm_id", "approver_person_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = FarmPersonLinkEntity::class, parentColumns = ["farm_id", "person_id"], childColumns = ["farm_id", "verifier_person_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class V3StockReversalCaseEntity(
+    @PrimaryKey @ColumnInfo(name = "reversal_id") val reversalId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "original_movement_id") val originalMovementId: String,
+    @ColumnInfo(name = "inbound_movement_id") val inboundMovementId: String,
+    @ColumnInfo(name = "item_id") val itemId: String,
+    @ColumnInfo(name = "lot_id") val lotId: String,
+    @ColumnInfo(name = "reversed_quantity_base_units") val reversedQuantityBaseUnits: Long,
+    @ColumnInfo(name = "physical_count_base_units") val physicalCountBaseUnits: Long,
+    @ColumnInfo(name = "physical_condition") val physicalCondition: String,
+    @ColumnInfo(name = "inspection_method") val inspectionMethod: String,
+    @ColumnInfo(name = "inspected_at_utc") val inspectedAtUtc: String,
+    @ColumnInfo(name = "evidence_reference") val evidenceReference: String,
+    @ColumnInfo(name = "evidence_sha256") val evidenceSha256: String,
+    @ColumnInfo(name = "actor_person_id") val actorPersonId: String,
+    @ColumnInfo(name = "approver_person_id") val approverPersonId: String,
+    @ColumnInfo(name = "verifier_person_id") val verifierPersonId: String,
+    val reason: String,
+    @ColumnInfo(name = "idempotency_key") val idempotencyKey: String,
+    @ColumnInfo(name = "created_at_utc") val createdAtUtc: String
+)
