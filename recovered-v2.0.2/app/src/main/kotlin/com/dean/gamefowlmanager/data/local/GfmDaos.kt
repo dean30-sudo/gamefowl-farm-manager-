@@ -532,4 +532,19 @@ interface V3StockDao {
 
     @Query("SELECT * FROM v3_stock_movements WHERE farm_id=:farmId ORDER BY occurred_at_utc DESC")
     fun observeMovements(farmId: String): Flow<List<V3StockMovementEntity>>
+
+    @Query("SELECT * FROM v3_stock_movements WHERE farm_id=:farmId AND movement_id=:movementId LIMIT 1")
+    suspend fun getMovement(farmId: String, movementId: String): V3StockMovementEntity?
+
+    @Query("SELECT * FROM v3_stock_reversal_cases WHERE farm_id=:farmId AND idempotency_key=:key LIMIT 1")
+    suspend fun getReversalByIdempotencyKey(farmId: String, key: String): V3StockReversalCaseEntity?
+
+    @Query("SELECT COALESCE(SUM(reversed_quantity_base_units),0) FROM v3_stock_reversal_cases WHERE farm_id=:farmId AND original_movement_id=:movementId")
+    suspend fun getReversedBaseUnits(farmId: String, movementId: String): Long
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertReversalCase(entity: V3StockReversalCaseEntity)
+
+    @Query("SELECT * FROM v3_stock_reversal_cases WHERE farm_id=:farmId ORDER BY created_at_utc DESC")
+    fun observeReversalCases(farmId: String): Flow<List<V3StockReversalCaseEntity>>
 }
