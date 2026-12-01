@@ -8,6 +8,8 @@ import java.time.Instant
 import java.util.UUID
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
+import java.math.BigDecimal
+import java.math.RoundingMode
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -1721,6 +1723,22 @@ class InventoryRepository @Inject constructor(
 
 
 
+/** Exact decimal-to-integer conversion. Rejects fractions smaller than the declared base-unit scale. */
+object V3StockUnits {
+    fun toBaseUnits(quantity: BigDecimal, unitScale: Long): Long {
+        require(unitScale > 0L) { "unitScale must be positive" }
+        require(quantity.signum() >= 0) { "quantity cannot be negative" }
+        return quantity.multiply(BigDecimal.valueOf(unitScale))
+            .setScale(0, RoundingMode.UNNECESSARY)
+            .longValueExact()
+    }
+
+    fun fromBaseUnits(quantityBaseUnits: Long, unitScale: Long): BigDecimal {
+        require(unitScale > 0L) { "unitScale must be positive" }
+        return BigDecimal.valueOf(quantityBaseUnits).divide(BigDecimal.valueOf(unitScale))
+    }
+}
+
 // GFM v3 canonical repositories. These APIs write only to the additive v3 tables;
 // legacy v2 Double-based inventory tables remain readable for migration/reconciliation.
 data class V3C10ReversalCommand(
@@ -1886,7 +1904,7 @@ class GfmV3Repository @Inject constructor(
             command.approverActorId != command.verifierActorId) {
             "C-10 requires three distinct local actor identities; this does not prove three distinct humans"
         }
-        require(command.requestedQuantityBaseUnits > 0L)
+        require(command.requestedQuantityBaseUnits > 0L && command.requestedQuantityBaseUnits != Long.MIN_VALUE)
         require(command.countedQuantityBaseUnits >= command.requestedQuantityBaseUnits)
         require(command.conditionCode == "USABLE")
         require(command.verificationMethod.isNotBlank() && command.evidenceReference.isNotBlank() && command.reason.isNotBlank())
@@ -1916,7 +1934,8 @@ class GfmV3Repository @Inject constructor(
         require(lot.qualityState == "USABLE")
         require(lot.expiryDate == null || lot.expiryDate >= command.verifiedAtUtc.take(10))
         val alreadyReversed = dao.reversedQuantity(command.farmId, original.movementId)
-        require(alreadyReversed + command.requestedQuantityBaseUnits <= -original.quantityDeltaBaseUnits) {
+        val cumulativeReversal = Math.addExact(alreadyReversed, command.requestedQuantityBaseUnits)
+        require(cumulativeReversal <= Math.negateExact(original.quantityDeltaBaseUnits)) {
             "C-10 cumulative reversal exceeds original usage"
         }
         val reversalId = UUID.randomUUID().toString()
