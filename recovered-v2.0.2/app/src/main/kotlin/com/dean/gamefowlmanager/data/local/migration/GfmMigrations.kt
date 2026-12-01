@@ -28,6 +28,7 @@ object GfmMigrations {
                     OR e.farm_id != c.farm_id
                     OR e.bird_id != c.bird_id
                     OR e.status != c.proposed_status
+                    OR COALESCE(e.effective_at_utc, '') != COALESCE(c.reviewed_at_utc, '')
                     OR e.is_correction_successor != 1
                     OR COALESCE(e.supersedes_event_id, '') != c.source_event_id
                     OR COALESCE(e.recorded_by_person_id, '') != COALESCE(c.reviewed_by_person_id, '')
@@ -73,6 +74,7 @@ object GfmMigrations {
             // Preserve all existing reversal/audit rows but prohibit new reversal writes.
             // This also blocks the paired REVERSAL_INBOUND movement before a request is made.
             db.execSQL("DROP TRIGGER IF EXISTS trg_c10_reversal_validation")
+            db.execSQL("DROP TRIGGER IF EXISTS trg_c10_reversal_inbound_disabled")
             db.execSQL("DROP TRIGGER IF EXISTS trg_c10_v3_reversal_fail_closed")
             db.execSQL(
                 """
