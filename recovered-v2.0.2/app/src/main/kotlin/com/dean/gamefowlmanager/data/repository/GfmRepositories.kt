@@ -1845,6 +1845,8 @@ class V3StockRepository @Inject constructor(
                 existing.inspectionMethod == command.inspectionMethod &&
                 existing.evidenceReference == command.evidenceReference.trim() &&
                 existing.evidenceSha256.equals(command.evidenceSha256, ignoreCase = true) &&
+                existing.evidenceMimeType == command.evidenceMimeType &&
+                existing.reason == command.reason.trim() &&
                 existing.actorPersonId == command.actorPersonId &&
                 existing.approverPersonId == command.approverPersonId &&
                 existing.verifierPersonId == command.verifierPersonId) {
@@ -1888,7 +1890,6 @@ class V3StockRepository @Inject constructor(
             idempotencyKey = command.idempotencyKey.trim(),
             createdAtUtc = now
         )
-        dao.insertReversalCase(case)
         coreDao.insertAttachment(
             AttachmentEntity(
                 attachmentId = "att-${UUID.randomUUID()}",
@@ -1901,6 +1902,7 @@ class V3StockRepository @Inject constructor(
                 createdAtUtc = now
             )
         )
+        dao.insertReversalCase(case)
         dao.updateLotQuality(command.farmId, lotId, command.physicalCondition)
         val movementPayload = listOf(
             command.farmId, original.itemId, lotId, "C10_REVERSAL_INBOUND",
