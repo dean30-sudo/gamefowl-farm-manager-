@@ -49,3 +49,35 @@ BEGIN
     SELECT RAISE(ABORT,
       'C-10 disabled in v3: reversal inbound movements require an independently verifiable approval workflow');
 END;
+-- v3 canonical integer stock ledger. Legacy REAL tables remain untouched.
+CREATE TABLE IF NOT EXISTS v3_inventory_items (
+  item_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, name TEXT NOT NULL,
+  category_code TEXT NOT NULL, base_unit_code TEXT NOT NULL, unit_scale INTEGER NOT NULL,
+  is_active INTEGER NOT NULL,
+  FOREIGN KEY(farm_id) REFERENCES farms(farm_id) ON UPDATE NO ACTION ON DELETE RESTRICT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS index_v3_inventory_items_farm_id_item_id ON v3_inventory_items(farm_id,item_id);
+CREATE UNIQUE INDEX IF NOT EXISTS index_v3_inventory_items_farm_id_name ON v3_inventory_items(farm_id,name);
+CREATE TABLE IF NOT EXISTS v3_inventory_lots (
+  lot_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, item_id TEXT NOT NULL,
+  lot_code TEXT NOT NULL, expiry_date TEXT, quality_state TEXT NOT NULL,
+  FOREIGN KEY(farm_id,item_id) REFERENCES v3_inventory_items(farm_id,item_id) ON UPDATE NO ACTION ON DELETE RESTRICT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS index_v3_inventory_lots_farm_id_lot_id ON v3_inventory_lots(farm_id,lot_id);
+CREATE INDEX IF NOT EXISTS index_v3_inventory_lots_farm_id_item_id ON v3_inventory_lots(farm_id,item_id);
+CREATE UNIQUE INDEX IF NOT EXISTS index_v3_inventory_lots_farm_id_item_id_lot_code ON v3_inventory_lots(farm_id,item_id,lot_code);
+CREATE TABLE IF NOT EXISTS v3_stock_movements (
+  movement_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, item_id TEXT NOT NULL,
+  lot_id TEXT, movement_type TEXT NOT NULL, quantity_delta_base_units INTEGER NOT NULL,
+  occurred_at_utc TEXT NOT NULL, recorded_by_person_id TEXT NOT NULL,
+  source_type TEXT NOT NULL, source_id TEXT NOT NULL, idempotency_key TEXT NOT NULL,
+  payload_hash TEXT NOT NULL,
+  FOREIGN KEY(farm_id,item_id) REFERENCES v3_inventory_items(farm_id,item_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+  FOREIGN KEY(farm_id,lot_id) REFERENCES v3_inventory_lots(farm_id,lot_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+  FOREIGN KEY(farm_id,recorded_by_person_id) REFERENCES farm_person_links(farm_id,person_id) ON UPDATE NO ACTION ON DELETE RESTRICT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_movement_id ON v3_stock_movements(farm_id,movement_id);
+CREATE UNIQUE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_idempotency_key ON v3_stock_movements(farm_id,idempotency_key);
+CREATE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_item_id_occurred_at_utc ON v3_stock_movements(farm_id,item_id,occurred_at_utc);
+CREATE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_lot_id ON v3_stock_movements(farm_id,lot_id);
+CREATE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_recorded_by_person_id ON v3_stock_movements(farm_id,recorded_by_person_id);
