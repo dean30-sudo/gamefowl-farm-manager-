@@ -657,6 +657,15 @@ object V3StockSchemaContract {
             BEGIN SELECT RAISE(ABORT, 'v3_stock_movements is append-only'); END;
             """.trimIndent(),
             """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_stock_active_item_guard
+            BEFORE INSERT ON v3_stock_movements
+            WHEN NOT EXISTS (
+                SELECT 1 FROM v3_inventory_items i
+                WHERE i.farm_id=NEW.farm_id AND i.item_id=NEW.item_id AND i.is_active=1
+            )
+            BEGIN SELECT RAISE(ABORT, 'Inactive inventory item cannot receive stock movements'); END;
+            """.trimIndent(),
+            """
             CREATE TRIGGER IF NOT EXISTS trg_v3_stock_movement_sign_guard
             BEFORE INSERT ON v3_stock_movements
             BEGIN
