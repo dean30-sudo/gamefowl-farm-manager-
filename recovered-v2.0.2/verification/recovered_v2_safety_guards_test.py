@@ -40,6 +40,8 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
 
         self.assertIn("C10PhysicalVerificationUnavailable", policy)
         self.assertIn("throw PolicyViolation.C10PhysicalVerificationUnavailable()", repository)
+        self.assertNotIn("V3StockSchemaContract.install(db)", database)
+        self.assertNotIn("object V3StockSchemaContract", database)
         self.assertIn("trg_c10_reversal_inbound_disabled", database)
         self.assertIn("trg_c10_reversal_inbound_disabled", sql)
         self.assertIn("C-10 Stock Reversal — Disabled", inventory)
