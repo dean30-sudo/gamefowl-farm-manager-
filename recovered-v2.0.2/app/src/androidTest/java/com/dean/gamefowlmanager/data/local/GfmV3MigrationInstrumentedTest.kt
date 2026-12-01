@@ -199,4 +199,63 @@ class GfmV3MigrationInstrumentedTest {
             context.deleteDatabase(name)
         }
     }
+
+    @Test
+    fun v3ToV4CommitsEvidenceBackedC10ReversalAndRejectsOrphans() {
+        val name = "gfm_v4_c10_\${UUID.randomUUID()}.db"
+        helper.createDatabase(name, 2).close()
+        val migrated = helper.runMigrationsAndValidate(
+            name, 4, true, GfmMigrations.MIGRATION_2_3, GfmMigrations.MIGRATION_3_4
+        )
+        try {
+            migrated.execSQL("INSERT INTO farms(farm_id,name,location,created_at_utc) VALUES('f','Farm','','t0')")
+            migrated.execSQL("INSERT INTO persons(person_id,full_name,contact_note,is_active,created_at_utc) VALUES('actor','Actor','',1,'t0')")
+            migrated.execSQL("INSERT INTO persons(person_id,full_name,contact_note,is_active,created_at_utc) VALUES('owner','Owner','',1,'t0')")
+            migrated.execSQL("INSERT INTO persons(person_id,full_name,contact_note,is_active,created_at_utc) VALUES('verifier','Verifier','',1,'t0')")
+            migrated.execSQL("INSERT INTO farm_person_links(farm_id,person_id,role,is_active,assigned_at_utc) VALUES('f','actor','HANDLER',1,'t0')")
+            migrated.execSQL("INSERT INTO farm_person_links(farm_id,person_id,role,is_active,assigned_at_utc) VALUES('f','owner','FARM_OWNER',1,'t0')")
+            migrated.execSQL("INSERT INTO farm_person_links(farm_id,person_id,role,is_active,assigned_at_utc) VALUES('f','verifier','HANDLER',1,'t0')")
+            migrated.execSQL("INSERT INTO v3_inventory_items(item_id,farm_id,name,category_code,base_unit_code,unit_scale,is_active) VALUES('i','f','Feed','FEED','GRAM',1,1)")
+            migrated.execSQL("INSERT INTO v3_inventory_lots(lot_id,farm_id,item_id,lot_code,expiry_date,quality_state) VALUES('l','f','i','LOT-1',NULL,'USABLE')")
+            migrated.execSQL("""INSERT INTO v3_stock_movements VALUES(
+                'receipt','f','i','l','GOODS_RECEIPT',1000,'2026-12-01T00:00:00Z','actor','TEST','r','r-key','hash-r')""")
+            migrated.execSQL("""INSERT INTO v3_stock_movements VALUES(
+                'issue','f','i','l','STOCK_ISSUE',-400,'2026-12-01T00:00:00Z','actor','TEST','i','i-key','hash-i')""")
+
+            val orphan = runCatching {
+                migrated.execSQL("""INSERT INTO v3_stock_movements VALUES(
+                    'orphan','f','i','l','C10_REVERSAL_INBOUND',1,'2026-12-01T00:00:01Z',
+                    'actor','C10_REVERSAL','missing','C10:orphan','hash-o')""")
+            }.exceptionOrNull()
+            assertTrue(orphan?.message.orEmpty().contains("matching evidence-backed"))
+
+            migrated.execSQL("""INSERT INTO v3_stock_reversal_cases VALUES(
+                'case-1','f','issue','inbound-1','i','l',400,1000,'USABLE','PHYSICAL_COUNT',
+                '2026-12-01T00:00:00Z','attachment://stock-count-1',
+                'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+                'actor','owner','verifier','Physical count confirms issue was not removed.',
+                'c10-key','2026-12-01T00:00:01Z')""")
+            migrated.execSQL("""INSERT INTO v3_stock_movements VALUES(
+                'inbound-1','f','i','l','C10_REVERSAL_INBOUND',400,'2026-12-01T00:00:01Z',
+                'actor','C10_REVERSAL','case-1','C10:c10-key','hash-c10')""")
+
+            assertEquals(1000L, migrated.query(
+                "SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE farm_id='f' AND lot_id='l'"
+            ).use { it.moveToFirst(); it.getLong(0) })
+            assertEquals(1, migrated.query(
+                "SELECT COUNT(*) FROM v3_stock_reversal_cases WHERE reversal_id='case-1'"
+            ).use { it.moveToFirst(); it.getInt(0) })
+
+            val immutable = runCatching {
+                migrated.execSQL("DELETE FROM v3_stock_reversal_cases WHERE reversal_id='case-1'")
+            }.exceptionOrNull()
+            assertTrue(immutable?.message.orEmpty().contains("append-only"))
+            assertEquals(0, migrated.query("PRAGMA foreign_key_check").use { it.count })
+        } finally {
+            migrated.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+
 }
