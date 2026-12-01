@@ -687,7 +687,203 @@ fun InventoryScreen(
                 }
             }
 
-            else -> {
+            3 -> {
+                Column(
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)
+                ) {
+                    GfmBanner(
+                        title = "Canonical integer-base-unit ledger",
+                        message = "New inventory items, lots and movements are written as exact scaled integers. Legacy REAL-valued records remain read-only.",
+                        tone = StatusTone.NOMINAL
+                    )
+
+                    if (showV3Forms) {
+                        GfmCard {
+                            Text("1. Create Integer-ledger Item", style = MaterialTheme.typography.titleMedium)
+                            OutlinedTextField(value = v3ItemName, onValueChange = { v3ItemName = it },
+                                label = { Text("Item name *") }, modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
+                                OutlinedTextField(value = v3CategoryCode, onValueChange = { v3CategoryCode = it.uppercase(Locale.US) },
+                                    label = { Text("Category code") }, modifier = Modifier.weight(1f))
+                                OutlinedTextField(value = v3UnitCode, onValueChange = { v3UnitCode = it },
+                                    label = { Text("Unit label *") }, modifier = Modifier.weight(1f))
+                            }
+                            OutlinedTextField(value = v3UnitScale, onValueChange = { v3UnitScale = it.filter(Char::isDigit) },
+                                label = { Text("Base units per entered unit *") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth())
+                            Text("Example: kg with scale 1000 stores grams as integers; pieces with scale 1 stores whole pieces.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Button(
+                                onClick = {
+                                    viewModel.createV3Item(v3ItemName, v3CategoryCode, v3UnitCode,
+                                        v3UnitScale.toLongOrNull() ?: 0L) { err ->
+                                        if (err != null) feedback = err to true else {
+                                            feedback = "Integer-ledger item created." to false
+                                            v3ItemName = ""
+                                        }
+                                    }
+                                },
+                                enabled = v3ItemName.isNotBlank() && v3UnitCode.isNotBlank() &&
+                                    (v3UnitScale.toLongOrNull() ?: 0L) > 0L
+                            ) { Text("Create v3 Item") }
+                        }
+
+                        GfmCard {
+                            Text("2. Create Stock Lot", style = MaterialTheme.typography.titleMedium)
+                            val selectedItem = v3SelectedItem?.takeIf { selected ->
+                                state.v3Items.any { it.itemId == selected.itemId }
+                            } ?: state.v3Items.firstOrNull()
+                            if (selectedItem == null) {
+                                GfmBanner(title = "Create an item first",
+                                    message = "A stock lot must belong to an active v3 inventory item.",
+                                    tone = StatusTone.WARNING)
+                            } else {
+                                GfmDropdownSelector(label = "Integer-ledger item *", options = state.v3Items,
+                                    selected = selectedItem, optionLabel = { "${it.name} · ${it.baseUnitCode}" },
+                                    onSelected = { v3SelectedItem = it })
+                                OutlinedTextField(value = v3LotCode, onValueChange = { v3LotCode = it },
+                                    label = { Text("Lot code *") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = v3ExpiryDate, onValueChange = { v3ExpiryDate = it },
+                                    label = { Text("Expiry date (YYYY-MM-DD, optional)") }, modifier = Modifier.fillMaxWidth())
+                                Row(modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
+                                    listOf("USABLE", "DAMAGED", "QUARANTINED", "EXPIRED").forEach { quality ->
+                                        FilterChip(selected = v3QualityState == quality,
+                                            onClick = { v3QualityState = quality }, label = { Text(quality) })
+                                    }
+                                }
+                                Button(
+                                    onClick = {
+                                        viewModel.createV3Lot(selectedItem.itemId, v3LotCode,
+                                            v3ExpiryDate.trim().ifBlank { null }, v3QualityState) { err ->
+                                            if (err != null) feedback = err to true else {
+                                                feedback = "Integer-ledger lot created." to false
+                                                v3LotCode = ""; v3ExpiryDate = ""; v3QualityState = "USABLE"
+                                            }
+                                        }
+                                    },
+                                    enabled = v3LotCode.isNotBlank()
+                                ) { Text("Create v3 Lot") }
+                            }
+                        }
+
+                        GfmCard {
+                            Text("3. Record Integer Stock Movement", style = MaterialTheme.typography.titleMedium)
+                            val selectedItem = v3SelectedItem?.takeIf { selected ->
+                                state.v3Items.any { it.itemId == selected.itemId }
+                            } ?: state.v3Items.firstOrNull()
+                            if (selectedItem == null) {
+                                Text("Create an integer-ledger item and lot before recording a movement.")
+                            } else {
+                                val lotsForItem = state.v3Lots.filter { it.itemId == selectedItem.itemId }
+                                val selectedLot = v3SelectedLot?.takeIf { selected ->
+                                    lotsForItem.any { it.lotId == selected.lotId }
+                                } ?: lotsForItem.firstOrNull()
+                                GfmDropdownSelector(label = "Inventory item *", options = state.v3Items,
+                                    selected = selectedItem, optionLabel = { "${it.name} · ${it.baseUnitCode}" },
+                                    onSelected = { v3SelectedItem = it; v3SelectedLot = null })
+                                if (selectedLot == null) {
+                                    GfmBanner(title = "No lot for this item",
+                                        message = "Create a lot before recording a traceable stock movement.",
+                                        tone = StatusTone.WARNING)
+                                } else {
+                                    GfmDropdownSelector(label = "Stock lot *", options = lotsForItem,
+                                        selected = selectedLot, optionLabel = { "${it.lotCode} · ${it.qualityState}" },
+                                        onSelected = { v3SelectedLot = it })
+                                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
+                                        listOf("GOODS_RECEIPT", "ADJUSTMENT_IN", "STOCK_ISSUE",
+                                            "VACCINATION_USAGE", "ADJUSTMENT_OUT").forEach { movement ->
+                                            FilterChip(selected = v3MovementType == movement,
+                                                onClick = { v3MovementType = movement }, label = { Text(movement) })
+                                        }
+                                    }
+                                    OutlinedTextField(value = v3MovementQty, onValueChange = { v3MovementQty = it },
+                                        label = { Text("Quantity (${selectedItem.baseUnitCode}) *") },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        modifier = Modifier.fillMaxWidth())
+                                    OutlinedTextField(value = v3MovementSourceId, onValueChange = { v3MovementSourceId = it },
+                                        label = { Text("Reference / source ID (optional)") }, modifier = Modifier.fillMaxWidth())
+                                    val validQty = runCatching { BigDecimal(v3MovementQty.trim()).signum() > 0 }.getOrDefault(false)
+                                    Button(
+                                        onClick = {
+                                            isSubmitting = true
+                                            viewModel.recordV3Movement(selectedItem.itemId, selectedLot.lotId,
+                                                v3MovementType, v3MovementQty, v3MovementSourceId, v3IdempotencyKey) { err ->
+                                                isSubmitting = false
+                                                if (err != null) feedback = err to true else {
+                                                    feedback = "Integer stock movement committed." to false
+                                                    v3MovementQty = ""; v3MovementSourceId = ""
+                                                    v3IdempotencyKey = UUID.randomUUID().toString()
+                                                }
+                                            }
+                                        },
+                                        enabled = !isSubmitting && validQty
+                                    ) { Text(if (isSubmitting) "Committing..." else "Commit Integer Movement") }
+                                }
+                            }
+                            Text("C-10 REVERSAL_INBOUND is deliberately unavailable. The database also rejects reversal writes.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+
+                    Text("Integer-ledger Items (${state.v3Items.size})", style = MaterialTheme.typography.titleMedium)
+                    if (state.v3Items.isEmpty()) {
+                        GfmBanner(title = "No integer-ledger items yet",
+                            message = "Create the first v3 item above. No legacy REAL quantities are silently converted.",
+                            tone = StatusTone.WARNING)
+                    }
+                    state.v3Items.forEach { item ->
+                        val balanceBase = v3ItemBalanceBase[item.itemId] ?: 0L
+                        val balance = V3StockUnits.fromBaseUnits(balanceBase, item.unitScale).stripTrailingZeros().toPlainString()
+                        val itemLots = state.v3Lots.filter { it.itemId == item.itemId }
+                        GfmCard {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(item.name, style = MaterialTheme.typography.titleMedium)
+                                    Text("${item.categoryCode} · ${item.baseUnitCode} · scale ${item.unitScale}",
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                                GfmStatusText(label = "$balance ${item.baseUnitCode}",
+                                    tone = if (balanceBase < 0L) StatusTone.CRITICAL else StatusTone.NOMINAL)
+                            }
+                            if (itemLots.isNotEmpty()) {
+                                Divider()
+                                itemLots.forEach { lot ->
+                                    val lotBase = v3LotBalanceBase[lot.lotId] ?: 0L
+                                    val lotQty = V3StockUnits.fromBaseUnits(lotBase, item.unitScale).stripTrailingZeros().toPlainString()
+                                    Text("${lot.lotCode} · $lotQty ${item.baseUnitCode} · ${lot.qualityState}" +
+                                        (lot.expiryDate?.let { " · Exp $it" } ?: ""),
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+
+                    Text("Recent Integer Movements (${state.v3Movements.size})", style = MaterialTheme.typography.titleMedium)
+                    state.v3Movements.take(30).forEach { movement ->
+                        val item = state.v3Items.find { it.itemId == movement.itemId }
+                        val displayQty = item?.let {
+                            V3StockUnits.fromBaseUnits(movement.quantityDeltaBaseUnits, it.unitScale)
+                                .stripTrailingZeros().toPlainString() + " " + it.baseUnitCode
+                        } ?: "${movement.quantityDeltaBaseUnits} base units"
+                        GfmCard {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${movement.movementType} · ${item?.name ?: movement.itemId}",
+                                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                GfmStatusText(label = displayQty,
+                                    tone = if (movement.quantityDeltaBaseUnits >= 0L) StatusTone.NOMINAL else StatusTone.WARNING)
+                            }
+                            Text("${movement.sourceType}:${movement.sourceId} · ${movement.occurredAtUtc}",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+
+            2 -> {
                 Column(
                     modifier = Modifier
                         .weight(1f)
