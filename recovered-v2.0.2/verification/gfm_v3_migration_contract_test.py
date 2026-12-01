@@ -36,6 +36,10 @@ BEFORE INSERT ON bird_status_events WHEN NEW.is_correction_successor=1 AND NOT E
  SELECT 1 FROM bird_correction_cases c WHERE c.reserved_successor_event_id=NEW.event_id
  AND c.farm_id=NEW.farm_id AND c.bird_id=NEW.bird_id AND c.case_state='APPROVED')
 BEGIN SELECT RAISE(ABORT,'C-07 successor requires approved case'); END;
+CREATE TRIGGER trg_c07_ordinary_event_cannot_use_reserved_id
+BEFORE INSERT ON bird_status_events WHEN NEW.is_correction_successor=0 AND EXISTS(
+ SELECT 1 FROM bird_correction_cases c WHERE c.reserved_successor_event_id=NEW.event_id)
+BEGIN SELECT RAISE(ABORT,'reserved successor ID'); END;
 CREATE TRIGGER trg_bird_status_events_append_only_update BEFORE UPDATE ON bird_status_events
 BEGIN SELECT RAISE(ABORT,'append-only'); END;
 CREATE TABLE inventory_stock_movements(
@@ -221,6 +225,19 @@ class MigrationContractTests(unittest.TestCase):
               ('succ','f','b','DECEASED',?,'reviewer',
                'Approved correction case case: reviewed',1,'src')""",(effective_at,))
         return db
+
+
+    def test_successor_insert_failure_rolls_back_approval(self):
+        self.db.execute("DROP TRIGGER trg_c07_ordinary_event_cannot_use_reserved_id")
+        self.db.execute("""INSERT INTO bird_status_events VALUES
+          ('succ','f','b','ACTIVE','2026-01-03','reviewer','conflicting event',0,NULL)""")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("""UPDATE bird_correction_cases SET case_state='APPROVED',
+              reviewed_by_person_id='reviewer',reviewed_at_utc='2026-01-03',
+              review_note='reviewed' WHERE case_id='case'""")
+        state = self.db.execute("SELECT case_state FROM bird_correction_cases WHERE case_id='case'").fetchone()[0]
+        self.assertEqual(state, "OPEN")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM bird_status_events WHERE event_id='succ'").fetchone()[0], 1)
 
     def test_rejected_case_does_not_create_successor(self):
         self.db.execute("""UPDATE bird_correction_cases SET case_state='REJECTED',
