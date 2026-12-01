@@ -33,6 +33,31 @@ jobs:
         working-directory: recovered-v2.0.2
         run: python verification/gfm_v3_full_schema_overlay_test.py
 
+  android-instrumentation:
+    needs: android-build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+      - name: Run Room migration tests on Android emulator
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none"
+          disable-animations: true
+          script: cd recovered-v2.0.2 && ./gradlew --no-daemon connectedDebugAndroidTest
+
   android-build:
     runs-on: ubuntu-latest
     steps:
@@ -57,6 +82,8 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: GFM-v2.0.2-hardened-debug-apk
-          path: recovered-v2.0.2/app/build/outputs/apk/debug/*.apk
+          name: GFM-v2.0.2-room-v3-debug-apk-and-schema
+          path: |
+            recovered-v2.0.2/app/build/outputs/apk/debug/*.apk
+            recovered-v2.0.2/app/schemas/com.dean.gamefowlmanager.data.local.GfmDatabase/3.json
           if-no-files-found: error
