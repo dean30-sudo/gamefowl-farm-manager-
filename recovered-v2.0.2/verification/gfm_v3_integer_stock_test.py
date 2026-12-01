@@ -30,7 +30,7 @@ CREATE TRIGGER trg_v3_stock_reversal_cases_validate BEFORE INSERT ON v3_stock_re
  SELECT CASE
  WHEN NEW.reversed_quantity_base_units<=0 OR NEW.physical_count_base_units<0 THEN RAISE(ABORT,'C-10 quantities must be positive')
  WHEN NEW.actor_person_id=NEW.approver_person_id OR NEW.actor_person_id=NEW.verifier_person_id OR NEW.approver_person_id=NEW.verifier_person_id THEN RAISE(ABORT,'C-10 requires three distinct active membership IDs')
- WHEN length(trim(NEW.reason))=0 OR length(trim(NEW.evidence_reference))=0 OR length(trim(NEW.inspected_at_utc))=0 OR NEW.inspection_method NOT IN ('PHYSICAL_COUNT','WEIGH_SCALE','SEALED_PACKAGE_COUNT','OTHER') OR length(NEW.evidence_sha256)!=64 OR NEW.evidence_sha256 GLOB '*[^0-9a-fA-F]*' OR length(trim(NEW.inspection_method))=0 THEN RAISE(ABORT,'C-10 physical inspection evidence is incomplete')
+ WHEN length(trim(NEW.reason))<8 OR length(trim(NEW.evidence_reference))=0 OR NEW.evidence_reference NOT LIKE 'content://%' OR length(trim(NEW.evidence_mime_type))=0 OR length(trim(NEW.inspected_at_utc))=0 OR julianday(NEW.inspected_at_utc) IS NULL OR NEW.inspection_method NOT IN ('PHYSICAL_COUNT','WEIGH_SCALE','SEALED_PACKAGE_COUNT','OTHER') OR length(trim(NEW.idempotency_key))=0 OR length(trim(NEW.inbound_movement_id))=0 OR length(NEW.evidence_sha256)!=64 OR NEW.evidence_sha256 GLOB '*[^0-9a-fA-F]*' OR length(NEW.movement_payload_hash)!=64 OR NEW.movement_payload_hash GLOB '*[^0-9a-fA-F]*' OR length(trim(NEW.inspection_method))=0 THEN RAISE(ABORT,'C-10 physical inspection evidence is incomplete')
  WHEN NOT EXISTS(SELECT 1 FROM attachments a WHERE a.farm_id=NEW.farm_id AND a.entity_type='STOCK_REVERSAL' AND a.entity_id=NEW.reversal_id AND a.local_uri=NEW.evidence_reference AND lower(a.sha256_hex)=lower(NEW.evidence_sha256) AND a.mime_type=NEW.evidence_mime_type) THEN RAISE(ABORT,'C-10 evidence attachment metadata is missing or does not match')
  WHEN NEW.physical_condition NOT IN ('USABLE','DAMAGED','QUARANTINED','EXPIRED') THEN RAISE(ABORT,'C-10 physical condition is invalid')
  WHEN NOT EXISTS(SELECT 1 FROM v3_stock_movements m WHERE m.farm_id=NEW.farm_id AND m.movement_id=NEW.original_movement_id AND m.item_id=NEW.item_id AND m.lot_id=NEW.lot_id AND m.quantity_delta_base_units<0 AND m.movement_type IN ('STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT')) THEN RAISE(ABORT,'C-10 original movement invalid')
@@ -158,7 +158,7 @@ class V3StockContractTests(unittest.TestCase):
         self.db.execute("INSERT INTO attachments VALUES(?,?,?,?,?,?,?,?)",
             ("att-c10","f","STOCK_REVERSAL","c10-1","content://evidence/photo-1","a"*64,attachment_mime,"2026-12-01T00:00:01Z"))
         self.db.execute("""INSERT INTO v3_stock_reversal_cases VALUES(
-            'c10-1','f','m2','c10m-1','hash-c10','i','l',?,?,'USABLE','PHYSICAL_COUNT',
+            'c10-1','f','m2','c10m-1','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','i','l',?,?,'USABLE','PHYSICAL_COUNT',
             '2026-12-01T00:00:00Z','content://evidence/photo-1',?,?,?,?,?,
             'correction after physical inspection','c10-key','2026-12-01T00:00:01Z')""",
             (reversed_qty, physical_count, "a"*64, case_mime, actor, approver, verifier))
@@ -170,7 +170,7 @@ class V3StockContractTests(unittest.TestCase):
         self.assertEqual(balance,1000)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM v3_stock_reversal_cases").fetchone()[0],1)
         movement=self.db.execute("SELECT source_type,source_id,idempotency_key,payload_hash,occurred_at_utc FROM v3_stock_movements WHERE movement_id='c10m-1'").fetchone()
-        self.assertEqual(movement,("C10_REVERSAL","c10-1","C10:c10-key","hash-c10","2026-12-01T00:00:01Z"))
+        self.assertEqual(movement,("C10_REVERSAL","c10-1","C10:c10-key","b"*64,"2026-12-01T00:00:01Z"))
 
 
     def test_c10_evidence_attachment_is_append_only(self):
