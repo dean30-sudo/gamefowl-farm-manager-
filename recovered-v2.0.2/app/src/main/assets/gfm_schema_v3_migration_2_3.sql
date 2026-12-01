@@ -76,6 +76,13 @@ CREATE TABLE IF NOT EXISTS v3_stock_movements (
   FOREIGN KEY(farm_id,lot_id) REFERENCES v3_inventory_lots(farm_id,lot_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
   FOREIGN KEY(farm_id,recorded_by_person_id) REFERENCES farm_person_links(farm_id,person_id) ON UPDATE NO ACTION ON DELETE RESTRICT
 );
+CREATE TRIGGER IF NOT EXISTS trg_v3_stock_active_item_guard
+BEFORE INSERT ON v3_stock_movements
+WHEN NOT EXISTS (
+  SELECT 1 FROM v3_inventory_items i
+  WHERE i.farm_id=NEW.farm_id AND i.item_id=NEW.item_id AND i.is_active=1
+)
+BEGIN SELECT RAISE(ABORT,'Inactive inventory item cannot receive stock movements'); END;
 CREATE UNIQUE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_movement_id ON v3_stock_movements(farm_id,movement_id);
 CREATE UNIQUE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_idempotency_key ON v3_stock_movements(farm_id,idempotency_key);
 CREATE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_item_id_occurred_at_utc ON v3_stock_movements(farm_id,item_id,occurred_at_utc);
