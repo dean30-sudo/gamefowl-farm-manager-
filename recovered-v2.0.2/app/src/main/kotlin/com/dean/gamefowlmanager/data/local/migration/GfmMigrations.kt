@@ -203,4 +203,54 @@ object GfmMigrations {
             }
         }
     }
+
+    /**
+     * v3 -> v4 adds the evidence-backed integer-ledger C-10 reversal case.
+     * Historical v2 REAL reversal tables and rows remain untouched.
+     */
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS v3_stock_reversal_cases (
+                    reversal_id TEXT NOT NULL PRIMARY KEY,
+                    farm_id TEXT NOT NULL,
+                    original_movement_id TEXT NOT NULL,
+                    inbound_movement_id TEXT NOT NULL,
+                    item_id TEXT NOT NULL,
+                    lot_id TEXT NOT NULL,
+                    reversed_quantity_base_units INTEGER NOT NULL,
+                    physical_count_base_units INTEGER NOT NULL,
+                    physical_condition TEXT NOT NULL,
+                    inspection_method TEXT NOT NULL,
+                    inspected_at_utc TEXT NOT NULL,
+                    evidence_reference TEXT NOT NULL,
+                    evidence_sha256 TEXT NOT NULL,
+                    actor_person_id TEXT NOT NULL,
+                    approver_person_id TEXT NOT NULL,
+                    verifier_person_id TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    created_at_utc TEXT NOT NULL,
+                    FOREIGN KEY(farm_id) REFERENCES farms(farm_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(farm_id, original_movement_id) REFERENCES v3_stock_movements(farm_id, movement_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(farm_id, lot_id) REFERENCES v3_inventory_lots(farm_id, lot_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(farm_id, actor_person_id) REFERENCES farm_person_links(farm_id, person_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(farm_id, approver_person_id) REFERENCES farm_person_links(farm_id, person_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(farm_id, verifier_person_id) REFERENCES farm_person_links(farm_id, person_id) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+            """.trimIndent())
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_stock_reversal_cases_farm_id_reversal_id ON v3_stock_reversal_cases(farm_id, reversal_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_stock_reversal_cases_farm_id_original_movement_id ON v3_stock_reversal_cases(farm_id, original_movement_id)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_stock_reversal_cases_farm_id_inbound_movement_id ON v3_stock_reversal_cases(farm_id, inbound_movement_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_stock_reversal_cases_farm_id_lot_id ON v3_stock_reversal_cases(farm_id, lot_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_stock_reversal_cases_farm_id_actor_person_id ON v3_stock_reversal_cases(farm_id, actor_person_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_stock_reversal_cases_farm_id_approver_person_id ON v3_stock_reversal_cases(farm_id, approver_person_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_stock_reversal_cases_farm_id_verifier_person_id ON v3_stock_reversal_cases(farm_id, verifier_person_id)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_stock_reversal_cases_farm_id_idempotency_key ON v3_stock_reversal_cases(farm_id, idempotency_key)")
+            db.query("PRAGMA foreign_key_check").use {
+                if (it.moveToFirst()) throw SQLiteException("GFM v4 migration blocked: C-10 reversal case foreign-key validation failed.")
+            }
+        }
+    }
+
 }
