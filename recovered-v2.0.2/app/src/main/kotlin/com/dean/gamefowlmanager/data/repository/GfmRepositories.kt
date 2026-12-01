@@ -36,6 +36,13 @@ class CoreRepository @Inject constructor(
     suspend fun getMembership(farmId: String, personId: String): FarmPersonLinkEntity? =
         coreDao.getMembership(farmId, personId)
 
+    internal fun requireCurrentSessionActor(farmId: String, personId: String) {
+        val activeSession = sessionManager.session.value
+        require(activeSession.farmId == farmId && activeSession.personId == personId) {
+            "C-10 initiator must match the current active farm/operator session."
+        }
+    }
+
     internal suspend fun requireActiveOperator(
         farmId: String,
         personId: String,
@@ -1799,6 +1806,7 @@ class V3StockRepository @Inject constructor(
         val inspectionMethod = command.inspectionMethod.trim()
         val physicalCondition = command.physicalCondition.trim()
 
+        coreRepository.requireCurrentSessionActor(command.farmId, command.actorPersonId)
         require(command.actorPersonId != command.approverPersonId &&
             command.actorPersonId != command.verifierPersonId &&
             command.approverPersonId != command.verifierPersonId) {
