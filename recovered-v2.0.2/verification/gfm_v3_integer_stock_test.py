@@ -143,7 +143,7 @@ class V3StockContractTests(unittest.TestCase):
         self.db.execute("INSERT INTO attachments VALUES('att-c10','f','STOCK_REVERSAL','c10-1','content://evidence/photo-1','" + "a"*64 + "','image/jpeg','2026-12-01T00:00:01Z')")
         self.db.execute("""INSERT INTO v3_stock_reversal_cases VALUES(
             'c10-1','f','m2','c10m-1','i','l',?,?,'USABLE','PHYSICAL_COUNT',
-            '2026-12-01T00:00:00Z','evidence://photo-1',?,?,?, ?,
+            '2026-12-01T00:00:00Z','content://evidence/photo-1',?,?,?, ?,
             'correction after physical inspection','c10-key','2026-12-01T00:00:01Z')""",
             (reversed_qty, physical_count, "a"*64, actor, approver, verifier))
 
