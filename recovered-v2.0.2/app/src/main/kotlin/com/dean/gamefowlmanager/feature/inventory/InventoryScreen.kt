@@ -791,7 +791,7 @@ fun InventoryScreen(
                                 val scale = v3UnitScale.toLongOrNull() ?: 0L
                                 viewModel.createV3Item(v3ItemName, v3CategoryCode, v3UnitCode, scale) { err ->
                                     if (err != null) feedback = err to true else {
-                                        feedback = "Created integer-ledger item '\${v3ItemName.trim()}'" to false
+                                        feedback = "Created integer-ledger item '${v3ItemName.trim()}'" to false
                                         v3ItemName = ""
                                     }
                                 }
@@ -808,7 +808,7 @@ fun InventoryScreen(
                                     state.v3Items.any { it.itemId == selected.itemId }
                                 } ?: state.v3Items.first()
                                 GfmDropdownSelector(label = "Integer-ledger item *", options = state.v3Items,
-                                    selected = chosenItem, optionLabel = { "\${it.name} · \${it.baseUnitCode}" },
+                                    selected = chosenItem, optionLabel = { "${it.name} · ${it.baseUnitCode}" },
                                     onSelected = { v3SelectedItem = it })
                                 OutlinedTextField(value = v3LotCode, onValueChange = { v3LotCode = it },
                                     label = { Text("Lot code *") }, modifier = Modifier.fillMaxWidth())
@@ -823,7 +823,7 @@ fun InventoryScreen(
                                 Button(onClick = {
                                     viewModel.createV3Lot(chosenItem.itemId, v3LotCode, v3ExpiryDate.ifBlank { null }, v3QualityState) { err ->
                                         if (err != null) feedback = err to true else {
-                                            feedback = "Created lot '\${v3LotCode.trim()}'" to false
+                                            feedback = "Created lot '${v3LotCode.trim()}'" to false
                                             v3LotCode = ""
                                         }
                                     }
@@ -841,7 +841,7 @@ fun InventoryScreen(
                                 selected = chosenLot,
                                 optionLabel = { lot ->
                                     val item = state.v3Items.firstOrNull { it.itemId == lot.itemId }
-                                    "\${lot.lotCode} · \${item?.name ?: lot.itemId} · \${lot.qualityState}"
+                                    "${lot.lotCode} · ${item?.name ?: lot.itemId} · ${lot.qualityState}"
                                 },
                                 onSelected = { v3SelectedLot = it })
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -853,7 +853,7 @@ fun InventoryScreen(
                             }
                             val chosenItem = state.v3Items.firstOrNull { it.itemId == chosenLot.itemId }
                             OutlinedTextField(value = v3MovementQty, onValueChange = { v3MovementQty = it },
-                                label = { Text("Absolute quantity (\${chosenItem?.baseUnitCode ?: "base units"}) *") },
+                                label = { Text("Absolute quantity (${chosenItem?.baseUnitCode ?: "base units"}) *") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(value = v3MovementSourceId, onValueChange = { v3MovementSourceId = it },
@@ -883,24 +883,24 @@ fun InventoryScreen(
                         val balance = v3ItemBalanceBase[item.itemId] ?: 0L
                         GfmCard {
                             Text(item.name, style = MaterialTheme.typography.titleMedium)
-                            Text("On hand: \${V3StockUnits.fromBaseUnits(balance, item.unitScale).stripTrailingZeros().toPlainString()} \${item.baseUnitCode} · scale \${item.unitScale}",
+                            Text("On hand: ${V3StockUnits.fromBaseUnits(balance, item.unitScale).stripTrailingZeros().toPlainString()} ${item.baseUnitCode} · scale ${item.unitScale}",
                                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace))
                             state.v3Lots.filter { it.itemId == item.itemId }.forEach { lot ->
                                 val lotBalance = v3LotBalanceBase[lot.lotId] ?: 0L
-                                Text("Lot \${lot.lotCode}: \${V3StockUnits.fromBaseUnits(lotBalance, item.unitScale).stripTrailingZeros().toPlainString()} \${item.baseUnitCode} · \${lot.qualityState}" +
+                                Text("Lot ${lot.lotCode}: ${V3StockUnits.fromBaseUnits(lotBalance, item.unitScale).stripTrailingZeros().toPlainString()} ${item.baseUnitCode} · ${lot.qualityState}" +
                                     (lot.expiryDate?.let { " · Exp $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
-                    Text("Recent Integer Movements (\${state.v3Movements.size})", style = MaterialTheme.typography.titleMedium)
+                    Text("Recent Integer Movements (${state.v3Movements.size})", style = MaterialTheme.typography.titleMedium)
                     state.v3Movements.take(30).forEach { movement ->
                         val item = state.v3Items.firstOrNull { it.itemId == movement.itemId }
                         val qty = item?.let { V3StockUnits.fromBaseUnits(movement.quantityDeltaBaseUnits, it.unitScale)
                             .stripTrailingZeros().toPlainString() } ?: movement.quantityDeltaBaseUnits.toString()
                         GfmCard {
-                            Text("\${movement.movementType} · \${item?.name ?: movement.itemId} · $qty \${item?.baseUnitCode ?: "base units"}",
+                            Text("${movement.movementType} · ${item?.name ?: movement.itemId} · $qty ${item?.baseUnitCode ?: "base units"}",
                                 style = MaterialTheme.typography.titleSmall)
-                            Text("\${movement.occurredAtUtc} · \${movement.sourceType}:\${movement.sourceId} · by \${movement.recordedByPersonId}",
+                            Text("${movement.occurredAtUtc} · ${movement.sourceType}:${movement.sourceId} · by ${movement.recordedByPersonId}",
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }
