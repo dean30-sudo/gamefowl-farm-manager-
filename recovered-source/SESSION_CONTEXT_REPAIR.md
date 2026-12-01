@@ -9,18 +9,19 @@
 1. `MainActivity.kt`: persisted operator recovery and shell display now choose only active staff.
 2. `HomeViewModel.kt`: active-person resolution uses only active staff. Farm selection no longer falls back to an arbitrary inactive staff member; if no active operator exists, it does not create a new session for that farm.
 3. `BirdsScreen.kt`, `BreedingScreen.kt`, `HatchScreen.kt`, `HealthScreen.kt`, and `InventoryScreen.kt`: each feature's session/operator resolution now falls back only to active staff; inactive staff cannot become the active actor through a stale session.
-4. `ReportsScreen.kt`: if the persisted session farm cannot be found, the report flow resolves to no farm rather than silently selecting the first farm in the database.
+4. `MoreScreen.kt`: when the persisted operator is inactive, choose an active owner or another active staff member; operator choices remain filtered to active staff.
+5. `ReportsScreen.kt`: if the persisted session farm cannot be found, the report flow resolves to no farm rather than silently selecting the first farm in the database.
 
 ## Safety intent
 
-These changes prevent stale/inactive operators from being silently selected as the active actor across the main shell and all five feature session resolvers, and prevent Reports from displaying another farm's data when the session farm is missing. They do not replace DAO/trigger authorization; all mutation paths still require independent active-actor enforcement.
+These changes prevent stale/inactive operators from being silently selected as the active actor across the main shell and all feature session resolvers, and prevent Reports from displaying another farm's data when the session farm is missing. They do not replace DAO/trigger authorization; all mutation paths still require independent active-actor enforcement.
 
 ## Verification performed
 
 - Recovered the Kotlin source text from the task-folder ZIP text extraction.
 - Compared the archived `HomeViewModel.kt` text with its separately read-back Dropbox handoff copy; the contents matched.
 - Scanned the Kotlin source snapshot for `staff.firstOrNull()` and `farms.firstOrNull()` session fallbacks; found inactive-staff fallbacks in MainActivity, Birds, Breeding, Hatch, Health, Home, and Inventory, plus a cross-farm fallback in Reports.
-- Applied targeted replacements to eight Kotlin files through GitHub contents API.
+- Applied targeted replacements to nine Kotlin files through GitHub contents API.
 - Re-read all eight edited files; static scan confirms no remaining bare `staff.firstOrNull()` fallback and no Reports `farms.firstOrNull()` session fallback.
 - No Kotlin/Gradle build, unit test, Room test, or device test ran in this environment.
 
