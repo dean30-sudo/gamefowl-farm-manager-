@@ -71,6 +71,9 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         daos = (KOTLIN / "data/local/GfmDaos.kt").read_text(encoding="utf-8")
 
         self.assertIn("V3StockRepository", inventory)
+        self.assertIn("v3StockRepository.observeItems", inventory)
+        self.assertIn("v3StockRepository.observeLots", inventory)
+        self.assertIn("v3StockRepository.observeMovements", inventory)
         self.assertIn("viewModel.createV3Item", inventory)
         self.assertIn("viewModel.createV3Lot", inventory)
         self.assertIn("viewModel.recordV3Movement", inventory)
