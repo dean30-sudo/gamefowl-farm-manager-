@@ -36,6 +36,8 @@ jobs:
   android-instrumentation:
     needs: android-build
     runs-on: ubuntu-latest
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - uses: actions/checkout@v4
         with:
