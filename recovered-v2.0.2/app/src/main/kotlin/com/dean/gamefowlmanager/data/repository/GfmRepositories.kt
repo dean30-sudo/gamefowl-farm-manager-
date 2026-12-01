@@ -8,6 +8,7 @@ import java.time.Instant
 import java.util.UUID
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.math.MathContext
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import javax.inject.Inject
@@ -1649,7 +1650,7 @@ object V3StockUnits {
 
     fun fromBaseUnits(quantityBaseUnits: Long, unitScale: Long): BigDecimal {
         require(unitScale > 0L) { "unitScale must be positive" }
-        return BigDecimal.valueOf(quantityBaseUnits).divide(BigDecimal.valueOf(unitScale))
+        return BigDecimal.valueOf(quantityBaseUnits).divide(BigDecimal.valueOf(unitScale), MathContext.DECIMAL128)
     }
 }
 
