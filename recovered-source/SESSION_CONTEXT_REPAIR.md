@@ -24,6 +24,7 @@ These changes prevent stale/inactive operators from being silently selected as t
 - Applied targeted replacements to nine Kotlin files through GitHub contents API.
 - Re-read all eight edited files; static scan confirms no remaining bare `staff.firstOrNull()` fallback and no Reports `farms.firstOrNull()` session fallback.
 - Added `verification/session_context_static_test.py` as a repeatable source-regression guard for these nine files. It has not been executed.
+- Added `.github/workflows/gfm-recovery-build.yml` to run the static/SQLite checks and a Gradle 8.13 Android build on GitHub Actions. No workflow run is currently visible through the connected GitHub run query, so no CI result is claimed.
 - No Kotlin/Gradle build, unit test, Room test, or device test ran in this environment.
 
 ## Required verification before merge
@@ -36,4 +37,4 @@ These changes prevent stale/inactive operators from being silently selected as t
 
 ## Important limitation
 
-This is an isolated repair of the task-folder (1) snapshot. It is not claimed to be the later final Room v3 worktree, and must not be merged into `main` as the final app. The original AndroidManifest was not byte-recovered; a clearly marked minimal manifest was reconstructed from the compiled APK manifest tree and added only on this repair branch. The Gradle wrapper JAR remains unavailable. The reconstructed manifest is not source-identical and must be validated by a build.
+This is an isolated repair of the task-folder (1) snapshot. It is not claimed to be the later final Room v3 worktree, and must not be merged into `main` as the final app. The original AndroidManifest was not byte-recovered; a clearly marked minimal manifest was reconstructed from the compiled APK manifest tree and added only on this repair branch. An unverified framework icon reference was subsequently removed to avoid an unresolved Android resource reference. The Gradle wrapper JAR remains unavailable. The reconstructed manifest is not source-identical and must be validated by a build.
