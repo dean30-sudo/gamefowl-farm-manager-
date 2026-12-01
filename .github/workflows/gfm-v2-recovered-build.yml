@@ -26,6 +26,12 @@ jobs:
       - name: Run SQLite contract suite
         working-directory: recovered-v2.0.2
         run: python verification/sqlite_contract_test.py
+      - name: Run v3 migration contract suite
+        working-directory: recovered-v2.0.2
+        run: python verification/gfm_v3_migration_contract_test.py
+      - name: Run v3 overlay against full v2 schema
+        working-directory: recovered-v2.0.2
+        run: python verification/gfm_v3_full_schema_overlay_test.py
 
   android-build:
     runs-on: ubuntu-latest
