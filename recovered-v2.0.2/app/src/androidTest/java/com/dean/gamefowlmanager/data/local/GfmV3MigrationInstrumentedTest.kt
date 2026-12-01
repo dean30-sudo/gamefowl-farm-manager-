@@ -50,6 +50,19 @@ class GfmV3MigrationInstrumentedTest {
         ) VALUES('old-successor','f','b','DECEASED','t2','owner',
             'Approved correction case old-case: old note',1,'src')""")
 
+        // A valid approved v2 case without a reserved successor must be backfilled.
+        old.execSQL("INSERT INTO birds(bird_id,farm_id,wing_band,call_name,sex,created_at_utc) VALUES('b2','f','WB2','Bird 2','FEMALE','t0')")
+        old.execSQL("""INSERT INTO bird_status_events(
+            event_id,farm_id,bird_id,status,effective_at_utc,recorded_by_person_id,reason,
+            is_correction_successor,supersedes_event_id
+        ) VALUES('src2','f','b2','ACTIVE','t0','requester','initial 2',0,NULL)""")
+        old.execSQL("""INSERT INTO bird_correction_cases(
+            case_id,farm_id,bird_id,source_event_id,proposed_status,reason,
+            requested_by_person_id,requested_at_utc,case_state,reviewed_by_person_id,
+            reviewed_at_utc,review_note,reserved_successor_event_id
+        ) VALUES('backfill-case','f','b2','src2','SOLD','original backfill reason',
+            'requester','t1','APPROVED','owner','t2','legacy note','backfill-successor')""")
+
         old.execSQL("""INSERT INTO bird_correction_cases(
             case_id,farm_id,bird_id,source_event_id,proposed_status,reason,
             requested_by_person_id,requested_at_utc,case_state,reserved_successor_event_id
@@ -75,6 +88,18 @@ class GfmV3MigrationInstrumentedTest {
                 "SELECT COUNT(*) FROM bird_status_events WHERE event_id='new-successor'"
             ).use { it.moveToFirst(); it.getInt(0) })
             assertEquals(0, migrated.query("PRAGMA foreign_key_check").use { it.count })
+
+            val backfilled = migrated.query("""SELECT status,effective_at_utc,recorded_by_person_id,
+                reason,is_correction_successor,supersedes_event_id
+                FROM bird_status_events WHERE event_id='backfill-successor'""").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                listOf(cursor.getString(0), cursor.getString(1), cursor.getString(2),
+                    cursor.getString(3), cursor.getInt(4).toString(), cursor.getString(5))
+            }
+            assertEquals(listOf("SOLD","t2","owner","original backfill reason","1","src2"), backfilled)
+            assertEquals(1, migrated.query(
+                "SELECT COUNT(*) FROM bird_status_events WHERE event_id='backfill-successor'"
+            ).use { it.moveToFirst(); it.getInt(0) })
 
             val blocked = runCatching {
                 migrated.execSQL("""INSERT INTO stock_reversal_requests(
