@@ -152,13 +152,14 @@ class V3StockContractTests(unittest.TestCase):
         self.movement("m1", "GOODS_RECEIPT", 1000, "k1")
         self.movement("m2", "STOCK_ISSUE", -400, "k2")
 
-    def _insert_c10_case(self, reversed_qty=400, physical_count=1000, actor="p", approver="o", verifier="v"):
-        self.db.execute("INSERT INTO attachments VALUES('att-c10','f','STOCK_REVERSAL','c10-1','content://evidence/photo-1','" + "a"*64 + "','image/jpeg','2026-12-01T00:00:01Z')")
+    def _insert_c10_case(self, reversed_qty=400, physical_count=1000, actor="p", approver="o", verifier="v", attachment_mime="image/jpeg", case_mime="image/jpeg"):
+        self.db.execute("INSERT INTO attachments VALUES(?,?,?,?,?,?,?,?)",
+            ("att-c10","f","STOCK_REVERSAL","c10-1","content://evidence/photo-1","a"*64,attachment_mime,"2026-12-01T00:00:01Z"))
         self.db.execute("""INSERT INTO v3_stock_reversal_cases VALUES(
             'c10-1','f','m2','c10m-1','hash-c10','i','l',?,?,'USABLE','PHYSICAL_COUNT',
-            '2026-12-01T00:00:00Z','content://evidence/photo-1',?,'image/jpeg',?,?,?,
+            '2026-12-01T00:00:00Z','content://evidence/photo-1',?,?,?,?,?,
             'correction after physical inspection','c10-key','2026-12-01T00:00:01Z')""",
-            (reversed_qty, physical_count, "a"*64, actor, approver, verifier))
+            (reversed_qty, physical_count, "a"*64, case_mime, actor, approver, verifier))
 
     def test_c10_reversal_requires_three_separate_accounts_and_reconciles(self):
         self._prepare_reversal()
@@ -177,6 +178,11 @@ class V3StockContractTests(unittest.TestCase):
             self.db.execute("DELETE FROM attachments WHERE entity_type='STOCK_REVERSAL'")
         with self.assertRaisesRegex(sqlite3.IntegrityError,"evidence attachments are append-only"):
             self.db.execute("UPDATE attachments SET sha256_hex='bad' WHERE entity_type='STOCK_REVERSAL'")
+
+    def test_c10_rejects_evidence_mime_mismatch(self):
+        self._prepare_reversal()
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"evidence attachment metadata"):
+            self._insert_c10_case(case_mime="image/png")
 
     def test_c10_rejects_duplicate_people(self):
         self._prepare_reversal()
