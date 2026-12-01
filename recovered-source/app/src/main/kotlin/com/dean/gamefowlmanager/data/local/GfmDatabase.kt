@@ -67,8 +67,19 @@ import javax.inject.Singleton
         StockReversalRequestEntity::class,
         FeedFormulationEntity::class,
         FeedingRecordEntity::class,
+        // GFM v3 additive canonical successor tables
+        V3LocalActorEntity::class,
+        V3ActorRoleGrantEntity::class,
+        V3BirdStatusEventEntity::class,
+        V3BirdCorrectionCaseEntity::class,
+        V3BirdCorrectionReviewEntity::class,
+        V3BirdCorrectionResolutionEntity::class,
+        V3InventoryItemEntity::class,
+        V3InventoryLotEntity::class,
+        V3StockMovementEntity::class,
+        V3StockReversalEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class GfmDatabase : RoomDatabase() {
@@ -78,6 +89,7 @@ abstract class GfmDatabase : RoomDatabase() {
     abstract fun hatchDao(): HatchDao
     abstract fun healthDao(): HealthDao
     abstract fun inventoryDao(): InventoryDao
+    abstract fun canonicalDao(): GfmV3Dao
 }
 
 /**
@@ -678,6 +690,54 @@ object DatabaseModule {
         }
     }
 
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Additive migration only: preserve all v2 rows/tables and introduce a
+            // separate canonical v3 write model. No REAL stock values are converted
+            // implicitly; an explicit, reconciled unit-scale migration is required.
+            db.execSQL("CREATE TABLE IF NOT EXISTS v3_local_actors (actor_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, display_name TEXT NOT NULL, is_active INTEGER NOT NULL, created_at_utc TEXT NOT NULL, disabled_at_utc TEXT, FOREIGN KEY(farm_id) REFERENCES farms(farm_id) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_local_actors_farm_id_actor_id ON v3_local_actors(farm_id, actor_id)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS v3_actor_role_grants (grant_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, actor_id TEXT NOT NULL, role_code TEXT NOT NULL, authorization_scope TEXT NOT NULL, granted_by_actor_id TEXT NOT NULL, granted_at_utc TEXT NOT NULL, revoked_at_utc TEXT, FOREIGN KEY(farm_id, actor_id) REFERENCES v3_local_actors(farm_id, actor_id) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_actor_role_grants_farm_id_actor_id ON v3_actor_role_grants(farm_id, actor_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_actor_role_grants_farm_id_role_code_revoked_at_utc ON v3_actor_role_grants(farm_id, role_code, revoked_at_utc)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS v3_bird_status_events (event_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, bird_id TEXT NOT NULL, status_code TEXT NOT NULL, effective_at_utc TEXT NOT NULL, recorded_at_utc TEXT NOT NULL, recorded_by_actor_id TEXT NOT NULL, reason TEXT NOT NULL, FOREIGN KEY(farm_id, bird_id) REFERENCES birds(farm_id, bird_id) ON UPDATE NO ACTION ON DELETE RESTRICT, FOREIGN KEY(farm_id, recorded_by_actor_id) REFERENCES v3_local_actors(farm_id, actor_id) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_bird_status_events_farm_id_event_id ON v3_bird_status_events(farm_id, event_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_bird_status_events_farm_id_bird_id_effective_at_utc ON v3_bird_status_events(farm_id, bird_id, effective_at_utc)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS v3_bird_correction_cases (case_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, bird_id TEXT NOT NULL, source_event_id TEXT NOT NULL, reserved_successor_event_id TEXT NOT NULL, proposed_status TEXT NOT NULL, requested_by_actor_id TEXT NOT NULL, opened_at_utc TEXT NOT NULL, reason TEXT NOT NULL, evidence_reference TEXT NOT NULL, FOREIGN KEY(farm_id, bird_id) REFERENCES birds(farm_id, bird_id) ON UPDATE NO ACTION ON DELETE RESTRICT, FOREIGN KEY(farm_id, requested_by_actor_id) REFERENCES v3_local_actors(farm_id, actor_id) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_bird_correction_cases_farm_id_case_id ON v3_bird_correction_cases(farm_id, case_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_bird_correction_cases_farm_id_bird_id ON v3_bird_correction_cases(farm_id, bird_id)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS v3_bird_correction_reviews (review_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, case_id TEXT NOT NULL, case_version INTEGER NOT NULL, decision_code TEXT NOT NULL, reviewed_by_actor_id TEXT NOT NULL, reviewed_at_utc TEXT NOT NULL, reason TEXT NOT NULL, evidence_reference TEXT NOT NULL, FOREIGN KEY(farm_id, case_id) REFERENCES v3_bird_correction_cases(farm_id, case_id) ON UPDATE NO ACTION ON DELETE RESTRICT, FOREIGN KEY(farm_id, reviewed_by_actor_id) REFERENCES v3_local_actors(farm_id, actor_id) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_bird_correction_reviews_farm_id_case_id_case_version ON v3_bird_correction_reviews(farm_id, case_id, case_version)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_bird_correction_reviews_farm_id_reviewed_by_actor_id ON v3_bird_correction_reviews(farm_id, reviewed_by_actor_id)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS v3_bird_correction_resolutions (resolution_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, case_id TEXT NOT NULL, case_version INTEGER NOT NULL, next_case_version INTEGER NOT NULL, action_code TEXT NOT NULL, resolved_by_actor_id TEXT NOT NULL, occurred_at_utc TEXT NOT NULL, reason TEXT NOT NULL, evidence_reference TEXT NOT NULL, FOREIGN KEY(farm_id, case_id) REFERENCES v3_bird_correction_cases(farm_id, case_id) ON UPDATE NO ACTION ON DELETE RESTRICT, FOREIGN KEY(farm_id, resolved_by_actor_id) REFERENCES v3_local_actors(farm_id, actor_id) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_bird_correction_resolutions_farm_id_case_id_case_version ON v3_bird_correction_resolutions(farm_id, case_id, case_version)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_bird_correction_resolutions_farm_id_resolved_by_actor_id ON v3_bird_correction_resolutions(farm_id, resolved_by_actor_id)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS v3_inventory_items (item_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, name TEXT NOT NULL, category_code TEXT NOT NULL, base_unit_code TEXT NOT NULL, unit_scale INTEGER NOT NULL, is_active INTEGER NOT NULL, FOREIGN KEY(farm_id) REFERENCES farms(farm_id) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_inventory_items_farm_id_item_id ON v3_inventory_items(farm_id, item_id)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_inventory_items_farm_id_name ON v3_inventory_items(farm_id, name)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS v3_inventory_lots (lot_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, item_id TEXT NOT NULL, lot_code TEXT NOT NULL, expiry_date TEXT, quality_state TEXT NOT NULL, FOREIGN KEY(farm_id, item_id) REFERENCES v3_inventory_items(farm_id, item_id) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_inventory_lots_farm_id_lot_id ON v3_inventory_lots(farm_id, lot_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_inventory_lots_farm_id_item_id ON v3_inventory_lots(farm_id, item_id)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS v3_stock_movements (movement_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, item_id TEXT NOT NULL, lot_id TEXT, movement_type TEXT NOT NULL, quantity_delta_base_units INTEGER NOT NULL, occurred_at_utc TEXT NOT NULL, recorded_by_actor_id TEXT NOT NULL, source_type TEXT NOT NULL, source_id TEXT NOT NULL, idempotency_key TEXT NOT NULL, FOREIGN KEY(farm_id, item_id) REFERENCES v3_inventory_items(farm_id, item_id) ON UPDATE NO ACTION ON DELETE RESTRICT, FOREIGN KEY(farm_id, lot_id) REFERENCES v3_inventory_lots(farm_id, lot_id) ON UPDATE NO ACTION ON DELETE RESTRICT, FOREIGN KEY(farm_id, recorded_by_actor_id) REFERENCES v3_local_actors(farm_id, actor_id) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_movement_id ON v3_stock_movements(farm_id, movement_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_item_id_occurred_at_utc ON v3_stock_movements(farm_id, item_id, occurred_at_utc)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_lot_id ON v3_stock_movements(farm_id, lot_id)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS v3_stock_reversals (reversal_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, original_movement_id TEXT NOT NULL, inbound_movement_id TEXT NOT NULL, requester_actor_id TEXT NOT NULL, approver_actor_id TEXT NOT NULL, verifier_actor_id TEXT NOT NULL, requested_quantity_base_units INTEGER NOT NULL, counted_quantity_base_units INTEGER NOT NULL, condition_code TEXT NOT NULL, verified_at_utc TEXT NOT NULL, verification_method TEXT NOT NULL, evidence_reference TEXT NOT NULL, reason TEXT NOT NULL, created_at_utc TEXT NOT NULL, idempotency_key TEXT NOT NULL, payload_hash TEXT NOT NULL, FOREIGN KEY(farm_id, original_movement_id) REFERENCES v3_stock_movements(farm_id, movement_id) ON UPDATE NO ACTION ON DELETE RESTRICT, FOREIGN KEY(farm_id, inbound_movement_id) REFERENCES v3_stock_movements(farm_id, movement_id) ON UPDATE NO ACTION ON DELETE RESTRICT, FOREIGN KEY(farm_id, requester_actor_id) REFERENCES v3_local_actors(farm_id, actor_id) ON UPDATE NO ACTION ON DELETE RESTRICT, FOREIGN KEY(farm_id, approver_actor_id) REFERENCES v3_local_actors(farm_id, actor_id) ON UPDATE NO ACTION ON DELETE RESTRICT, FOREIGN KEY(farm_id, verifier_actor_id) REFERENCES v3_local_actors(farm_id, actor_id) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_stock_reversals_farm_id_reversal_id ON v3_stock_reversals(farm_id, reversal_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_stock_reversals_farm_id_original_movement_id ON v3_stock_reversals(farm_id, original_movement_id)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_stock_reversals_farm_id_idempotency_key ON v3_stock_reversals(farm_id, idempotency_key)")
+            val appendOnlyTables = listOf("v3_bird_status_events", "v3_bird_correction_reviews", "v3_bird_correction_resolutions", "v3_stock_movements", "v3_stock_reversals")
+            appendOnlyTables.forEach { table ->
+                db.execSQL("CREATE TRIGGER IF NOT EXISTS trg_\u0024{table}_append_only_update BEFORE UPDATE ON \u0024{table} BEGIN SELECT RAISE(ABORT, '\u0024{table} is append-only'); END")
+                db.execSQL("CREATE TRIGGER IF NOT EXISTS trg_\u0024{table}_append_only_delete BEFORE DELETE ON \u0024{table} BEGIN SELECT RAISE(ABORT, '\u0024{table} is append-only'); END")
+            }
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS trg_v3_c07_case_insert_guard BEFORE INSERT ON v3_bird_correction_cases BEGIN SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM v3_bird_status_events WHERE farm_id=NEW.farm_id AND event_id=NEW.source_event_id AND bird_id=NEW.bird_id) THEN RAISE(ABORT, 'C-07 source event mismatch') WHEN EXISTS(SELECT 1 FROM v3_bird_status_events WHERE farm_id=NEW.farm_id AND event_id=NEW.reserved_successor_event_id) THEN RAISE(ABORT, 'C-07 successor id already used') WHEN NOT EXISTS(SELECT 1 FROM v3_local_actors WHERE farm_id=NEW.farm_id AND actor_id=NEW.requested_by_actor_id AND is_active=1) THEN RAISE(ABORT, 'C-07 requester inactive') END; END")
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS trg_v3_c07_review_guard BEFORE INSERT ON v3_bird_correction_reviews BEGIN SELECT CASE WHEN NEW.decision_code NOT IN ('APPROVE','REJECT') THEN RAISE(ABORT, 'C-07 invalid review decision') WHEN NEW.case_version != COALESCE((SELECT MAX(next_case_version) FROM v3_bird_correction_resolutions WHERE farm_id=NEW.farm_id AND case_id=NEW.case_id),1) THEN RAISE(ABORT, 'C-07 stale review version') WHEN NOT EXISTS(SELECT 1 FROM v3_bird_correction_cases c WHERE c.farm_id=NEW.farm_id AND c.case_id=NEW.case_id AND c.requested_by_actor_id != NEW.reviewed_by_actor_id) THEN RAISE(ABORT, 'C-07 self review blocked') WHEN NOT EXISTS(SELECT 1 FROM v3_local_actors a JOIN v3_actor_role_grants g ON g.farm_id=a.farm_id AND g.actor_id=a.actor_id WHERE a.farm_id=NEW.farm_id AND a.actor_id=NEW.reviewed_by_actor_id AND a.is_active=1 AND g.revoked_at_utc IS NULL AND g.role_code IN ('FARM_OWNER','MANAGER')) THEN RAISE(ABORT, 'C-07 reviewer unauthorized') END; END")
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS trg_v3_c07_resolution_guard BEFORE INSERT ON v3_bird_correction_resolutions BEGIN SELECT CASE WHEN NEW.action_code NOT IN ('RESOLVE','REOPEN') THEN RAISE(ABORT, 'C-07 invalid resolution action') WHEN NEW.case_version != COALESCE((SELECT MAX(next_case_version) FROM v3_bird_correction_resolutions WHERE farm_id=NEW.farm_id AND case_id=NEW.case_id),1) THEN RAISE(ABORT, 'C-07 stale resolution version') WHEN NOT EXISTS(SELECT 1 FROM v3_actor_role_grants g JOIN v3_local_actors a ON a.farm_id=g.farm_id AND a.actor_id=g.actor_id WHERE g.farm_id=NEW.farm_id AND g.actor_id=NEW.resolved_by_actor_id AND g.role_code='FARM_OWNER' AND g.revoked_at_utc IS NULL AND a.is_active=1) THEN RAISE(ABORT, 'C-07 resolver must be active Farm Owner') WHEN NEW.action_code='RESOLVE' AND NOT EXISTS(SELECT 1 FROM v3_bird_correction_reviews r WHERE r.farm_id=NEW.farm_id AND r.case_id=NEW.case_id AND r.case_version=NEW.case_version AND r.decision_code='APPROVE') THEN RAISE(ABORT, 'C-07 resolution requires fresh approved review') WHEN NEW.action_code='REOPEN' AND NEW.next_case_version != NEW.case_version+1 THEN RAISE(ABORT, 'C-07 reopen must increment case version') END; END")
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS trg_v3_c10_reversal_guard BEFORE INSERT ON v3_stock_reversals BEGIN SELECT CASE WHEN NEW.requester_actor_id=NEW.approver_actor_id OR NEW.requester_actor_id=NEW.verifier_actor_id OR NEW.approver_actor_id=NEW.verifier_actor_id THEN RAISE(ABORT, 'C-10 requires three distinct actor identities') WHEN NEW.requested_quantity_base_units<=0 OR NEW.counted_quantity_base_units<NEW.requested_quantity_base_units THEN RAISE(ABORT, 'C-10 physical count is insufficient') WHEN NEW.condition_code!='USABLE' OR length(trim(NEW.evidence_reference))=0 OR length(trim(NEW.verification_method))=0 OR length(trim(NEW.reason))=0 THEN RAISE(ABORT, 'C-10 physical evidence incomplete or unusable') WHEN NOT EXISTS(SELECT 1 FROM v3_local_actors WHERE farm_id=NEW.farm_id AND actor_id=NEW.requester_actor_id AND is_active=1) OR NOT EXISTS(SELECT 1 FROM v3_local_actors WHERE farm_id=NEW.farm_id AND actor_id=NEW.approver_actor_id AND is_active=1) OR NOT EXISTS(SELECT 1 FROM v3_local_actors WHERE farm_id=NEW.farm_id AND actor_id=NEW.verifier_actor_id AND is_active=1) THEN RAISE(ABORT, 'C-10 actors must be active') WHEN NOT EXISTS(SELECT 1 FROM v3_actor_role_grants g WHERE g.farm_id=NEW.farm_id AND g.actor_id=NEW.approver_actor_id AND g.revoked_at_utc IS NULL AND (g.role_code='FARM_OWNER' OR (g.role_code='MANAGER' AND g.authorization_scope='OWNER'))) THEN RAISE(ABORT, 'C-10 approver lacks Owner authority') WHEN NOT EXISTS(SELECT 1 FROM v3_actor_role_grants g WHERE g.farm_id=NEW.farm_id AND g.actor_id=NEW.verifier_actor_id AND g.revoked_at_utc IS NULL AND g.role_code='PHYSICAL_VERIFIER') THEN RAISE(ABORT, 'C-10 verifier role missing') WHEN NOT EXISTS(SELECT 1 FROM v3_stock_movements o JOIN v3_stock_movements i ON i.farm_id=o.farm_id AND i.item_id=o.item_id AND i.lot_id IS o.lot_id WHERE o.farm_id=NEW.farm_id AND o.movement_id=NEW.original_movement_id AND o.movement_type='VACCINATION_USAGE' AND o.quantity_delta_base_units<0 AND i.movement_id=NEW.inbound_movement_id AND i.movement_type='REVERSAL_INBOUND' AND i.quantity_delta_base_units=NEW.requested_quantity_base_units) THEN RAISE(ABORT, 'C-10 original/inbound movement mismatch') WHEN NEW.requested_quantity_base_units + COALESCE((SELECT SUM(requested_quantity_base_units) FROM v3_stock_reversals WHERE farm_id=NEW.farm_id AND original_movement_id=NEW.original_movement_id),0) > ABS((SELECT quantity_delta_base_units FROM v3_stock_movements WHERE farm_id=NEW.farm_id AND movement_id=NEW.original_movement_id)) THEN RAISE(ABORT, 'C-10 cumulative reversal exceeds original usage') WHEN EXISTS(SELECT 1 FROM v3_stock_movements o JOIN v3_inventory_lots l ON l.farm_id=o.farm_id AND l.lot_id=o.lot_id WHERE o.farm_id=NEW.farm_id AND o.movement_id=NEW.original_movement_id AND (l.quality_state!='USABLE' OR (l.expiry_date IS NOT NULL AND l.expiry_date < substr(NEW.verified_at_utc,1,10)))) THEN RAISE(ABORT, 'C-10 lot is expired or unusable') END; END")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideGfmDatabase(@ApplicationContext context: Context): GfmDatabase {
@@ -686,7 +746,7 @@ object DatabaseModule {
             GfmDatabase::class.java,
             "gfm_farm_offline.db"
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .openHelperFactory(ForeignKeyEnforcingOpenHelperFactory())
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {
@@ -710,5 +770,33 @@ object DatabaseModule {
     @Provides fun provideHatchDao(db: GfmDatabase): HatchDao = db.hatchDao()
     @Provides fun provideHealthDao(db: GfmDatabase): HealthDao = db.healthDao()
     @Provides fun provideInventoryDao(db: GfmDatabase): InventoryDao = db.inventoryDao()
+    @Provides fun provideCanonicalDao(db: GfmDatabase): GfmV3Dao = db.canonicalDao()
 }
 
+
+
+@Dao
+interface GfmV3Dao {
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertActor(entity: V3LocalActorEntity)
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertRoleGrant(entity: V3ActorRoleGrantEntity)
+    @Query("SELECT * FROM v3_local_actors WHERE farm_id=:farmId AND actor_id=:actorId AND is_active=1 LIMIT 1") suspend fun getActiveActor(farmId:String, actorId:String): V3LocalActorEntity?
+    @Query("SELECT EXISTS(SELECT 1 FROM v3_actor_role_grants WHERE farm_id=:farmId AND actor_id=:actorId AND role_code=:roleCode AND revoked_at_utc IS NULL AND (authorization_scope=:scope OR :scope='ANY'))") suspend fun hasRole(farmId:String, actorId:String, roleCode:String, scope:String="ANY"): Boolean
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertStatusEvent(entity: V3BirdStatusEventEntity)
+    @Query("SELECT * FROM v3_bird_status_events WHERE farm_id=:farmId AND event_id=:eventId LIMIT 1") suspend fun getStatusEvent(farmId:String,eventId:String): V3BirdStatusEventEntity?
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertCorrectionCase(entity: V3BirdCorrectionCaseEntity)
+    @Query("SELECT * FROM v3_bird_correction_cases WHERE farm_id=:farmId AND case_id=:caseId LIMIT 1") suspend fun getCorrectionCase(farmId:String,caseId:String): V3BirdCorrectionCaseEntity?
+    @Query("SELECT COALESCE(MAX(next_case_version),1) FROM v3_bird_correction_resolutions WHERE farm_id=:farmId AND case_id=:caseId") suspend fun currentCaseVersion(farmId:String,caseId:String): Int
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertCorrectionReview(entity: V3BirdCorrectionReviewEntity)
+    @Query("SELECT * FROM v3_bird_correction_reviews WHERE farm_id=:farmId AND case_id=:caseId AND case_version=:version ORDER BY reviewed_at_utc DESC LIMIT 1") suspend fun latestReview(farmId:String,caseId:String,version:Int): V3BirdCorrectionReviewEntity?
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertCorrectionResolution(entity: V3BirdCorrectionResolutionEntity)
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertInventoryItem(entity: V3InventoryItemEntity)
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertInventoryLot(entity: V3InventoryLotEntity)
+    @Query("SELECT * FROM v3_inventory_lots WHERE farm_id=:farmId AND lot_id=:lotId LIMIT 1") suspend fun getInventoryLot(farmId:String,lotId:String): V3InventoryLotEntity?
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertStockMovement(entity: V3StockMovementEntity)
+    @Query("SELECT * FROM v3_stock_movements WHERE farm_id=:farmId AND movement_id=:movementId LIMIT 1") suspend fun getStockMovement(farmId:String,movementId:String): V3StockMovementEntity?
+    @Query("SELECT COALESCE(SUM(requested_quantity_base_units),0) FROM v3_stock_reversals WHERE farm_id=:farmId AND original_movement_id=:movementId") suspend fun reversedQuantity(farmId:String,movementId:String): Long
+    @Query("SELECT * FROM v3_stock_reversals WHERE farm_id=:farmId AND idempotency_key=:key LIMIT 1") suspend fun getReversalByIdempotencyKey(farmId:String,key:String): V3StockReversalEntity?
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertStockReversal(entity: V3StockReversalEntity)
+    @Query("SELECT COALESCE(SUM(quantity_delta_base_units),0) FROM v3_stock_movements WHERE farm_id=:farmId AND item_id=:itemId") suspend fun itemBalanceBaseUnits(farmId:String,itemId:String): Long
+    @Query("SELECT * FROM v3_stock_movements WHERE farm_id=:farmId ORDER BY occurred_at_utc DESC") fun observeStockMovements(farmId:String): Flow<List<V3StockMovementEntity>>
+}
