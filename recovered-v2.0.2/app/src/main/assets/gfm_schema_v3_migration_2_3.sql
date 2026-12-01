@@ -19,6 +19,9 @@ BEGIN
 END;
 
 DROP TRIGGER IF EXISTS trg_c10_reversal_validation;
+DROP TRIGGER IF EXISTS trg_c10_reversal_inbound_disabled;
+DROP TRIGGER IF EXISTS trg_c10_v3_reversal_fail_closed;
+DROP TRIGGER IF EXISTS trg_c10_v3_inbound_fail_closed;
 CREATE TRIGGER trg_c10_v3_reversal_fail_closed
 BEFORE INSERT ON stock_reversal_requests
 BEGIN
