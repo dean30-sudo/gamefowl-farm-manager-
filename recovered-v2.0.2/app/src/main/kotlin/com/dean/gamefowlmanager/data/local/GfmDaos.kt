@@ -501,3 +501,29 @@ interface InventoryDao {
     @Query("SELECT * FROM feeding_records WHERE farm_id = :farmId ORDER BY fed_at_utc DESC")
     fun observeFeedingRecords(farmId: String): Flow<List<FeedingRecordEntity>>
 }
+
+
+@Dao
+interface V3StockDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertItem(entity: V3InventoryItemEntity)
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertLot(entity: V3InventoryLotEntity)
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertMovement(entity: V3StockMovementEntity)
+
+    @Query("SELECT * FROM v3_inventory_items WHERE farm_id=:farmId AND item_id=:itemId AND is_active=1 LIMIT 1")
+    suspend fun getActiveItem(farmId: String, itemId: String): V3InventoryItemEntity?
+
+    @Query("SELECT * FROM v3_inventory_lots WHERE farm_id=:farmId AND lot_id=:lotId LIMIT 1")
+    suspend fun getLot(farmId: String, lotId: String): V3InventoryLotEntity?
+
+    @Query("SELECT * FROM v3_stock_movements WHERE farm_id=:farmId AND idempotency_key=:key LIMIT 1")
+    suspend fun getByIdempotencyKey(farmId: String, key: String): V3StockMovementEntity?
+
+    @Query("SELECT COALESCE(SUM(quantity_delta_base_units),0) FROM v3_stock_movements WHERE farm_id=:farmId AND item_id=:itemId")
+    suspend fun getItemBalance(farmId: String, itemId: String): Long
+
+    @Query("SELECT COALESCE(SUM(quantity_delta_base_units),0) FROM v3_stock_movements WHERE farm_id=:farmId AND lot_id=:lotId")
+    suspend fun getLotBalance(farmId: String, lotId: String): Long
+
+    @Query("SELECT * FROM v3_stock_movements WHERE farm_id=:farmId ORDER BY occurred_at_utc DESC")
+    fun observeMovements(farmId: String): Flow<List<V3StockMovementEntity>>
+}
