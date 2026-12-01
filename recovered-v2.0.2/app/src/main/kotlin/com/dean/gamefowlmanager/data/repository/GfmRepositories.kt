@@ -1874,6 +1874,7 @@ class V3StockRepository @Inject constructor(
             farmId = command.farmId,
             originalMovementId = original.movementId,
             inboundMovementId = inboundMovementId,
+            movementPayloadHash = digest(movementPayload),
             itemId = original.itemId,
             lotId = lotId,
             reversedQuantityBaseUnits = reversedBase,
@@ -1922,7 +1923,8 @@ class V3StockRepository @Inject constructor(
             idempotencyKey = "C10:${command.idempotencyKey.trim()}",
             payloadHash = digest(movementPayload)
         )
-        dao.insertMovement(movement)
+        // The database AFTER INSERT trigger creates the paired inbound movement atomically.
+        requireNotNull(dao.getMovement(command.farmId, inboundMovementId)) { "C-10 paired inbound movement was not created" }
         coreDao.insertAuditLog(
             AuditLogEntity(
                 auditId = "aud-${UUID.randomUUID()}",
