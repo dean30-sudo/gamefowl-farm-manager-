@@ -62,7 +62,10 @@ CREATE TRIGGER trg_v3_stock_movement_sign_guard BEFORE INSERT ON v3_stock_moveme
  WHEN NEW.movement_type='C10_REVERSAL_INBOUND' AND (NEW.quantity_delta_base_units<0 OR NOT EXISTS(
    SELECT 1 FROM v3_stock_reversal_cases c WHERE c.farm_id=NEW.farm_id AND c.inbound_movement_id=NEW.movement_id
    AND c.item_id=NEW.item_id AND c.lot_id=NEW.lot_id AND c.reversed_quantity_base_units=NEW.quantity_delta_base_units
-   AND c.actor_person_id=NEW.recorded_by_person_id))
+   AND c.actor_person_id=NEW.recorded_by_person_id AND c.movement_payload_hash=NEW.payload_hash
+   AND NEW.source_type='C10_REVERSAL' AND NEW.source_id=c.reversal_id
+   AND NEW.idempotency_key='C10:'||c.idempotency_key AND NEW.occurred_at_utc=c.created_at_utc
+   AND c.original_movement_id!=NEW.movement_id))
    THEN RAISE(ABORT,'C-10 reversal movement requires a matching evidence-backed reversal case')
  WHEN NEW.movement_type NOT IN ('GOODS_RECEIPT','ADJUSTMENT_IN','STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT','C10_REVERSAL_INBOUND') THEN RAISE(ABORT,'Unsupported v3 stock movement type') END; END;
 CREATE TRIGGER trg_v3_stock_no_negative_balance BEFORE INSERT ON v3_stock_movements WHEN NEW.quantity_delta_base_units<0 BEGIN
@@ -163,6 +166,8 @@ class V3StockContractTests(unittest.TestCase):
         balance=self.db.execute("SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE lot_id='l'").fetchone()[0]
         self.assertEqual(balance,1000)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM v3_stock_reversal_cases").fetchone()[0],1)
+        movement=self.db.execute("SELECT source_type,source_id,idempotency_key,payload_hash,occurred_at_utc FROM v3_stock_movements WHERE movement_id='c10m-1'").fetchone()
+        self.assertEqual(movement,("C10_REVERSAL","c10-1","C10:c10-key","hash-c10","2026-12-01T00:00:01Z"))
 
 
     def test_c10_evidence_attachment_is_append_only(self):
