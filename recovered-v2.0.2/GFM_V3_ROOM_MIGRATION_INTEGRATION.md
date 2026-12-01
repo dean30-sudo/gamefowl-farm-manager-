@@ -29,7 +29,7 @@ The integer-ledger C-10 workflow is now implemented; the legacy REAL reversal pa
 3. The entered physical count must exactly reconcile to the current lot ledger balance plus the proposed reversal quantity.
 4. The initiator is the active session operator. A separate active FARM_OWNER/MANAGER approves, and a third distinct active farm member verifies the physical count.
 5. The Android document picker requires a persisted content URI. The app computes SHA-256 from the selected file bytes, and the repository reopens and re-hashes the evidence before committing.
-6. Evidence URI, SHA-256 and MIME type are stored in attachment metadata and the reversal case. Database guards require those values to match.
+6. Evidence URI, SHA-256 and MIME type are stored in attachment metadata and the reversal case. Database guards require a persisted content:// URI, nonblank MIME type, matching attachment metadata, a 64-character hexadecimal evidence hash and a 64-character hexadecimal movement payload hash. Inspection time must be parseable, reason length must be at least eight characters, and the inspection method must be supported.
 7. A database trigger creates the paired C10_REVERSAL_INBOUND movement atomically from the validated reversal case. The movement's ID, source, idempotency key, timestamp and payload hash must match the case.
 8. Reversal cases, stock movements and C-10 evidence attachment metadata are append-only. The audit trail displays the reversal, physical count, parties, inspection details, evidence hash and an action to open the evidence.
 
@@ -51,7 +51,7 @@ Prior run #46584654237 checked an earlier commit: source safety guards passed an
 
 Current C-10 contract tests cover valid reversal, distinct accounts, owner/manager approval, quantity cap, physical-count reconciliation, evidence MIME mismatch, attachment immutability, orphan movement rejection and exact paired-movement payload binding. Room instrumentation covers v3→v4 migration, valid C-10 case creation, orphan rejection, attachment immutability and foreign-key integrity.
 
-**Latest status:** current-head workflow runs are queued. No passing current-head CI, generated Room v4 schema review or emulator migration result is claimed until the corresponding run completes.
+**Latest status:** workflow run #46590263126 for the current C-10 validation updates is queued. No passing current-head CI, generated Room v4 schema review or emulator migration result is claimed until the corresponding run completes.
 
 ## Outstanding acceptance gates
 
