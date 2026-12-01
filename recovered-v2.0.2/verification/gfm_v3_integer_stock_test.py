@@ -7,6 +7,7 @@ from decimal import Decimal
 DDL = """
 PRAGMA foreign_keys=ON;
 CREATE TABLE farms(farm_id TEXT PRIMARY KEY,name TEXT NOT NULL,location TEXT NOT NULL,created_at_utc TEXT NOT NULL);
+CREATE TABLE attachments(attachment_id TEXT NOT NULL PRIMARY KEY,farm_id TEXT NOT NULL,entity_type TEXT NOT NULL,entity_id TEXT NOT NULL,local_uri TEXT NOT NULL,sha256_hex TEXT NOT NULL,mime_type TEXT NOT NULL,created_at_utc TEXT NOT NULL,FOREIGN KEY(farm_id) REFERENCES farms(farm_id));
 CREATE TABLE persons(person_id TEXT PRIMARY KEY,full_name TEXT NOT NULL,contact_note TEXT NOT NULL,is_active INTEGER NOT NULL,created_at_utc TEXT NOT NULL);
 CREATE TABLE farm_person_links(farm_id TEXT NOT NULL,person_id TEXT NOT NULL,role TEXT NOT NULL,is_active INTEGER NOT NULL,assigned_at_utc TEXT NOT NULL,PRIMARY KEY(farm_id,person_id),FOREIGN KEY(farm_id) REFERENCES farms(farm_id),FOREIGN KEY(person_id) REFERENCES persons(person_id));
 CREATE TABLE v3_inventory_items(item_id TEXT NOT NULL PRIMARY KEY,farm_id TEXT NOT NULL,name TEXT NOT NULL,category_code TEXT NOT NULL,base_unit_code TEXT NOT NULL,unit_scale INTEGER NOT NULL,is_active INTEGER NOT NULL,FOREIGN KEY(farm_id) REFERENCES farms(farm_id));
@@ -30,6 +31,7 @@ CREATE TRIGGER trg_v3_stock_reversal_cases_validate BEFORE INSERT ON v3_stock_re
  WHEN NEW.reversed_quantity_base_units<=0 OR NEW.physical_count_base_units<0 THEN RAISE(ABORT,'C-10 quantities must be positive')
  WHEN NEW.actor_person_id=NEW.approver_person_id OR NEW.actor_person_id=NEW.verifier_person_id OR NEW.approver_person_id=NEW.verifier_person_id THEN RAISE(ABORT,'C-10 requires three distinct active membership IDs')
  WHEN length(trim(NEW.reason))=0 OR length(trim(NEW.evidence_reference))=0 OR length(NEW.evidence_sha256)!=64 OR NEW.evidence_sha256 GLOB '*[^0-9a-fA-F]*' OR length(trim(NEW.inspection_method))=0 THEN RAISE(ABORT,'C-10 physical inspection evidence is incomplete')
+ WHEN NOT EXISTS(SELECT 1 FROM attachments a WHERE a.farm_id=NEW.farm_id AND a.entity_type='STOCK_REVERSAL' AND a.entity_id=NEW.reversal_id AND a.local_uri=NEW.evidence_reference AND lower(a.sha256_hex)=lower(NEW.evidence_sha256)) THEN RAISE(ABORT,'C-10 evidence attachment metadata is missing or does not match')
  WHEN NEW.physical_condition NOT IN ('USABLE','DAMAGED','QUARANTINED','EXPIRED') THEN RAISE(ABORT,'C-10 physical condition is invalid')
  WHEN NOT EXISTS(SELECT 1 FROM v3_stock_movements m WHERE m.farm_id=NEW.farm_id AND m.movement_id=NEW.original_movement_id AND m.item_id=NEW.item_id AND m.lot_id=NEW.lot_id AND m.quantity_delta_base_units<0 AND m.movement_type IN ('STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT')) THEN RAISE(ABORT,'C-10 original movement invalid')
  WHEN NEW.reversed_quantity_base_units>ABS((SELECT quantity_delta_base_units FROM v3_stock_movements WHERE farm_id=NEW.farm_id AND movement_id=NEW.original_movement_id))-COALESCE((SELECT SUM(reversed_quantity_base_units) FROM v3_stock_reversal_cases WHERE farm_id=NEW.farm_id AND original_movement_id=NEW.original_movement_id),0) THEN RAISE(ABORT,'C-10 reversal exceeds original quantity')
@@ -138,6 +140,7 @@ class V3StockContractTests(unittest.TestCase):
         self.movement("m2", "STOCK_ISSUE", -400, "k2")
 
     def _insert_c10_case(self, reversed_qty=400, physical_count=1000, actor="p", approver="o", verifier="v"):
+        self.db.execute("INSERT INTO attachments VALUES('att-c10','f','STOCK_REVERSAL','c10-1','content://evidence/photo-1','" + "a"*64 + "','image/jpeg','2026-12-01T00:00:01Z')")
         self.db.execute("""INSERT INTO v3_stock_reversal_cases VALUES(
             'c10-1','f','m2','c10m-1','i','l',?,?,'USABLE','PHYSICAL_COUNT',
             '2026-12-01T00:00:00Z','evidence://photo-1',?,?,?, ?,
