@@ -4,7 +4,6 @@ import android.database.sqlite.SQLiteException
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dean.gamefowlmanager.data.local.V3StockSchemaContract
-import com.dean.gamefowlmanager.data.local.V3StockSchemaContract
 
 /**
  * v2 -> v3 hardening migration.
