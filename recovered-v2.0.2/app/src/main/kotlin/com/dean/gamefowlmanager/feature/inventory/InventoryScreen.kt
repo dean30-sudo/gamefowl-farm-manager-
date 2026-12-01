@@ -1,5 +1,9 @@
 package com.dean.gamefowlmanager.feature.inventory
 
+import android.content.Intent
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -8,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -30,6 +35,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
+import java.security.MessageDigest
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
@@ -204,7 +210,7 @@ class InventoryViewModel @Inject constructor(
     fun reverseV3Movement(
         originalMovementId: String, reversedQuantity: String, physicalCount: String,
         physicalCondition: String, inspectionMethod: String, evidenceReference: String,
-        evidenceSha256: String, approverPersonId: String, verifierPersonId: String,
+        evidenceSha256: String, evidenceMimeType: String, approverPersonId: String, verifierPersonId:
         reason: String, idempotencyKey: String, onResult: (String?) -> Unit
     ) {
         val state = uiState.value
@@ -224,7 +230,7 @@ class InventoryViewModel @Inject constructor(
                         reversedQuantity = quantity, physicalCount = count,
                         physicalCondition = physicalCondition, inspectionMethod = inspectionMethod,
                         inspectedAtUtc = Instant.now().toString(), evidenceReference = evidenceReference,
-                        evidenceSha256 = evidenceSha256, actorPersonId = actorId,
+                        evidenceSha256 = evidenceSha256, evidenceMimeType = evidenceMimeType, actorPersonId = actorId,
                         approverPersonId = approverPersonId, verifierPersonId = verifierPersonId,
                         reason = reason, idempotencyKey = idempotencyKey
                     )
@@ -392,10 +398,42 @@ fun InventoryScreen(
     var c10InspectionMethod by remember { mutableStateOf("PHYSICAL_COUNT") }
     var c10EvidenceReference by remember { mutableStateOf("") }
     var c10EvidenceSha256 by remember { mutableStateOf("") }
+    var c10EvidenceMimeType by remember { mutableStateOf("") }
     var c10Approver by remember { mutableStateOf<FarmStaffProjection?>(null) }
     var c10Verifier by remember { mutableStateOf<FarmStaffProjection?>(null) }
     var c10Reason by remember { mutableStateOf("") }
     var c10IdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
+
+    val context = LocalContext.current
+    val c10EvidencePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            runCatching {
+                val digest = MessageDigest.getInstance("SHA-256")
+                val input = context.contentResolver.openInputStream(uri)
+                    ?: error("Unable to open selected evidence file")
+                input.use { stream ->
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        digest.update(buffer, 0, count)
+                    }
+                }
+                digest.digest().joinToString("") { "%02x".format(it) }
+            }.onSuccess { hash ->
+                c10EvidenceReference = uri.toString()
+                c10EvidenceSha256 = hash
+                c10EvidenceMimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
+            }.onFailure { error ->
+                feedback = (error.message ?: "Could not read the evidence file") to true
+            }
+        }
+    }
 
     if (state.isLoading) {
         Column(modifier = Modifier.fillMaxSize().padding(GfmSpacing.lg)) {
@@ -901,11 +939,15 @@ fun InventoryScreen(
                                     optionLabel = { "\${it.fullName} · \${it.role}" },
                                     onSelected = { c10Verifier = it })
                             } else Text("No third active member account is available.")
-                            OutlinedTextField(value = c10EvidenceReference, onValueChange = { c10EvidenceReference = it },
-                                label = { Text("Durable evidence reference / attachment URI *") },
-                                modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(value = c10EvidenceSha256, onValueChange = { c10EvidenceSha256 = it.lowercase() },
-                                label = { Text("Evidence file SHA-256 *") }, modifier = Modifier.fillMaxWidth())
+                            Button(onClick = { c10EvidencePicker.launch(arrayOf("*/*")) }) {
+                                Text(if (c10EvidenceReference.isBlank()) "Attach Physical Inspection Evidence" else "Replace Evidence File")
+                            }
+                            Text(if (c10EvidenceReference.isBlank()) "No evidence file attached" else "Attached: $c10EvidenceReference",
+                                style = MaterialTheme.typography.bodySmall)
+                            if (c10EvidenceSha256.isNotBlank()) {
+                                Text("SHA-256: $c10EvidenceSha256 · MIME: $c10EvidenceMimeType",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
                             OutlinedTextField(value = c10Reason, onValueChange = { c10Reason = it },
                                 label = { Text("Reason for reversal *") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                             Button(
@@ -919,7 +961,7 @@ fun InventoryScreen(
                                         viewModel.reverseV3Movement(
                                             chosenOriginal.movementId, c10Quantity, c10PhysicalCount,
                                             c10Condition, c10InspectionMethod, c10EvidenceReference,
-                                            c10EvidenceSha256, approver.personId, verifier.personId,
+                                            c10EvidenceSha256, c10EvidenceMimeType, approver.personId, verifier.personId,
                                             c10Reason, c10IdempotencyKey
                                         ) { err ->
                                             isSubmitting = false
@@ -929,6 +971,8 @@ fun InventoryScreen(
                                                 c10PhysicalCount = ""
                                                 c10EvidenceReference = ""
                                                 c10EvidenceSha256 = ""
+                                                c10EvidenceMimeType = ""
+                                                c10EvidenceReference = ""
                                                 c10Reason = ""
                                                 c10IdempotencyKey = UUID.randomUUID().toString()
                                             }
@@ -936,7 +980,7 @@ fun InventoryScreen(
                                     }
                                 },
                                 enabled = !isSubmitting && c10Quantity.isNotBlank() && c10PhysicalCount.isNotBlank() &&
-                                    c10EvidenceReference.isNotBlank() && c10EvidenceSha256.length == 64 &&
+                                    c10EvidenceReference.isNotBlank() && c10EvidenceSha256.length == 64 && c10EvidenceReference.startsWith("content://") && c10EvidenceMimeType.isNotBlank() &&
                                     c10Reason.trim().length >= 8 && approvers.isNotEmpty() && verifiers.isNotEmpty()
                             ) { Text("Verify & Commit C-10 Reversal") }
                             Text("This action adds a compensating integer-ledger movement. It never edits or deletes the original movement.",
