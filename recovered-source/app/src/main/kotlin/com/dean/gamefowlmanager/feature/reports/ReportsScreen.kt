@@ -56,7 +56,7 @@ class ReportsViewModel @Inject constructor(
         sessionManager.session,
         coreRepository.observeFarms()
     ) { session, farms ->
-        farms.find { it.farmId == session.farmId } ?: farms.firstOrNull()
+        farms.find { it.farmId == session.farmId }
     }.flatMapLatest { farm ->
         if (farm == null) {
             flowOf(ReportsUiState(hasFarm = false))
