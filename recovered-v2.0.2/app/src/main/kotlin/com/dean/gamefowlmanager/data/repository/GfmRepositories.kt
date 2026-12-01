@@ -1677,6 +1677,10 @@ class V3StockRepository @Inject constructor(
     private val dao: V3StockDao,
     private val coreRepository: CoreRepository
 ) {
+    fun observeItems(farmId: String): Flow<List<V3InventoryItemEntity>> = dao.observeItems(farmId)
+
+    fun observeLots(farmId: String): Flow<List<V3InventoryLotEntity>> = dao.observeLots(farmId)
+
     suspend fun createItem(
         farmId: String, actorPersonId: String, name: String,
         categoryCode: String, baseUnitCode: String, unitScale: Long
