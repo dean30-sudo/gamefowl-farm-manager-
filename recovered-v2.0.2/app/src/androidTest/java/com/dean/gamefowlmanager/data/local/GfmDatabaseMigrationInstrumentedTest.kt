@@ -20,7 +20,7 @@ class GfmDatabaseMigrationInstrumentedTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun freshRoomDatabaseCreatesV2Scope() {
+    fun freshRoomDatabaseCreatesV3Scope() {
         val name = "gfm_fresh_${UUID.randomUUID()}.db"
         val database = Room.databaseBuilder(context, GfmDatabase::class.java, name).build()
         try {
@@ -34,6 +34,9 @@ class GfmDatabaseMigrationInstrumentedTest {
             }
             assertTrue(objects.contains("incubation_assignments"))
             assertTrue(objects.contains("hatch_outcomes"))
+            assertTrue(objects.contains("trg_c07_create_successor_after_approval"))
+            assertTrue(objects.contains("trg_c10_v3_reversal_fail_closed"))
+            assertTrue(objects.contains("trg_c10_v3_inbound_fail_closed"))
             assertFalse(objects.contains("egg_records"))
             assertFalse(objects.any { it.contains("asset") || it.contains("finance") })
             assertEquals(0, sql.query("PRAGMA foreign_key_check").use { it.count })
