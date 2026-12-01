@@ -247,6 +247,11 @@ class GfmV3MigrationInstrumentedTest {
                 "SELECT COUNT(*) FROM v3_stock_reversal_cases WHERE reversal_id='case-1'"
             ).use { it.moveToFirst(); it.getInt(0) })
 
+            val evidenceDelete = runCatching {
+                migrated.execSQL("DELETE FROM attachments WHERE entity_id='case-1' AND entity_type='STOCK_REVERSAL'")
+            }.exceptionOrNull()
+            assertTrue(evidenceDelete?.message.orEmpty().contains("C-10 evidence attachments are append-only"))
+
             val immutable = runCatching {
                 migrated.execSQL("DELETE FROM v3_stock_reversal_cases WHERE reversal_id='case-1'")
             }.exceptionOrNull()
