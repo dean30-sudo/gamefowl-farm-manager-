@@ -505,6 +505,12 @@ interface InventoryDao {
 
 @Dao
 interface V3StockDao {
+    @Query("SELECT * FROM v3_inventory_items WHERE farm_id=:farmId ORDER BY name ASC")
+    fun observeItems(farmId: String): Flow<List<V3InventoryItemEntity>>
+
+    @Query("SELECT * FROM v3_inventory_lots WHERE farm_id=:farmId ORDER BY lot_code ASC")
+    fun observeLots(farmId: String): Flow<List<V3InventoryLotEntity>>
+
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertItem(entity: V3InventoryItemEntity)
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertLot(entity: V3InventoryLotEntity)
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertMovement(entity: V3StockMovementEntity)
