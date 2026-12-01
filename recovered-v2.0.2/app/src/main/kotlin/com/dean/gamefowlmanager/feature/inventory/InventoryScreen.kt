@@ -328,7 +328,7 @@ fun InventoryScreen(
     var showV3Forms by remember { mutableStateOf(true) }
     var v3ItemName by remember { mutableStateOf("") }
     var v3CategoryCode by remember { mutableStateOf("FEED") }
-    var v3UnitCode by remember { mutableStateOf("kg") }
+    var v3UnitCode by remember { mutableStateOf("GRAM") }
     var v3UnitScale by remember { mutableStateOf("1000") }
     var v3SelectedItem by remember { mutableStateOf<V3InventoryItemEntity?>(null) }
     var v3LotCode by remember { mutableStateOf("") }
@@ -951,6 +951,153 @@ fun InventoryScreen(
                                 Text("${f?.name ?: fr.formulationId} Â· Qty ${fr.quantityFed}", style = MaterialTheme.typography.titleMedium)
                                 Text("Lot ${l?.lotCode ?: fr.lotId} Â· ${fr.fedAtUtc}", style = MaterialTheme.typography.bodyMedium)
                             }
+                        }
+                    }
+                }
+            }
+
+            3 -> {
+                Column(
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)
+                ) {
+                    GfmBanner(
+                        title = "Canonical integer-base-unit ledger",
+                        message = "New stock entries on this tab are stored as signed 64-bit integer base units. Legacy REAL stock remains available for historical review only. C-10 reversal is intentionally disabled.",
+                        tone = StatusTone.NOMINAL
+                    )
+                    if (showV3Forms) {
+                        GfmCard {
+                            Text("1. Create Integer-Ledger Item", style = MaterialTheme.typography.titleMedium)
+                            OutlinedTextField(value = v3ItemName, onValueChange = { v3ItemName = it },
+                                label = { Text("Item name *") }, modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
+                                OutlinedTextField(value = v3CategoryCode, onValueChange = { v3CategoryCode = it.uppercase() },
+                                    label = { Text("Category code *") }, modifier = Modifier.weight(1f))
+                                OutlinedTextField(value = v3UnitCode, onValueChange = { v3UnitCode = it.uppercase() },
+                                    label = { Text("Base unit code *") }, modifier = Modifier.weight(1f))
+                            }
+                            OutlinedTextField(value = v3UnitScale,
+                                onValueChange = { v3UnitScale = it.filter(Char::isDigit).take(18) },
+                                label = { Text("Integer precision scale *") },
+                                supportingText = { Text("Example: 1000 stores 0.001 base-unit precision. Quantities are entered in the declared base unit.") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth())
+                            Button(onClick = {
+                                val scale = v3UnitScale.toLongOrNull() ?: 0L
+                                viewModel.createV3Item(v3ItemName, v3CategoryCode, v3UnitCode, scale) { err ->
+                                    if (err != null) feedback = err to true else {
+                                        feedback = "Created integer-ledger item '\${v3ItemName.trim()}'" to false
+                                        v3ItemName = ""
+                                    }
+                                }
+                            }, enabled = v3ItemName.isNotBlank() && v3CategoryCode.isNotBlank() &&
+                                v3UnitCode.isNotBlank() && (v3UnitScale.toLongOrNull() ?: 0L) > 0L
+                            ) { Text("Create Integer Item") }
+
+                            HorizontalDivider()
+                            Text("2. Create Stock Lot", style = MaterialTheme.typography.titleMedium)
+                            if (state.v3Items.isEmpty()) {
+                                Text("Create an integer-ledger item first.", style = MaterialTheme.typography.bodyMedium)
+                            } else {
+                                val chosenItem = v3SelectedItem?.takeIf { selected ->
+                                    state.v3Items.any { it.itemId == selected.itemId }
+                                } ?: state.v3Items.first()
+                                GfmDropdownSelector(label = "Integer-ledger item *", options = state.v3Items,
+                                    selected = chosenItem, optionLabel = { "\${it.name} · \${it.baseUnitCode}" },
+                                    onSelected = { v3SelectedItem = it })
+                                OutlinedTextField(value = v3LotCode, onValueChange = { v3LotCode = it },
+                                    label = { Text("Lot code *") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = v3ExpiryDate, onValueChange = { v3ExpiryDate = it },
+                                    label = { Text("Expiry date (YYYY-MM-DD, optional)") }, modifier = Modifier.fillMaxWidth())
+                                Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
+                                    listOf("USABLE", "DAMAGED", "QUARANTINED", "EXPIRED").forEach { quality ->
+                                        FilterChip(selected = v3QualityState == quality,
+                                            onClick = { v3QualityState = quality }, label = { Text(quality) })
+                                    }
+                                }
+                                Button(onClick = {
+                                    viewModel.createV3Lot(chosenItem.itemId, v3LotCode, v3ExpiryDate.ifBlank { null }, v3QualityState) { err ->
+                                        if (err != null) feedback = err to true else {
+                                            feedback = "Created lot '\${v3LotCode.trim()}'" to false
+                                            v3LotCode = ""
+                                        }
+                                    }
+                                }, enabled = v3LotCode.isNotBlank()) { Text("Create Integer Stock Lot") }
+                            }
+                        }
+                    }
+                    if (state.v3Lots.isNotEmpty()) {
+                        GfmCard {
+                            Text("3. Record Integer Stock Movement", style = MaterialTheme.typography.titleMedium)
+                            val chosenLot = v3SelectedLot?.takeIf { selected ->
+                                state.v3Lots.any { it.lotId == selected.lotId }
+                            } ?: state.v3Lots.first()
+                            GfmDropdownSelector(label = "Stock lot *", options = state.v3Lots,
+                                selected = chosenLot,
+                                optionLabel = { lot ->
+                                    val item = state.v3Items.firstOrNull { it.itemId == lot.itemId }
+                                    "\${lot.lotCode} · \${item?.name ?: lot.itemId} · \${lot.qualityState}"
+                                },
+                                onSelected = { v3SelectedLot = it })
+                            Row(modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
+                                listOf("GOODS_RECEIPT", "STOCK_ISSUE", "VACCINATION_USAGE", "ADJUSTMENT_IN", "ADJUSTMENT_OUT").forEach { type ->
+                                    FilterChip(selected = v3MovementType == type, onClick = { v3MovementType = type },
+                                        label = { Text(type) })
+                                }
+                            }
+                            val chosenItem = state.v3Items.firstOrNull { it.itemId == chosenLot.itemId }
+                            OutlinedTextField(value = v3MovementQty, onValueChange = { v3MovementQty = it },
+                                label = { Text("Absolute quantity (\${chosenItem?.baseUnitCode ?: "base units"}) *") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = v3MovementSourceId, onValueChange = { v3MovementSourceId = it },
+                                label = { Text("Source / reference ID") }, modifier = Modifier.fillMaxWidth())
+                            Text("Idempotency key: $v3IdempotencyKey", style = MaterialTheme.typography.bodySmall)
+                            Button(onClick = {
+                                isSubmitting = true
+                                viewModel.recordV3Movement(chosenLot.itemId, chosenLot.lotId, v3MovementType,
+                                    v3MovementQty, v3MovementSourceId, v3IdempotencyKey) { err ->
+                                    isSubmitting = false
+                                    if (err != null) feedback = err to true else {
+                                        feedback = "Integer stock movement committed" to false
+                                        v3MovementQty = ""
+                                        v3MovementSourceId = ""
+                                        v3IdempotencyKey = UUID.randomUUID().toString()
+                                    }
+                                }
+                            }, enabled = !isSubmitting && (v3MovementQty.toBigDecimalOrNull()?.signum() ?: 0) > 0
+                            ) { Text("Commit Integer Ledger Entry") }
+                        }
+                    } else {
+                        GfmEmptyState(title = "No Integer Stock Lots",
+                            message = "Create an integer-ledger item and stock lot above before recording a movement.")
+                    }
+                    Text("Integer-Ledger Balances", style = MaterialTheme.typography.titleMedium)
+                    state.v3Items.forEach { item ->
+                        val balance = v3ItemBalanceBase[item.itemId] ?: 0L
+                        GfmCard {
+                            Text(item.name, style = MaterialTheme.typography.titleMedium)
+                            Text("On hand: \${V3StockUnits.fromBaseUnits(balance, item.unitScale).stripTrailingZeros().toPlainString()} \${item.baseUnitCode} · scale \${item.unitScale}",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace))
+                            state.v3Lots.filter { it.itemId == item.itemId }.forEach { lot ->
+                                val lotBalance = v3LotBalanceBase[lot.lotId] ?: 0L
+                                Text("Lot \${lot.lotCode}: \${V3StockUnits.fromBaseUnits(lotBalance, item.unitScale).stripTrailingZeros().toPlainString()} \${item.baseUnitCode} · \${lot.qualityState}" +
+                                    (lot.expiryDate?.let { " · Exp $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    Text("Recent Integer Movements (\${state.v3Movements.size})", style = MaterialTheme.typography.titleMedium)
+                    state.v3Movements.take(30).forEach { movement ->
+                        val item = state.v3Items.firstOrNull { it.itemId == movement.itemId }
+                        val qty = item?.let { V3StockUnits.fromBaseUnits(movement.quantityDeltaBaseUnits, it.unitScale)
+                            .stripTrailingZeros().toPlainString() } ?: movement.quantityDeltaBaseUnits.toString()
+                        GfmCard {
+                            Text("\${movement.movementType} · \${item?.name ?: movement.itemId} · $qty \${item?.baseUnitCode ?: "base units"}",
+                                style = MaterialTheme.typography.titleSmall)
+                            Text("\${movement.occurredAtUtc} · \${movement.sourceType}:\${movement.sourceId} · by \${movement.recordedByPersonId}",
+                                style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
