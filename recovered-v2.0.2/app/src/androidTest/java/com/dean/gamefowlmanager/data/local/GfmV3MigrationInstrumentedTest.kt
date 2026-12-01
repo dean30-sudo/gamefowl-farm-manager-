@@ -202,7 +202,7 @@ class GfmV3MigrationInstrumentedTest {
 
     @Test
     fun v3ToV4CommitsEvidenceBackedC10ReversalAndRejectsOrphans() {
-        val name = "gfm_v4_c10_\${UUID.randomUUID()}.db"
+        val name = "gfm_v4_c10_${UUID.randomUUID()}.db"
         helper.createDatabase(name, 2).close()
         val migrated = helper.runMigrationsAndValidate(
             name, 4, true, GfmMigrations.MIGRATION_2_3, GfmMigrations.MIGRATION_3_4
