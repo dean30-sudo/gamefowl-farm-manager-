@@ -230,12 +230,12 @@ class GfmV3MigrationInstrumentedTest {
             assertTrue(orphan?.message.orEmpty().contains("matching evidence-backed"))
 
             migrated.execSQL("""INSERT INTO attachments VALUES(
-                'att-case-1','f','STOCK_REVERSAL','case-1','attachment://stock-count-1',
+                'att-case-1','f','STOCK_REVERSAL','case-1','content://test/stock-count-1',
                 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
                 'image/jpeg','2026-12-01T00:00:01Z')""")
             migrated.execSQL("""INSERT INTO v3_stock_reversal_cases VALUES(
                 'case-1','f','issue','inbound-1','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','i','l',400,1000,'USABLE','PHYSICAL_COUNT',
-                '2026-12-01T00:00:00Z','attachment://stock-count-1',
+                '2026-12-01T00:00:00Z','content://test/stock-count-1',
                 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','image/jpeg',
                 'actor','owner','verifier','Physical count confirms issue was not removed.',
                 'c10-key','2026-12-01T00:00:01Z')""")
