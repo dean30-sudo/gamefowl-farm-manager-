@@ -1,5 +1,9 @@
 package com.dean.gamefowlmanager.data.repository
 
+import android.content.Context
+import android.net.Uri
+import dagger.hilt.android.qualifiers.ApplicationContext
+
 import androidx.room.withTransaction
 import com.dean.gamefowlmanager.data.local.*
 import com.dean.gamefowlmanager.domain.policy.*
@@ -1693,6 +1697,7 @@ data class V3StockMovementCommand(
  */
 @Singleton
 class V3StockRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val db: GfmDatabase,
     private val dao: V3StockDao,
     private val coreDao: CoreDao,
@@ -1806,6 +1811,14 @@ class V3StockRepository @Inject constructor(
         require(command.evidenceMimeType.isNotBlank()) { "C-10 evidence MIME type is required" }
         require(command.evidenceSha256.matches(Regex("^[0-9a-fA-F]{64}$"))) {
             "C-10 evidence SHA-256 must be 64 hexadecimal characters"
+        }
+        val actualEvidenceHash = hashPersistedEvidence(command.evidenceReference)
+        require(actualEvidenceHash.equals(command.evidenceSha256, ignoreCase = true)) {
+            "C-10 evidence file hash does not match the selected attachment bytes"
+        }
+        val actualMimeType = context.contentResolver.getType(Uri.parse(command.evidenceReference))
+        require(actualMimeType == null || actualMimeType == command.evidenceMimeType) {
+            "C-10 evidence MIME type does not match the selected attachment"
         }
         require(command.inspectionMethod in setOf("PHYSICAL_COUNT", "WEIGH_SCALE", "SEALED_PACKAGE_COUNT", "OTHER")) {
             "C-10 inspection method is invalid"
@@ -1931,6 +1944,23 @@ class V3StockRepository @Inject constructor(
 
     suspend fun getItemBalanceBaseUnits(farmId: String, itemId: String): Long =
         dao.getItemBalance(farmId, itemId)
+
+    private fun hashPersistedEvidence(uriString: String): String {
+        val uri = Uri.parse(uriString)
+        require(uri.scheme == "content") { "C-10 evidence URI must use persisted content access" }
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IllegalArgumentException("C-10 evidence attachment cannot be reopened")
+        val digest = MessageDigest.getInstance("SHA-256")
+        input.use { stream ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
 
     private fun digest(value: String): String =
         MessageDigest.getInstance("SHA-256").digest(value.toByteArray(StandardCharsets.UTF_8))
