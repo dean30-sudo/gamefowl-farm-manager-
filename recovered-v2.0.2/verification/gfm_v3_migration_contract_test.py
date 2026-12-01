@@ -94,7 +94,9 @@ LEFT JOIN bird_status_events e
 WHERE c.case_state = 'APPROVED'
   AND (
     c.reviewed_at_utc IS NULL
+    OR TRIM(c.reviewed_at_utc) = ''
     OR c.reviewed_by_person_id IS NULL
+    OR TRIM(c.reviewed_by_person_id) = ''
     OR c.reviewed_by_person_id = c.requested_by_person_id
     OR TRIM(c.reserved_successor_event_id) = ''
     OR NOT EXISTS (
