@@ -579,21 +579,8 @@ class BirdRepository @Inject constructor(
                     reviewNote = reviewNote
                 )
             )
-            if (decision == CorrectionCaseState.APPROVED) {
-                birdDao.insertStatusEvent(
-                    BirdStatusEventEntity(
-                        eventId = existing.reservedSuccessorEventId,
-                        farmId = existing.farmId,
-                        birdId = existing.birdId,
-                        status = existing.proposedStatus,
-                        effectiveAtUtc = now,
-                        recordedByPersonId = reviewerPersonId,
-                        reason = "Approved correction case ${existing.caseId}: $reviewNote",
-                        isCorrectionSuccessor = 1,
-                        supersedesEventId = existing.sourceEventId
-                    )
-                )
-            }
+            // C-07 successor event is created atomically by the Room v3 database trigger.
+            // Keep the repository as the single case-review transaction coordinator.
             coreDao.insertActivityLog(
                 ActivityLogEntity(
                     activityId = "act-${UUID.randomUUID()}",
