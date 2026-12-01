@@ -898,3 +898,213 @@ data class FeedingRecordEntity(
     @ColumnInfo(name = "fed_by_person_id") val fedByPersonId: String
 )
 
+
+
+// ============================================================================
+// GFM V3 CANONICAL SUCCESSOR LAYER
+// These additive tables preserve the v2 records during the v2 -> v3 transition.
+// Legacy v2 entities remain for compatibility and must not be treated as the
+// canonical write model for new stock, C-07, or C-10 operations.
+// ============================================================================
+
+@Entity(
+    tableName = "v3_local_actors",
+    indices = [Index(value = ["farm_id", "actor_id"], unique = true)],
+    foreignKeys = [ForeignKey(entity = FarmEntity::class, parentColumns = ["farm_id"], childColumns = ["farm_id"], onDelete = ForeignKey.RESTRICT)]
+)
+data class V3LocalActorEntity(
+    @PrimaryKey @ColumnInfo(name = "actor_id") val actorId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "display_name") val displayName: String,
+    @ColumnInfo(name = "is_active") val isActive: Int,
+    @ColumnInfo(name = "created_at_utc") val createdAtUtc: String,
+    @ColumnInfo(name = "disabled_at_utc") val disabledAtUtc: String?
+)
+
+@Entity(
+    tableName = "v3_actor_role_grants",
+    indices = [Index(value = ["farm_id", "actor_id"]), Index(value = ["farm_id", "role_code", "revoked_at_utc"])],
+    foreignKeys = [ForeignKey(entity = V3LocalActorEntity::class, parentColumns = ["farm_id", "actor_id"], childColumns = ["farm_id", "actor_id"], onDelete = ForeignKey.RESTRICT)]
+)
+data class V3ActorRoleGrantEntity(
+    @PrimaryKey @ColumnInfo(name = "grant_id") val grantId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "actor_id") val actorId: String,
+    @ColumnInfo(name = "role_code") val roleCode: String,
+    @ColumnInfo(name = "authorization_scope") val authorizationScope: String,
+    @ColumnInfo(name = "granted_by_actor_id") val grantedByActorId: String,
+    @ColumnInfo(name = "granted_at_utc") val grantedAtUtc: String,
+    @ColumnInfo(name = "revoked_at_utc") val revokedAtUtc: String?
+)
+
+@Entity(
+    tableName = "v3_bird_status_events",
+    indices = [Index(value = ["farm_id", "event_id"], unique = true), Index(value = ["farm_id", "bird_id", "effective_at_utc"])],
+    foreignKeys = [
+        ForeignKey(entity = BirdEntity::class, parentColumns = ["farm_id", "bird_id"], childColumns = ["farm_id", "bird_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3LocalActorEntity::class, parentColumns = ["farm_id", "actor_id"], childColumns = ["farm_id", "recorded_by_actor_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class V3BirdStatusEventEntity(
+    @PrimaryKey @ColumnInfo(name = "event_id") val eventId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "bird_id") val birdId: String,
+    @ColumnInfo(name = "status_code") val statusCode: String,
+    @ColumnInfo(name = "effective_at_utc") val effectiveAtUtc: String,
+    @ColumnInfo(name = "recorded_at_utc") val recordedAtUtc: String,
+    @ColumnInfo(name = "recorded_by_actor_id") val recordedByActorId: String,
+    val reason: String
+)
+
+@Entity(
+    tableName = "v3_bird_correction_cases",
+    indices = [Index(value = ["farm_id", "case_id"], unique = true), Index(value = ["farm_id", "bird_id"])],
+    foreignKeys = [
+        ForeignKey(entity = BirdEntity::class, parentColumns = ["farm_id", "bird_id"], childColumns = ["farm_id", "bird_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3LocalActorEntity::class, parentColumns = ["farm_id", "actor_id"], childColumns = ["farm_id", "requested_by_actor_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class V3BirdCorrectionCaseEntity(
+    @PrimaryKey @ColumnInfo(name = "case_id") val caseId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "bird_id") val birdId: String,
+    @ColumnInfo(name = "source_event_id") val sourceEventId: String,
+    @ColumnInfo(name = "reserved_successor_event_id") val reservedSuccessorEventId: String,
+    @ColumnInfo(name = "proposed_status") val proposedStatus: String,
+    @ColumnInfo(name = "requested_by_actor_id") val requestedByActorId: String,
+    @ColumnInfo(name = "opened_at_utc") val openedAtUtc: String,
+    val reason: String,
+    @ColumnInfo(name = "evidence_reference") val evidenceReference: String
+)
+
+@Entity(
+    tableName = "v3_bird_correction_reviews",
+    indices = [Index(value = ["farm_id", "case_id", "case_version"]), Index(value = ["farm_id", "reviewed_by_actor_id"])],
+    foreignKeys = [
+        ForeignKey(entity = V3BirdCorrectionCaseEntity::class, parentColumns = ["farm_id", "case_id"], childColumns = ["farm_id", "case_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3LocalActorEntity::class, parentColumns = ["farm_id", "actor_id"], childColumns = ["farm_id", "reviewed_by_actor_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class V3BirdCorrectionReviewEntity(
+    @PrimaryKey @ColumnInfo(name = "review_id") val reviewId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "case_id") val caseId: String,
+    @ColumnInfo(name = "case_version") val caseVersion: Int,
+    @ColumnInfo(name = "decision_code") val decisionCode: String,
+    @ColumnInfo(name = "reviewed_by_actor_id") val reviewedByActorId: String,
+    @ColumnInfo(name = "reviewed_at_utc") val reviewedAtUtc: String,
+    val reason: String,
+    @ColumnInfo(name = "evidence_reference") val evidenceReference: String
+)
+
+@Entity(
+    tableName = "v3_bird_correction_resolutions",
+    indices = [Index(value = ["farm_id", "case_id", "case_version"]), Index(value = ["farm_id", "resolved_by_actor_id"])],
+    foreignKeys = [
+        ForeignKey(entity = V3BirdCorrectionCaseEntity::class, parentColumns = ["farm_id", "case_id"], childColumns = ["farm_id", "case_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3LocalActorEntity::class, parentColumns = ["farm_id", "actor_id"], childColumns = ["farm_id", "resolved_by_actor_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class V3BirdCorrectionResolutionEntity(
+    @PrimaryKey @ColumnInfo(name = "resolution_id") val resolutionId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "case_id") val caseId: String,
+    @ColumnInfo(name = "case_version") val caseVersion: Int,
+    @ColumnInfo(name = "next_case_version") val nextCaseVersion: Int,
+    @ColumnInfo(name = "action_code") val actionCode: String,
+    @ColumnInfo(name = "resolved_by_actor_id") val resolvedByActorId: String,
+    @ColumnInfo(name = "occurred_at_utc") val occurredAtUtc: String,
+    val reason: String,
+    @ColumnInfo(name = "evidence_reference") val evidenceReference: String
+)
+
+@Entity(
+    tableName = "v3_inventory_items",
+    indices = [Index(value = ["farm_id", "item_id"], unique = true), Index(value = ["farm_id", "name"], unique = true)],
+    foreignKeys = [ForeignKey(entity = FarmEntity::class, parentColumns = ["farm_id"], childColumns = ["farm_id"], onDelete = ForeignKey.RESTRICT)]
+)
+data class V3InventoryItemEntity(
+    @PrimaryKey @ColumnInfo(name = "item_id") val itemId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    val name: String,
+    @ColumnInfo(name = "category_code") val categoryCode: String,
+    @ColumnInfo(name = "base_unit_code") val baseUnitCode: String,
+    @ColumnInfo(name = "unit_scale") val unitScale: Long,
+    @ColumnInfo(name = "is_active") val isActive: Int
+)
+
+@Entity(
+    tableName = "v3_inventory_lots",
+    indices = [Index(value = ["farm_id", "lot_id"], unique = true), Index(value = ["farm_id", "item_id"])],
+    foreignKeys = [ForeignKey(entity = V3InventoryItemEntity::class, parentColumns = ["farm_id", "item_id"], childColumns = ["farm_id", "item_id"], onDelete = ForeignKey.RESTRICT)]
+)
+data class V3InventoryLotEntity(
+    @PrimaryKey @ColumnInfo(name = "lot_id") val lotId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "item_id") val itemId: String,
+    @ColumnInfo(name = "lot_code") val lotCode: String,
+    @ColumnInfo(name = "expiry_date") val expiryDate: String?,
+    @ColumnInfo(name = "quality_state") val qualityState: String
+)
+
+@Entity(
+    tableName = "v3_stock_movements",
+    indices = [
+        Index(value = ["farm_id", "movement_id"], unique = true),
+        Index(value = ["farm_id", "item_id", "occurred_at_utc"]),
+        Index(value = ["farm_id", "lot_id"])
+    ],
+    foreignKeys = [
+        ForeignKey(entity = V3InventoryItemEntity::class, parentColumns = ["farm_id", "item_id"], childColumns = ["farm_id", "item_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3InventoryLotEntity::class, parentColumns = ["farm_id", "lot_id"], childColumns = ["farm_id", "lot_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3LocalActorEntity::class, parentColumns = ["farm_id", "actor_id"], childColumns = ["farm_id", "recorded_by_actor_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class V3StockMovementEntity(
+    @PrimaryKey @ColumnInfo(name = "movement_id") val movementId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "item_id") val itemId: String,
+    @ColumnInfo(name = "lot_id") val lotId: String?,
+    @ColumnInfo(name = "movement_type") val movementType: String,
+    @ColumnInfo(name = "quantity_delta_base_units") val quantityDeltaBaseUnits: Long,
+    @ColumnInfo(name = "occurred_at_utc") val occurredAtUtc: String,
+    @ColumnInfo(name = "recorded_by_actor_id") val recordedByActorId: String,
+    @ColumnInfo(name = "source_type") val sourceType: String,
+    @ColumnInfo(name = "source_id") val sourceId: String,
+    @ColumnInfo(name = "idempotency_key") val idempotencyKey: String
+)
+
+@Entity(
+    tableName = "v3_stock_reversals",
+    indices = [
+        Index(value = ["farm_id", "reversal_id"], unique = true),
+        Index(value = ["farm_id", "original_movement_id"]),
+        Index(value = ["farm_id", "idempotency_key"], unique = true)
+    ],
+    foreignKeys = [
+        ForeignKey(entity = V3StockMovementEntity::class, parentColumns = ["farm_id", "movement_id"], childColumns = ["farm_id", "original_movement_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3StockMovementEntity::class, parentColumns = ["farm_id", "movement_id"], childColumns = ["farm_id", "inbound_movement_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3LocalActorEntity::class, parentColumns = ["farm_id", "actor_id"], childColumns = ["farm_id", "requester_actor_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3LocalActorEntity::class, parentColumns = ["farm_id", "actor_id"], childColumns = ["farm_id", "approver_actor_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3LocalActorEntity::class, parentColumns = ["farm_id", "actor_id"], childColumns = ["farm_id", "verifier_actor_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class V3StockReversalEntity(
+    @PrimaryKey @ColumnInfo(name = "reversal_id") val reversalId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "original_movement_id") val originalMovementId: String,
+    @ColumnInfo(name = "inbound_movement_id") val inboundMovementId: String,
+    @ColumnInfo(name = "requester_actor_id") val requesterActorId: String,
+    @ColumnInfo(name = "approver_actor_id") val approverActorId: String,
+    @ColumnInfo(name = "verifier_actor_id") val verifierActorId: String,
+    @ColumnInfo(name = "requested_quantity_base_units") val requestedQuantityBaseUnits: Long,
+    @ColumnInfo(name = "counted_quantity_base_units") val countedQuantityBaseUnits: Long,
+    @ColumnInfo(name = "condition_code") val conditionCode: String,
+    @ColumnInfo(name = "verified_at_utc") val verifiedAtUtc: String,
+    @ColumnInfo(name = "verification_method") val verificationMethod: String,
+    @ColumnInfo(name = "evidence_reference") val evidenceReference: String,
+    val reason: String,
+    @ColumnInfo(name = "created_at_utc") val createdAtUtc: String,
+    @ColumnInfo(name = "idempotency_key") val idempotencyKey: String,
+    @ColumnInfo(name = "payload_hash") val payloadHash: String
+)
