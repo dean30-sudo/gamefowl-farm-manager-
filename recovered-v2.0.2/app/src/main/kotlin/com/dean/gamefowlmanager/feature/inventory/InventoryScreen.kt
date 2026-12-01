@@ -621,83 +621,11 @@ fun InventoryScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)
                 ) {
-                    GfmCard {
-                        Text("Record Stock Movement", style = MaterialTheme.typography.titleMedium)
-                        if (state.lotBalances.isEmpty()) {
-                            GfmBanner(
-                                title = "No Lots Available",
-                                message = "Receive a stock lot on the Stock & Lots tab before recording usage.",
-                                tone = StatusTone.WARNING
-                            )
-                        } else {
-                            val activeLot = movLot ?: state.lotBalances.first()
-                            val lotItem = itemById[activeLot.itemId]
-                            GfmDropdownSelector(
-                                label = "Inventory Lot *",
-                                options = state.lotBalances,
-                                selected = activeLot,
-                                optionLabel = {
-                                    val i = itemById[it.itemId]
-                                    "${it.lotCode} â ${i?.name ?: it.itemId} (${it.onHandQty} ${i?.unit ?: ""})"
-                                },
-                                onSelected = { movLot = it }
-                            )
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)
-                            ) {
-                                listOf(
-                                    StockMovementType.VACCINATION_USAGE,
-                                    StockMovementType.CONSUMPTION
-                                ).forEach { t ->
-                                    FilterChip(selected = movType == t, onClick = { movType = t }, label = { Text(t.name) })
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
-                                OutlinedTextField(
-                                    value = movQty,
-                                    onValueChange = { movQty = it },
-                                    label = { Text("Qty (${lotItem?.unit ?: "units"}) *") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = movRef,
-                                    onValueChange = { movRef = it },
-                                    label = { Text("Reference ID") },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            OutlinedTextField(
-                                value = movNote,
-                                onValueChange = { movNote = it },
-                                label = { Text("Movement Note") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Button(
-                                onClick = {
-                                    val qty = movQty.toDoubleOrNull() ?: 0.0
-                                    isSubmitting = true
-                                    viewModel.recordMovement(
-                                        lotId = activeLot.lotId,
-                                        type = movType,
-                                        qty = qty,
-                                        referenceId = movRef,
-                                        note = movNote,
-                                        idempotencyKey = movIdempotencyKey
-                                    ) { err ->
-                                        isSubmitting = false
-                                        if (err != null) feedback = err to true else {
-                                            feedback = "Recorded ${movType.name} ($qty)" to false
-                                            movQty = ""; movRef = ""; movNote = ""
-                                            movIdempotencyKey = UUID.randomUUID().toString()
-                                        }
-                                    }
-                                },
-                                enabled = !isSubmitting && (movQty.toDoubleOrNull() ?: 0.0) > 0.0
-                            ) { Text(if (isSubmitting) "Committing..." else "Commit Ledger Entry") }
-                        }
-                    }
+                    GfmBanner(
+                        title = "Legacy REAL movement ledger — read-only",
+                        message = "New stock movements must be recorded in the v3 Integer Ledger tab. Existing REAL-valued movements remain available below for historical review.",
+                        tone = StatusTone.WARNING
+                    )
                     // C-10 reversal remains disabled until distinct human identities and durable physical verification can be enforced.
                     GfmCard {
                         Text("C-10 Stock Reversal — Disabled", style = MaterialTheme.typography.titleMedium)
