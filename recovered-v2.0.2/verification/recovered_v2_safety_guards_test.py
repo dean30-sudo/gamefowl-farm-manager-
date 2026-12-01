@@ -50,6 +50,25 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("trg_c10_v3_inbound_fail_closed", v3_overlay)
         self.assertIn("C-10 Stock Reversal — Disabled", inventory)
 
+
+    def test_aggregate_hatch_flow_is_wired_without_per_egg_crud(self):
+        hatch_ui = (KOTLIN / "feature/hatch/HatchScreen.kt").read_text(encoding="utf-8")
+        repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
+        daos = (KOTLIN / "data/local/GfmDaos.kt").read_text(encoding="utf-8")
+
+        self.assertIn("viewModel.assignEggLot", hatch_ui)
+        self.assertIn("viewModel.recordAggregateOutcome", hatch_ui)
+        self.assertIn("fun assignEggLot", hatch_ui)
+        self.assertIn("fun recordAggregateOutcome", hatch_ui)
+        self.assertIn("suspend fun assignEggLot", repository)
+        self.assertIn("suspend fun recordAggregateOutcome", repository)
+        self.assertIn("assignedQuantityForLot", repository)
+        self.assertIn("cumulativeOutcomeQuantity", repository)
+        self.assertIn("fun observeAssignments", daos)
+        self.assertIn("fun observeOutcomes", daos)
+        self.assertIn("Legacy cohort initialization (separate workflow)", hatch_ui)
+        self.assertNotIn("PerEggEntity", hatch_ui + repository + daos)
+
     def test_feeding_copy_matches_observation_only_behavior(self):
         inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
         self.assertIn("Log Feeding Observation", inventory)
