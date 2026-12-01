@@ -60,12 +60,12 @@ def add_case(db, case_id, proposed, reason, reserved_id):
     )
 
 
-def approve_v2_case(db, case_id, reserved_id, effective_at="t2", with_successor=True):
+def approve_v2_case(db, case_id, reserved_id, reviewed_at="t2", event_effective_at=None, with_successor=True):
     db.execute(
         """UPDATE bird_correction_cases SET case_state='APPROVED',
             reviewed_by_person_id='owner',reviewed_at_utc=?,review_note='legacy note'
             WHERE case_id=?""",
-        (effective_at, case_id),
+        (reviewed_at, case_id),
     )
     if with_successor:
         db.execute(
@@ -74,7 +74,7 @@ def approve_v2_case(db, case_id, reserved_id, effective_at="t2", with_successor=
                 reason,is_correction_successor,supersedes_event_id
             ) VALUES(?, 'f','b',(SELECT proposed_status FROM bird_correction_cases WHERE case_id=?),
                 ?, 'owner', ?,1,'src')""",
-            (reserved_id, case_id, effective_at, f"Approved correction case {case_id}: legacy note"),
+            (reserved_id, case_id, event_effective_at or reviewed_at, f"Approved correction case {case_id}: legacy note"),
         )
 
 
@@ -94,7 +94,7 @@ class FullV2ToV3OverlayTests(unittest.TestCase):
                 db = new_v2_database()
                 try:
                     add_case(db, "approved", "DECEASED", "original request", "succ")
-                    approve_v2_case(db, "approved", "succ", timestamp, with_successor)
+                    approve_v2_case(db, "approved", "succ", event_effective_at=timestamp, with_successor=with_successor)
                     self.assertEqual(db.execute(PREFLIGHT).fetchone()[0], 1)
                 finally:
                     db.close()
