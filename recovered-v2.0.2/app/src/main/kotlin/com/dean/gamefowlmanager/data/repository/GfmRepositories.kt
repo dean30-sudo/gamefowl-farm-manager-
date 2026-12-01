@@ -1666,6 +1666,7 @@ data class V3StockReversalCommand(
     val inspectedAtUtc: String,
     val evidenceReference: String,
     val evidenceSha256: String,
+    val evidenceMimeType: String,
     val actorPersonId: String,
     val approverPersonId: String,
     val verifierPersonId: String,
@@ -1801,7 +1802,8 @@ class V3StockRepository @Inject constructor(
         require(actor.isActive == 1 && verifier.isActive == 1)
         require(command.idempotencyKey.isNotBlank()) { "C-10 idempotency key is required" }
         require(command.reason.trim().length >= 8) { "C-10 reversal reason must contain at least 8 characters" }
-        require(command.evidenceReference.isNotBlank()) { "C-10 evidence reference is required" }
+        require(command.evidenceReference.startsWith("content://")) { "C-10 evidence must be attached from a persisted document URI" }
+        require(command.evidenceMimeType.isNotBlank()) { "C-10 evidence MIME type is required" }
         require(command.evidenceSha256.matches(Regex("^[0-9a-fA-F]{64}$"))) {
             "C-10 evidence SHA-256 must be 64 hexadecimal characters"
         }
@@ -1887,6 +1889,18 @@ class V3StockRepository @Inject constructor(
             createdAtUtc = now
         )
         dao.insertReversalCase(case)
+        coreDao.insertAttachment(
+            AttachmentEntity(
+                attachmentId = "att-${UUID.randomUUID()}",
+                farmId = command.farmId,
+                entityType = "STOCK_REVERSAL",
+                entityId = reversalId,
+                localUri = command.evidenceReference,
+                sha256Hex = evidenceHash,
+                mimeType = command.evidenceMimeType,
+                createdAtUtc = now
+            )
+        )
         dao.updateLotQuality(command.farmId, lotId, command.physicalCondition)
         val movementPayload = listOf(
             command.farmId, original.itemId, lotId, "C10_REVERSAL_INBOUND",
