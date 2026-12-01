@@ -763,6 +763,7 @@ object DatabaseModule {
                     db.execSQL("PRAGMA foreign_keys = ON;")
                     GfmSchemaContract.installTriggersViewsAndGuards(db)
                     V3StockSchemaContract.install(db)
+                    V3StockSchemaContract.install(db)
                 }
 
                 override fun onCreate(db: SupportSQLiteDatabase) {
