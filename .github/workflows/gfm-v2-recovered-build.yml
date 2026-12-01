@@ -91,5 +91,5 @@ jobs:
           name: GFM-v2.0.2-room-v3-debug-apk-and-schema
           path: |
             recovered-v2.0.2/app/build/outputs/apk/debug/*.apk
-            recovered-v2.0.2/app/schemas/com.dean.gamefowlmanager.data.local.GfmDatabase/3.json
+            recovered-v2.0.2/app/schemas/com.dean.gamefowlmanager.data.local.GfmDatabase/4.json
           if-no-files-found: error
