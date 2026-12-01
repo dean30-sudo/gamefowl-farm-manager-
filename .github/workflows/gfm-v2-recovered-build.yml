@@ -1,0 +1,56 @@
+name: GFM recovered v2 safety verification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "recovered-v2.0.2/**"
+      - ".github/workflows/gfm-v2-recovered-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-and-sqlite-guards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run recovered source safety guards
+        working-directory: recovered-v2.0.2
+        run: python verification/recovered_v2_safety_guards_test.py
+      - name: Run SQLite contract suite
+        working-directory: recovered-v2.0.2
+        run: python verification/sqlite_contract_test.py
+
+  android-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+      - name: Verify Gradle wrapper and build
+        working-directory: recovered-v2.0.2
+        run: |
+          ./gradlew --version
+          ./gradlew --no-daemon clean testDebugUnitTest assembleDebug assembleAndroidTest
+      - name: Upload debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GFM-v2.0.2-hardened-debug-apk
+          path: recovered-v2.0.2/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
