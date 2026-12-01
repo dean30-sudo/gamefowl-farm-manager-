@@ -1902,6 +1902,7 @@ class V3StockRepository @Inject constructor(
             inspectedAtUtc = inspectedAt.toString(),
             evidenceReference = command.evidenceReference.trim(),
             evidenceSha256 = evidenceHash,
+            evidenceMimeType = command.evidenceMimeType,
             actorPersonId = command.actorPersonId,
             approverPersonId = command.approverPersonId,
             verifierPersonId = command.verifierPersonId,
