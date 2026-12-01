@@ -247,6 +247,7 @@ object GfmMigrations {
             db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_stock_reversal_cases_farm_id_approver_person_id ON v3_stock_reversal_cases(farm_id, approver_person_id)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_stock_reversal_cases_farm_id_verifier_person_id ON v3_stock_reversal_cases(farm_id, verifier_person_id)")
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_stock_reversal_cases_farm_id_idempotency_key ON v3_stock_reversal_cases(farm_id, idempotency_key)")
+            V3StockSchemaContract.install(db)
             db.query("PRAGMA foreign_key_check").use {
                 if (it.moveToFirst()) throw SQLiteException("GFM v4 migration blocked: C-10 reversal case foreign-key validation failed.")
             }
