@@ -1008,6 +1008,7 @@ data class V3StockReversalCaseEntity(
     @ColumnInfo(name = "inspected_at_utc") val inspectedAtUtc: String,
     @ColumnInfo(name = "evidence_reference") val evidenceReference: String,
     @ColumnInfo(name = "evidence_sha256") val evidenceSha256: String,
+    @ColumnInfo(name = "evidence_mime_type") val evidenceMimeType: String,
     @ColumnInfo(name = "actor_person_id") val actorPersonId: String,
     @ColumnInfo(name = "approver_person_id") val approverPersonId: String,
     @ColumnInfo(name = "verifier_person_id") val verifierPersonId: String,
