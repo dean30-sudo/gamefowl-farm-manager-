@@ -15,6 +15,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
+import com.dean.gamefowlmanager.data.local.migration.GfmMigrations
 
 @Database(
     entities = [
@@ -68,7 +69,7 @@ import javax.inject.Singleton
         FeedFormulationEntity::class,
         FeedingRecordEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class GfmDatabase : RoomDatabase() {
@@ -645,7 +646,7 @@ object DatabaseModule {
             GfmDatabase::class.java,
             "gfm_farm_offline.db"
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, GfmMigrations.MIGRATION_2_3)
             .openHelperFactory(ForeignKeyEnforcingOpenHelperFactory())
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {
