@@ -84,9 +84,11 @@ class V3StockContractTests(unittest.TestCase):
         self.db.execute("INSERT INTO persons VALUES('p','Operator','',1,'t')")
         self.db.execute("INSERT INTO persons VALUES('o','Owner','',1,'t')")
         self.db.execute("INSERT INTO persons VALUES('v','Verifier','',1,'t')")
+        self.db.execute("INSERT INTO persons VALUES('h','Handler','',1,'t')")
         self.db.execute("INSERT INTO farm_person_links VALUES('f','p','HANDLER',1,'t')")
         self.db.execute("INSERT INTO farm_person_links VALUES('f','o','FARM_OWNER',1,'t')")
         self.db.execute("INSERT INTO farm_person_links VALUES('f','v','HANDLER',1,'t')")
+        self.db.execute("INSERT INTO farm_person_links VALUES('f','h','HANDLER',1,'t')")
         self.db.execute("INSERT INTO v3_inventory_items VALUES('i','f','Feed','FEED','GRAM',1000,1)")
         self.db.execute("INSERT INTO v3_inventory_lots VALUES('l','f','i','LOT-1','2027-12-31','USABLE')")
 
@@ -192,7 +194,7 @@ class V3StockContractTests(unittest.TestCase):
     def test_c10_rejects_non_owner_approver(self):
         self._prepare_reversal()
         with self.assertRaisesRegex(sqlite3.IntegrityError,"owner or manager"):
-            self._insert_c10_case(approver="v")
+            self._insert_c10_case(approver="h")
 
     def test_c10_rejects_physical_count_mismatch(self):
         self._prepare_reversal()
