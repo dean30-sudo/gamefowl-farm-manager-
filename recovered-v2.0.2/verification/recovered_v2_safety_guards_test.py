@@ -1,0 +1,56 @@
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+KOTLIN = ROOT / "app/src/main/kotlin/com/dean/gamefowlmanager"
+SESSION_FILES = (
+    KOTLIN / "MainActivity.kt",
+    KOTLIN / "feature/birds/BirdsScreen.kt",
+    KOTLIN / "feature/breeding/BreedingScreen.kt",
+    KOTLIN / "feature/hatch/HatchScreen.kt",
+    KOTLIN / "feature/health/HealthScreen.kt",
+    KOTLIN / "feature/home/HomeViewModel.kt",
+    KOTLIN / "feature/inventory/InventoryScreen.kt",
+    KOTLIN / "feature/more/MoreScreen.kt",
+    KOTLIN / "feature/reports/ReportsScreen.kt",
+)
+
+
+class RecoveredV2SafetyGuards(unittest.TestCase):
+    def test_no_inactive_staff_fallback_remains(self):
+        for path in SESSION_FILES[:-1]:
+            with self.subTest(path=str(path.relative_to(ROOT))):
+                source = path.read_text(encoding="utf-8")
+                self.assertNotIn("staff.firstOrNull()", source)
+                self.assertNotIn("members.firstOrNull()", source)
+
+    def test_reports_do_not_switch_to_an_arbitrary_farm(self):
+        source = SESSION_FILES[-1].read_text(encoding="utf-8")
+        self.assertNotIn(
+            "farms.find { it.farmId == session.farmId } ?: farms.firstOrNull()",
+            source,
+        )
+
+    def test_c10_reversal_is_fail_closed_at_all_layers(self):
+        policy = (KOTLIN / "domain/policy/GfmPolicies.kt").read_text(encoding="utf-8")
+        repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
+        database = (KOTLIN / "data/local/GfmDatabase.kt").read_text(encoding="utf-8")
+        sql = (ROOT / "app/src/main/assets/gfm_schema_v2.sql").read_text(encoding="utf-8")
+        inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
+
+        self.assertIn("C10PhysicalVerificationUnavailable", policy)
+        self.assertIn("throw PolicyViolation.C10PhysicalVerificationUnavailable()", repository)
+        self.assertIn("trg_c10_reversal_inbound_disabled", database)
+        self.assertIn("trg_c10_reversal_inbound_disabled", sql)
+        self.assertIn("C-10 Stock Reversal — Disabled", inventory)
+
+    def test_feeding_copy_matches_observation_only_behavior(self):
+        inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
+        self.assertIn("Log Feeding Observation", inventory)
+        self.assertIn("Record Feeding Observation", inventory)
+        self.assertNotIn("Record Feeding & Deduct", inventory)
+        self.assertNotIn("Deduct Stock", inventory)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
