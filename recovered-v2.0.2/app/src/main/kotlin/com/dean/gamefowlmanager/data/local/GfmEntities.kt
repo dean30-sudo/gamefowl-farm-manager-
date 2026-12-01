@@ -942,7 +942,8 @@ data class V3InventoryLotEntity(
         Index(value = ["farm_id", "movement_id"], unique = true),
         Index(value = ["farm_id", "idempotency_key"], unique = true),
         Index(value = ["farm_id", "item_id", "occurred_at_utc"]),
-        Index(value = ["farm_id", "lot_id"])
+        Index(value = ["farm_id", "lot_id"]),
+        Index(value = ["farm_id", "recorded_by_person_id"])
     ],
     foreignKeys = [
         ForeignKey(entity = V3InventoryItemEntity::class, parentColumns = ["farm_id", "item_id"], childColumns = ["farm_id", "item_id"], onDelete = ForeignKey.RESTRICT),
