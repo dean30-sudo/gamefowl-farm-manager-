@@ -123,6 +123,17 @@ class GfmV3MigrationInstrumentedTest {
         ) VALUES('backfill-case','f','b2','src2','SOLD','original backfill reason',
             'requester','t1','APPROVED','owner','t2','legacy note','backfill-successor')""")
 
+        old.execSQL("INSERT INTO birds(bird_id,farm_id,wing_band,call_name,sex,created_at_utc) VALUES('b3','f','WB3','Bird 3','MALE','t0')")
+        old.execSQL("""INSERT INTO bird_status_events(
+            event_id,farm_id,bird_id,status,effective_at_utc,recorded_by_person_id,reason,
+            is_correction_successor,supersedes_event_id
+        ) VALUES('src3','f','b3','ACTIVE','t0','requester','initial 3',0,NULL)""")
+        old.execSQL("""INSERT INTO bird_correction_cases(
+            case_id,farm_id,bird_id,source_event_id,proposed_status,reason,
+            requested_by_person_id,requested_at_utc,case_state,reserved_successor_event_id
+        ) VALUES('rollback-case','f','b3','src3','SOLD','rollback reason',
+            'requester','t3','OPEN','reserved-conflict')""")
+
         old.execSQL("""INSERT INTO bird_correction_cases(
             case_id,farm_id,bird_id,source_event_id,proposed_status,reason,
             requested_by_person_id,requested_at_utc,case_state,reserved_successor_event_id
@@ -160,6 +171,20 @@ class GfmV3MigrationInstrumentedTest {
             assertEquals(1, migrated.query(
                 "SELECT COUNT(*) FROM bird_status_events WHERE event_id='backfill-successor'"
             ).use { it.moveToFirst(); it.getInt(0) })
+
+            migrated.execSQL("""INSERT INTO bird_status_events(
+                event_id,farm_id,bird_id,status,effective_at_utc,recorded_by_person_id,
+                reason,is_correction_successor,supersedes_event_id
+            ) VALUES('reserved-conflict','f','b3','ACTIVE','t4','owner','conflict',0,NULL)""")
+            val rollbackFailure = runCatching {
+                migrated.execSQL("""UPDATE bird_correction_cases SET case_state='APPROVED',
+                    reviewed_by_person_id='owner',reviewed_at_utc='t5',review_note='note'
+                    WHERE case_id='rollback-case'""")
+            }.exceptionOrNull()
+            assertNotNull(rollbackFailure)
+            assertEquals("OPEN", migrated.query(
+                "SELECT case_state FROM bird_correction_cases WHERE case_id='rollback-case'"
+            ).use { it.moveToFirst(); it.getString(0) })
 
             val blocked = runCatching {
                 migrated.execSQL("""INSERT INTO stock_reversal_requests(
