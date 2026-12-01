@@ -139,29 +139,17 @@ class InventoryViewModel @Inject constructor(
         }
     }
 
+    @Deprecated("Legacy REAL stock writes are disabled; use the v3 integer ledger.")
     fun createItem(categoryId: String, sku: String, name: String, unit: String, threshold: Double, onResult: (String?) -> Unit) {
-        val state = uiState.value
-        val farmId = state.farmId ?: return onResult("No active farm")
-        val actorId = state.activePersonId ?: return onResult("No active operator")
-        viewModelScope.launch {
-            runCatching { inventoryRepository.createItem(farmId, categoryId, sku, name, unit, threshold, actorId) }
-                .onSuccess { onResult(null) }
-                .onFailure { onResult(it.message ?: "Failed to create item") }
-        }
+        onResult("Legacy REAL stock writes are read-only. Use the Integer Ledger v3 tab.")
     }
 
+    @Deprecated("Legacy REAL stock writes are disabled; use the v3 integer ledger.")
     fun receiveLot(itemId: String, lotCode: String, expiryUtc: String?, qty: Double, note: String, onResult: (String?) -> Unit) {
-        val state = uiState.value
-        val farmId = state.farmId ?: return onResult("No active farm")
-        val actorId = state.activePersonId ?: return onResult("No active operator")
-        viewModelScope.launch {
-            runCatching {
-                inventoryRepository.receiveLotAndStock(farmId, itemId, lotCode, expiryUtc, qty, actorId, note = note)
-            }.onSuccess { onResult(null) }
-                .onFailure { onResult(it.message ?: "Failed to receive stock lot") }
-        }
+        onResult("Legacy REAL stock writes are read-only. Create lots in the Integer Ledger v3 tab.")
     }
 
+    @Deprecated("Legacy REAL stock writes are disabled; use the v3 integer ledger.")
     fun recordMovement(
         lotId: String,
         type: StockMovementType,
@@ -171,24 +159,7 @@ class InventoryViewModel @Inject constructor(
         idempotencyKey: String? = null,
         onResult: (String?) -> Unit
     ) {
-        val state = uiState.value
-        val farmId = state.farmId ?: return onResult("No active farm")
-        val actorId = state.activePersonId ?: return onResult("No active operator")
-        viewModelScope.launch {
-            runCatching {
-                inventoryRepository.recordStockMovement(
-                    farmId = farmId,
-                    lotId = lotId,
-                    movementType = type,
-                    absoluteQuantity = qty,
-                    actorPersonId = actorId,
-                    referenceId = referenceId,
-                    note = note,
-                    idempotencyKey = idempotencyKey
-                )
-            }.onSuccess { onResult(null) }
-                .onFailure { onResult(it.message ?: "Stock movement rejected") }
-        }
+        onResult("Legacy REAL stock writes are read-only. Record movements in the Integer Ledger v3 tab.")
     }
 
     fun reverseVaccination(
