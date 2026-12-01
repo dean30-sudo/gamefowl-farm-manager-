@@ -19,6 +19,7 @@ import com.dean.gamefowlmanager.data.repository.CoreRepository
 import com.dean.gamefowlmanager.data.repository.InventoryRepository
 import com.dean.gamefowlmanager.data.repository.V3StockRepository
 import com.dean.gamefowlmanager.data.repository.V3StockMovementCommand
+import com.dean.gamefowlmanager.data.repository.V3StockUnits
 import com.dean.gamefowlmanager.domain.policy.FarmRole
 import com.dean.gamefowlmanager.domain.policy.StockMovementType
 import com.dean.gamefowlmanager.ui.components.*
@@ -352,6 +353,22 @@ fun InventoryScreen(
     var isSubmitting by remember { mutableStateOf(false) }
     var movIdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
 
+    // v3 integer-base-unit stock ledger
+    var showV3Forms by remember { mutableStateOf(true) }
+    var v3ItemName by remember { mutableStateOf("") }
+    var v3CategoryCode by remember { mutableStateOf("FEED") }
+    var v3UnitCode by remember { mutableStateOf("kg") }
+    var v3UnitScale by remember { mutableStateOf("1000") }
+    var v3SelectedItem by remember { mutableStateOf<V3InventoryItemEntity?>(null) }
+    var v3LotCode by remember { mutableStateOf("") }
+    var v3ExpiryDate by remember { mutableStateOf("") }
+    var v3QualityState by remember { mutableStateOf("USABLE") }
+    var v3SelectedLot by remember { mutableStateOf<V3InventoryLotEntity?>(null) }
+    var v3MovementType by remember { mutableStateOf("GOODS_RECEIPT") }
+    var v3MovementQty by remember { mutableStateOf("") }
+    var v3MovementSourceId by remember { mutableStateOf("") }
+    var v3IdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
+
     if (state.isLoading) {
         Column(modifier = Modifier.fillMaxSize().padding(GfmSpacing.lg)) {
             GfmLoadingState()
@@ -380,19 +397,19 @@ fun InventoryScreen(
         verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)
     ) {
         GfmSectionHeader(
-            title = "Inventory & Stock (C-10)",
-            subtitle = "Append-only stock ledger & 3-person separated vaccination reversals.",
+            title = "Inventory & Stock",
+            subtitle = "Legacy REAL records are read-only; new stock entries use the v3 integer-base-unit ledger.",
             action = {
-                if (activeTab == 0) {
-                    Button(onClick = { showCreateForms = !showCreateForms }) {
-                        Text(if (showCreateForms) "Close" else "+ Stock / Item")
+                if (activeTab == 3) {
+                    Button(onClick = { showV3Forms = !showV3Forms }) {
+                        Text(if (showV3Forms) "Hide Forms" else "+ Integer Stock")
                     }
                 }
             }
         )
 
         GfmSegmentTabs(
-            tabs = listOf("Stock & Lots", "Movements & C-10", "Feed Rations"),
+            tabs = listOf("Legacy Stock", "Legacy Movements", "Feed Rations", "Integer Ledger v3"),
             selectedIndex = activeTab,
             onSelect = { activeTab = it }
         )
