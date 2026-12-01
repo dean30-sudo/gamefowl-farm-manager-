@@ -6,20 +6,23 @@
 
 ## Changes applied
 
-1. `MainActivity.kt`: when the persisted operator is no longer active, choose an active owner, then another active staff member. Never fall back to an inactive staff record. The shell's displayed active person follows the same active-only rule.
-2. `HomeViewModel.kt`: active-person resolution now uses only active staff. Farm selection no longer falls back to an arbitrary inactive staff member; if no active operator exists, it does not create a new session for that farm.
-3. `ReportsScreen.kt`: if the persisted session farm cannot be found, the report flow resolves to no farm rather than silently selecting the first farm in the database.
+1. `MainActivity.kt`: persisted operator recovery and shell display now choose only active staff.
+2. `HomeViewModel.kt`: active-person resolution uses only active staff. Farm selection no longer falls back to an arbitrary inactive staff member; if no active operator exists, it does not create a new session for that farm.
+3. `BirdsScreen.kt`, `BreedingScreen.kt`, `HatchScreen.kt`, `HealthScreen.kt`, and `InventoryScreen.kt`: each feature's session/operator resolution now falls back only to active staff; inactive staff cannot become the active actor through a stale session.
+4. `ReportsScreen.kt`: if the persisted session farm cannot be found, the report flow resolves to no farm rather than silently selecting the first farm in the database.
 
 ## Safety intent
 
-These changes prevent stale/inactive operators from being silently selected as the active actor and prevent Reports from displaying another farm's data when the session farm is missing. They do not replace DAO/trigger authorization; all mutation paths still require independent active-actor enforcement.
+These changes prevent stale/inactive operators from being silently selected as the active actor across the main shell and all five feature session resolvers, and prevent Reports from displaying another farm's data when the session farm is missing. They do not replace DAO/trigger authorization; all mutation paths still require independent active-actor enforcement.
 
 ## Verification performed
 
-- Recovered the exact text of the three files from the task-folder ZIP text extraction.
+- Recovered the Kotlin source text from the task-folder ZIP text extraction.
 - Compared the archived `HomeViewModel.kt` text with its separately read-back Dropbox handoff copy; the contents matched.
-- Applied targeted one-occurrence replacements to each source file through GitHub contents API and received commit SHAs.
-- Static readback after edits is still required; no Kotlin/Gradle build, unit test, Room test, or device test ran in this environment.
+- Scanned the Kotlin source snapshot for `staff.firstOrNull()` and `farms.firstOrNull()` session fallbacks; found inactive-staff fallbacks in MainActivity, Birds, Breeding, Hatch, Health, Home, and Inventory, plus a cross-farm fallback in Reports.
+- Applied targeted replacements to eight Kotlin files through GitHub contents API.
+- Re-read all eight edited files; static scan confirms no remaining bare `staff.firstOrNull()` fallback and no Reports `farms.firstOrNull()` session fallback.
+- No Kotlin/Gradle build, unit test, Room test, or device test ran in this environment.
 
 ## Required verification before merge
 
