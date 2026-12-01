@@ -61,7 +61,15 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("trg_c10_reversal_inbound_disabled", sql)
         self.assertIn("trg_c10_v3_reversal_fail_closed", v3_overlay)
         self.assertIn("trg_c10_v3_inbound_fail_closed", v3_overlay)
-        self.assertIn("C-10 Stock Reversal — Disabled", inventory)
+        self.assertIn("C-10 Stock Reversal — Disabled", inventory)  # legacy REAL reversal path remains disabled
+        self.assertIn("suspend fun reverseMovement(command: V3StockReversalCommand)", repository)
+        self.assertIn("C-10 physical count must equal current lot ledger balance", repository)
+        self.assertIn("V3StockReversalCaseEntity::class", database)
+        self.assertIn("MIGRATION_3_4", migration)
+        self.assertIn("trg_v3_stock_reversal_cases_validate", database)
+        self.assertIn("C-10 · Evidence-backed stock reversal", inventory)
+        self.assertIn("evidenceSha256.matches", repository)
+        self.assertIn("C10_REVERSAL_INBOUND", repository)
 
 
 
