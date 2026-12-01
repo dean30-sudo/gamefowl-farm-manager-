@@ -766,6 +766,7 @@ object DatabaseModule {
                     super.onCreate(db)
                     db.execSQL("PRAGMA foreign_keys = ON;")
                     GfmSchemaContract.installTriggersViewsAndGuards(db)
+                    V3StockSchemaContract.install(db)
                 }
             })
             .build()
