@@ -36,14 +36,18 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
         database = (KOTLIN / "data/local/GfmDatabase.kt").read_text(encoding="utf-8")
         sql = (ROOT / "app/src/main/assets/gfm_schema_v2.sql").read_text(encoding="utf-8")
+        v3_overlay = (ROOT / "app/src/main/assets/gfm_schema_v3_migration_2_3.sql").read_text(encoding="utf-8")
         inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
 
         self.assertIn("C10PhysicalVerificationUnavailable", policy)
         self.assertIn("throw PolicyViolation.C10PhysicalVerificationUnavailable()", repository)
         self.assertNotIn("V3StockSchemaContract.install(db)", database)
         self.assertNotIn("object V3StockSchemaContract", database)
-        self.assertIn("trg_c10_reversal_inbound_disabled", database)
+        self.assertIn("trg_c10_v3_reversal_fail_closed", database)
+        self.assertIn("trg_c10_v3_inbound_fail_closed", database)
         self.assertIn("trg_c10_reversal_inbound_disabled", sql)
+        self.assertIn("trg_c10_v3_reversal_fail_closed", v3_overlay)
+        self.assertIn("trg_c10_v3_inbound_fail_closed", v3_overlay)
         self.assertIn("C-10 Stock Reversal — Disabled", inventory)
 
     def test_feeding_copy_matches_observation_only_behavior(self):
