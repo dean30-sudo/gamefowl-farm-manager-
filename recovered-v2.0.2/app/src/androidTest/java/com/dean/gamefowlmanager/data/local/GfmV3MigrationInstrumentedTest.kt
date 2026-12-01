@@ -234,14 +234,11 @@ class GfmV3MigrationInstrumentedTest {
                 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
                 'image/jpeg','2026-12-01T00:00:01Z')""")
             migrated.execSQL("""INSERT INTO v3_stock_reversal_cases VALUES(
-                'case-1','f','issue','inbound-1','i','l',400,1000,'USABLE','PHYSICAL_COUNT',
+                'case-1','f','issue','inbound-1','hash-c10','i','l',400,1000,'USABLE','PHYSICAL_COUNT',
                 '2026-12-01T00:00:00Z','attachment://stock-count-1',
                 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
                 'actor','owner','verifier','Physical count confirms issue was not removed.',
                 'c10-key','2026-12-01T00:00:01Z')""")
-            migrated.execSQL("""INSERT INTO v3_stock_movements VALUES(
-                'inbound-1','f','i','l','C10_REVERSAL_INBOUND',400,'2026-12-01T00:00:01Z',
-                'actor','C10_REVERSAL','case-1','C10:c10-key','hash-c10')""")
 
             assertEquals(1000L, migrated.query(
                 "SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE farm_id='f' AND lot_id='l'"
