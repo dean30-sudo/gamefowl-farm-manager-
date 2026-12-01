@@ -757,12 +757,15 @@ object V3StockSchemaContract {
                           OR NEW.actor_person_id = NEW.verifier_person_id
                           OR NEW.approver_person_id = NEW.verifier_person_id
                             THEN RAISE(ABORT, 'C-10 requires three distinct active membership IDs')
-                        WHEN length(trim(NEW.reason)) = 0 OR length(trim(NEW.evidence_reference)) = 0
-                          OR length(trim(NEW.inspected_at_utc)) = 0
-                          OR NEW.inspection_method NOT IN ('PHYSICAL_COUNT','WEIGH_SCALE','SEALED_PACKAGE_COUNT','OTHER')
-                          OR length(NEW.evidence_sha256) != 64
-                          OR NEW.evidence_sha256 GLOB '*[^0-9a-fA-F]*'
+                        WHEN length(trim(NEW.reason)) < 8 OR length(trim(NEW.evidence_reference)) = 0
+                          OR NEW.evidence_reference NOT LIKE 'content://%'
+                          OR length(trim(NEW.evidence_mime_type)) = 0
+                          OR length(trim(NEW.inspected_at_utc)) = 0 OR julianday(NEW.inspected_at_utc) IS NULL
                           OR length(trim(NEW.inspection_method)) = 0
+                          OR NEW.inspection_method NOT IN ('PHYSICAL_COUNT','WEIGH_SCALE','SEALED_PACKAGE_COUNT','OTHER')
+                          OR length(trim(NEW.idempotency_key)) = 0 OR length(trim(NEW.inbound_movement_id)) = 0
+                          OR length(NEW.evidence_sha256) != 64 OR NEW.evidence_sha256 GLOB '*[^0-9a-fA-F]*'
+                          OR length(NEW.movement_payload_hash) != 64 OR NEW.movement_payload_hash GLOB '*[^0-9a-fA-F]*'
                             THEN RAISE(ABORT, 'C-10 physical inspection evidence is incomplete')
                         WHEN NOT EXISTS (
                             SELECT 1 FROM attachments a
