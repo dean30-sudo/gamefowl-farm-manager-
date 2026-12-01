@@ -193,6 +193,7 @@ object GfmMigrations {
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_idempotency_key ON v3_stock_movements(farm_id, idempotency_key)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_item_id_occurred_at_utc ON v3_stock_movements(farm_id, item_id, occurred_at_utc)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_lot_id ON v3_stock_movements(farm_id, lot_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_v3_stock_movements_farm_id_recorded_by_person_id ON v3_stock_movements(farm_id, recorded_by_person_id)")
             V3StockSchemaContract.install(db)
 
             db.query("PRAGMA foreign_key_check").use { cursor ->
