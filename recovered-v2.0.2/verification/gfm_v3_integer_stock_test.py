@@ -21,6 +21,7 @@ CREATE UNIQUE INDEX index_v3_stock_movements_farm_id_movement_id ON v3_stock_mov
 CREATE UNIQUE INDEX index_v3_stock_movements_farm_id_idempotency_key ON v3_stock_movements(farm_id,idempotency_key);
 CREATE INDEX index_v3_stock_movements_farm_id_item_id_occurred_at_utc ON v3_stock_movements(farm_id,item_id,occurred_at_utc);
 CREATE INDEX index_v3_stock_movements_farm_id_lot_id ON v3_stock_movements(farm_id,lot_id);
+CREATE INDEX index_v3_stock_movements_farm_id_recorded_by_person_id ON v3_stock_movements(farm_id,recorded_by_person_id);
 CREATE TRIGGER trg_v3_stock_movements_append_only_update BEFORE UPDATE ON v3_stock_movements BEGIN SELECT RAISE(ABORT,'v3_stock_movements is append-only'); END;
 CREATE TRIGGER trg_v3_stock_movements_append_only_delete BEFORE DELETE ON v3_stock_movements BEGIN SELECT RAISE(ABORT,'v3_stock_movements is append-only'); END;
 CREATE TRIGGER trg_v3_stock_movement_sign_guard BEFORE INSERT ON v3_stock_movements BEGIN
