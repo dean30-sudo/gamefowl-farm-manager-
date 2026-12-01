@@ -547,4 +547,7 @@ interface V3StockDao {
 
     @Query("SELECT * FROM v3_stock_reversal_cases WHERE farm_id=:farmId ORDER BY created_at_utc DESC")
     fun observeReversalCases(farmId: String): Flow<List<V3StockReversalCaseEntity>>
+
+    @Query("UPDATE v3_inventory_lots SET quality_state=:qualityState WHERE farm_id=:farmId AND lot_id=:lotId")
+    suspend fun updateLotQuality(farmId: String, lotId: String, qualityState: String)
 }
