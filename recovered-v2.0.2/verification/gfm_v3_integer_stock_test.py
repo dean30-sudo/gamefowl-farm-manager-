@@ -24,6 +24,9 @@ CREATE INDEX index_v3_stock_movements_farm_id_lot_id ON v3_stock_movements(farm_
 CREATE INDEX index_v3_stock_movements_farm_id_recorded_by_person_id ON v3_stock_movements(farm_id,recorded_by_person_id);
 CREATE TRIGGER trg_v3_stock_movements_append_only_update BEFORE UPDATE ON v3_stock_movements BEGIN SELECT RAISE(ABORT,'v3_stock_movements is append-only'); END;
 CREATE TRIGGER trg_v3_stock_movements_append_only_delete BEFORE DELETE ON v3_stock_movements BEGIN SELECT RAISE(ABORT,'v3_stock_movements is append-only'); END;
+CREATE TRIGGER trg_v3_stock_active_item_guard BEFORE INSERT ON v3_stock_movements
+WHEN NOT EXISTS(SELECT 1 FROM v3_inventory_items i WHERE i.farm_id=NEW.farm_id AND i.item_id=NEW.item_id AND i.is_active=1)
+BEGIN SELECT RAISE(ABORT,'Inactive inventory item cannot receive stock movements'); END;
 CREATE TRIGGER trg_v3_stock_movement_sign_guard BEFORE INSERT ON v3_stock_movements BEGIN
  SELECT CASE WHEN NEW.quantity_delta_base_units=0 THEN RAISE(ABORT,'Stock quantity cannot be zero')
  WHEN NEW.movement_type IN ('GOODS_RECEIPT','ADJUSTMENT_IN') AND NEW.quantity_delta_base_units<0 THEN RAISE(ABORT,'Inbound stock movement must be positive')
@@ -54,6 +57,11 @@ class V3StockContractTests(unittest.TestCase):
     def movement(self, mid, kind, delta, key):
         self.db.execute("INSERT INTO v3_stock_movements VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
             (mid,'f','i','l',kind,delta,'2026-12-01T00:00:00Z','p','TEST','ref',key,'hash-'+key))
+
+    def test_inactive_item_cannot_receive_stock(self):
+        self.db.execute("UPDATE v3_inventory_items SET is_active=0 WHERE item_id='i'")
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"Inactive inventory item"):
+            self.movement("m1","GOODS_RECEIPT",1000,"k1")
 
     def test_stock_quantity_is_integer(self):
         cols={r[1]:r[2] for r in self.db.execute("PRAGMA table_info(v3_stock_movements)")}
