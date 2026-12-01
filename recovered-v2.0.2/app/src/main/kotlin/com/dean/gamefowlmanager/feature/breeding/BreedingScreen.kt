@@ -61,7 +61,7 @@ class BreedingViewModel @Inject constructor(
         else coreRepository.observeStaffMembers(farmId).map { staff ->
             farmId to (staff.find { it.personId == personId && it.isActive == 1 }?.personId
                 ?: staff.firstOrNull { it.isActive == 1 }?.personId
-                ?: staff.firstOrNull()?.personId)
+ )
         }
     }
 
