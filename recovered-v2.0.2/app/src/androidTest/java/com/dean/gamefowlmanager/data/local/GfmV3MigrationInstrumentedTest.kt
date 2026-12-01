@@ -47,6 +47,42 @@ class GfmV3MigrationInstrumentedTest {
     }
 
     @Test
+    fun v3StockLedgerEnforcesIntegerBalanceAppendOnlyAndC10FailClosed() {
+        val name = "gfm_v3_stock_guards_${UUID.randomUUID()}.db"
+        helper.createDatabase(name, 2).close()
+        val migrated = helper.runMigrationsAndValidate(name, 3, true, GfmMigrations.MIGRATION_2_3)
+        try {
+            migrated.execSQL("INSERT INTO farms(farm_id,name,location,created_at_utc) VALUES('f','Farm','','t0')")
+            migrated.execSQL("INSERT INTO persons(person_id,full_name,contact_note,is_active,created_at_utc) VALUES('p','Operator','',1,'t0')")
+            migrated.execSQL("INSERT INTO farm_person_links(farm_id,person_id,role,is_active,assigned_at_utc) VALUES('f','p','HANDLER',1,'t0')")
+            migrated.execSQL("INSERT INTO v3_inventory_items(item_id,farm_id,name,category_code,base_unit_code,unit_scale,is_active) VALUES('i','f','Feed','FEED','GRAM',1000,1)")
+            migrated.execSQL("INSERT INTO v3_inventory_lots(lot_id,farm_id,item_id,lot_code,expiry_date,quality_state) VALUES('l','f','i','LOT-1','2027-12-31','USABLE')")
+            migrated.execSQL("""INSERT INTO v3_stock_movements VALUES(
+                'm1','f','i','l','GOODS_RECEIPT',1000,'2026-12-01T00:00:00Z','p','TEST','ref','k1','hash1')""")
+            val negative = runCatching {
+                migrated.execSQL("""INSERT INTO v3_stock_movements VALUES(
+                    'm2','f','i','l','STOCK_ISSUE',-1001,'2026-12-01T00:00:00Z','p','TEST','ref','k2','hash2')""")
+            }.exceptionOrNull()
+            assertTrue(negative?.message.orEmpty().contains("negative"))
+            migrated.execSQL("""INSERT INTO v3_stock_movements VALUES(
+                'm3','f','i','l','STOCK_ISSUE',-1000,'2026-12-01T00:00:00Z','p','TEST','ref','k3','hash3')""")
+            val immutable = runCatching {
+                migrated.execSQL("UPDATE v3_stock_movements SET quantity_delta_base_units=1 WHERE movement_id='m1'")
+            }.exceptionOrNull()
+            assertTrue(immutable?.message.orEmpty().contains("append-only"))
+            val c10 = runCatching {
+                migrated.execSQL("""INSERT INTO v3_stock_movements VALUES(
+                    'm4','f','i','l','REVERSAL_INBOUND',1,'2026-12-01T00:00:00Z','p','TEST','ref','k4','hash4')""")
+            }.exceptionOrNull()
+            assertTrue(c10?.message.orEmpty().contains("C-10 disabled"))
+            assertEquals(0, migrated.query("PRAGMA foreign_key_check").use { it.count })
+        } finally {
+            migrated.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
     fun v2ToV3CreatesOneDatabaseOwnedSuccessorAndFailsClosedForC10() {
         val name = "gfm_v3_migration_${UUID.randomUUID()}.db"
         val old = helper.createDatabase(name, 2)
