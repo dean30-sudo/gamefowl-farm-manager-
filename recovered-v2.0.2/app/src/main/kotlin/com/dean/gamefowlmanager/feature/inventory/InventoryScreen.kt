@@ -861,6 +861,11 @@ fun InventoryScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)
                 ) {
+                    GfmBanner(
+                        title = "Feeding is observation-only",
+                        message = "No stock is deducted. This legacy feeding history still references REAL-valued legacy lots; linking observations to v3 integer lots remains a separate migration task.",
+                        tone = StatusTone.WARNING
+                    )
                     GfmCard {
                         Text("Create Feed Formulation", style = MaterialTheme.typography.titleMedium)
                         OutlinedTextField(value = formName, onValueChange = { formName = it }, label = { Text("Formulation Name *") }, modifier = Modifier.fillMaxWidth())
