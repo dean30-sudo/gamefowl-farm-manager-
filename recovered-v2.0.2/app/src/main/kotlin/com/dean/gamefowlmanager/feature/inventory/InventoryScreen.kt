@@ -210,7 +210,7 @@ class InventoryViewModel @Inject constructor(
     fun reverseV3Movement(
         originalMovementId: String, reversedQuantity: String, physicalCount: String,
         physicalCondition: String, inspectionMethod: String, evidenceReference: String,
-        evidenceSha256: String, evidenceMimeType: String, approverPersonId: String, verifierPersonId:
+        evidenceSha256: String, evidenceMimeType: String, approverPersonId: String, verifierPersonId: String,
         reason: String, idempotencyKey: String, onResult: (String?) -> Unit
     ) {
         val state = uiState.value
@@ -890,12 +890,12 @@ fun InventoryScreen(
                                 optionLabel = { m ->
                                     val item = state.v3Items.firstOrNull { it.itemId == m.itemId }
                                     val lot = state.v3Lots.firstOrNull { it.lotId == m.lotId }
-                                    "\${m.movementType} · \${item?.name ?: m.itemId} · \${lot?.lotCode ?: m.lotId} · \${m.quantityDeltaBaseUnits}"
+                                    "${m.movementType} · ${item?.name ?: m.itemId} · ${lot?.lotCode ?: m.lotId} · ${m.quantityDeltaBaseUnits}"
                                 },
                                 onSelected = { c10OriginalMovement = it }
                             )
                             val originalItem = state.v3Items.firstOrNull { it.itemId == chosenOriginal.itemId }
-                            Text("Original quantity: \${V3StockUnits.fromBaseUnits(-chosenOriginal.quantityDeltaBaseUnits, originalItem?.unitScale ?: 1L).stripTrailingZeros().toPlainString()} \${originalItem?.baseUnitCode ?: "base units"}",
+                            Text("Original quantity: ${V3StockUnits.fromBaseUnits(-chosenOriginal.quantityDeltaBaseUnits, originalItem?.unitScale ?: 1L).stripTrailingZeros().toPlainString()} ${originalItem?.baseUnitCode ?: "base units"}",
                                 style = MaterialTheme.typography.bodySmall)
                             OutlinedTextField(value = c10Quantity, onValueChange = { c10Quantity = it },
                                 label = { Text("Proposed reversal quantity *") }, modifier = Modifier.fillMaxWidth(),
@@ -929,14 +929,14 @@ fun InventoryScreen(
                                 val selectedApprover = c10Approver?.takeIf { a -> approvers.any { it.personId == a.personId } } ?: approvers.first()
                                 GfmDropdownSelector(label = "Independent Owner / Manager approver *",
                                     options = approvers, selected = selectedApprover,
-                                    optionLabel = { "\${it.fullName} · \${it.role}" },
+                                    optionLabel = { "${it.fullName} · ${it.role}" },
                                     onSelected = { c10Approver = it })
                             } else Text("No separate active FARM_OWNER or MANAGER account is available.")
                             if (verifiers.isNotEmpty()) {
                                 val selectedVerifier = c10Verifier?.takeIf { v -> verifiers.any { it.personId == v.personId } } ?: verifiers.first()
                                 GfmDropdownSelector(label = "Third-person physical verifier *",
                                     options = verifiers, selected = selectedVerifier,
-                                    optionLabel = { "\${it.fullName} · \${it.role}" },
+                                    optionLabel = { "${it.fullName} · ${it.role}" },
                                     onSelected = { c10Verifier = it })
                             } else Text("No third active member account is available.")
                             Button(onClick = { c10EvidencePicker.launch(arrayOf("*/*")) }) {
@@ -991,17 +991,17 @@ fun InventoryScreen(
                         Text("C-10 Reversal Audit Trail", style = MaterialTheme.typography.titleMedium)
                         state.v3ReversalCases.forEach { c ->
                             GfmCard {
-                                Text("Reversed \${c.reversedQuantityBaseUnits} base units · \${c.physicalCondition}",
+                                Text("Reversed ${c.reversedQuantityBaseUnits} base units · ${c.physicalCondition}",
                                     style = MaterialTheme.typography.titleSmall)
-                                Text("Original: \${c.originalMovementId} · Inbound: \${c.inboundMovementId}",
+                                Text("Original: ${c.originalMovementId} · Inbound: ${c.inboundMovementId}",
                                     style = MaterialTheme.typography.bodySmall)
-                                Text("Actor: \${c.actorPersonId} · Approver: \${c.approverPersonId} · Verifier: \${c.verifierPersonId}",
+                                Text("Actor: ${c.actorPersonId} · Approver: ${c.approverPersonId} · Verifier: ${c.verifierPersonId}",
                                     style = MaterialTheme.typography.bodySmall)
-                                Text("Inspection: \${c.inspectionMethod} at \${c.inspectedAtUtc}",
+                                Text("Inspection: ${c.inspectionMethod} at ${c.inspectedAtUtc}",
                                     style = MaterialTheme.typography.bodySmall)
-                                Text("Evidence: \${c.evidenceReference} · SHA-256: \${c.evidenceSha256}",
+                                Text("Evidence: ${c.evidenceReference} · SHA-256: ${c.evidenceSha256}",
                                     style = MaterialTheme.typography.bodySmall)
-                                Text("Reason: \${c.reason}", style = MaterialTheme.typography.bodySmall)
+                                Text("Reason: ${c.reason}", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
