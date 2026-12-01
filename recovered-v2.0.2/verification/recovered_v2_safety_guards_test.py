@@ -63,6 +63,24 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("C-10 Stock Reversal — Disabled", inventory)
 
 
+
+    def test_new_inventory_writes_use_scaled_integer_ledger(self):
+        inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
+        repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
+        daos = (KOTLIN / "data/local/GfmDaos.kt").read_text(encoding="utf-8")
+
+        self.assertIn("V3StockRepository", inventory)
+        self.assertIn("viewModel.createV3Item", inventory)
+        self.assertIn("viewModel.createV3Lot", inventory)
+        self.assertIn("viewModel.recordV3Movement", inventory)
+        self.assertIn("Integer Ledger v3", inventory)
+        self.assertIn("BigDecimal(quantity.trim())", inventory)
+        self.assertIn("V3StockUnits.toBaseUnits", repository)
+        self.assertIn("quantity_delta_base_units", daos)
+        self.assertIn("Legacy REAL stock writes are read-only", inventory)
+        self.assertNotIn("inventoryRepository.receiveLotAndStock", inventory)
+        self.assertNotIn("inventoryRepository.recordStockMovement", inventory)
+
     def test_aggregate_hatch_flow_is_wired_without_per_egg_crud(self):
         hatch_ui = (KOTLIN / "feature/hatch/HatchScreen.kt").read_text(encoding="utf-8")
         repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
