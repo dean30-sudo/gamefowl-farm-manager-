@@ -74,7 +74,7 @@ class HomeViewModel @Inject constructor(
             coreRepository.observeStaffMembers(farm.farmId).map { staff ->
                 val resolvedPerson = staff.find { it.personId == personId && it.isActive == 1 }?.personId
                     ?: staff.firstOrNull { it.role == FarmRole.FARM_OWNER.name && it.isActive == 1 }?.personId
-                    ?: staff.firstOrNull()?.personId
+                    ?: staff.firstOrNull { it.isActive == 1 }?.personId
                 ResolvedFarmContext(farms, farm, resolvedPerson, staff)
             }
         }
@@ -170,7 +170,6 @@ class HomeViewModel @Inject constructor(
             val staff = coreRepository.observeStaffMembers(target.farmId).first()
             val ownerOrFirst = staff.firstOrNull { it.role == FarmRole.FARM_OWNER.name && it.isActive == 1 }?.personId
                 ?: staff.firstOrNull { it.isActive == 1 }?.personId
-                ?: staff.firstOrNull()?.personId
             if (ownerOrFirst != null) {
                 sessionManager.setSession(target.farmId, ownerOrFirst)
             }
