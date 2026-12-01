@@ -13,7 +13,7 @@ The Dropbox archive text-extraction service exposed 48 archive entries as readab
 
 ## Excluded / not byte-recovered
 
-- `app/src/main/AndroidManifest.xml`: Dropbox's text extraction stripped XML tags, so the returned content is not safe to use as a source file. It was deliberately not committed.
+- `app/src/main/AndroidManifest.xml`: Dropbox's text extraction stripped XML tags, so the original source file was not recovered. The session-context-fix branch adds a clearly marked minimal reconstruction from the compiled APK manifest tree; it is not byte-identical and has not been build-verified.
 - `gradle/wrapper/gradle-wrapper.jar`: binary JAR; the text extractor returned rendered/garbled content, not the original bytes. It was deliberately not committed.
 
 ## Provenance warning
