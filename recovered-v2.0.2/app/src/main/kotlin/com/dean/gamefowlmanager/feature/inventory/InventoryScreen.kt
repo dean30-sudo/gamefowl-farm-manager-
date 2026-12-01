@@ -928,7 +928,7 @@ fun InventoryScreen(
                                 it.isActive == 1 && it.personId != state.activePersonId &&
                                     it.role in setOf(FarmRole.FARM_OWNER.name, FarmRole.MANAGER.name)
                             }
-                            val selectedApproverId = c10Approver?.personId ?: approvers.firstOrNull()?.personId
+                            val selectedApproverId = c10Approver?.takeIf { selected -> approvers.any { it.personId == selected.personId } }?.personId ?: approvers.firstOrNull()?.personId
                             val verifiers = state.staff.filter {
                                 it.isActive == 1 && it.personId != state.activePersonId &&
                                     it.personId != selectedApproverId
