@@ -1,45 +1,65 @@
-# GFM Room v2→v3 migration integration — isolated reconstruction
+# GFM Room v2 → v4 migration and integer stock ledger — isolated reconstruction
 
-**Base:** `fix/gfm-v2.0.2-active-session-context` (recovered and hardened v2 source)  
+**Base:** `fix/gfm-v2.0.2-active-session-context`  
 **Branch:** `feature/gfm-v3-room-migration-integration`  
-**App version:** 2.0.2; **Room schema version:** 3  
-**Status:** integration source committed; CI and emulator verification pending.
+**App version:** 2.0.2  
+**Room schema:** v4  
+**Status:** implementation committed on an isolated draft PR; current-head CI and emulator validation pending.
 
-## Provenance boundary
+## Provenance and safety boundary
 
-This branch is built on the recovered v2.0.2 source snapshot and its exported Room schema v2. It does not claim that the missing historical final v3 worktree has been recovered byte-for-byte. The migration code is a separately identified reconstruction based on the v3 migration slice and contract documents in `integration/gfm-v3-database`. The original Dropbox files and GitHub `main` remain unchanged.
+This branch is a reconstructed successor based on the recovered Room v2 source and exported schema v2. It is not claimed to be a byte-for-byte recovery of a historical final v3 source tree. The original Dropbox files and default GitHub branch are not modified. The draft PR remains unmerged.
 
-## Integration changes
+## Room v3 integer stock ledger
 
-1. Copied `GfmMigrations.MIGRATION_2_3` and the SQL overlay into the recovered app's Kotlin/asset source paths.
-2. Changed `GfmDatabase` to Room version 3 and registered both `MIGRATION_1_2` and `MIGRATION_2_3`.
-3. Installed the database-owned C-07 approval successor trigger and C-10 fail-closed triggers in `GfmSchemaContract` so fresh v3 databases and reopened v3 databases receive the same guards as migrated databases.
-4. Removed the repository-side C-07 successor event insert. The repository still updates the correction case and writes activity/audit records in the same Room transaction; the database trigger is now the only successor-event writer.
-5. Tightened migration preflight to reject approved historical cases with missing/mismatched successor identity, status, effective timestamp, reviewer, successor flag or source-event reference. It intentionally does not rewrite historical v2 reason text, because v2 stored an approval-summary reason.
-6. Aligned the SQL overlay with the Kotlin migration by dropping the old v2 C-10 inbound/request trigger names and any prior v3 trigger names before creating the canonical v3 fail-closed triggers.
-7. Added Python SQLite migration contract tests, including preflight acceptance/rejection and overlay idempotence against both a minimal schema and the full recovered v2 SQL asset.
-8. Added a Room `MigrationTestHelper` Android instrumentation test for v2→v3, C-07 database-owned successor creation, C-10 fail-closed behavior, and foreign-key integrity. Fresh v3 database tests also assert the v3 triggers are installed.
-9. Configured schema JSON as Android test assets so the v2 and KSP-generated v3 Room schema snapshots can be validated by `MigrationTestHelper`.
-10. Added the v3 integer-base-unit stock entity graph (`V3InventoryItemEntity`, `V3InventoryLotEntity`, `V3StockMovementEntity`), DAO/provider, additive v2→v3 table creation, and database-level append-only/sign/balance/expiry guards. The guard installer is invoked on migration, fresh database creation, and reopen. New stock writes are routed through `V3StockRepository`; legacy REAL-valued stock remains historical until a per-item unit-scale reconciliation is approved.
+- GfmDatabase registers the integer-ledger entities and exposes V3StockDao.
+- GfmEntities defines item, lot, append-only movement and reversal-case records.
+- GfmRepositories implements exact BigDecimal-to-integer base-unit conversion, active-operator authorization, farm/item/lot ownership checks, ISO date/time validation, expiry and quality checks, transactional writes, payload-hash idempotency and non-negative balance enforcement.
+- SQLite stores quantities as INTEGER / Kotlin Long base units. Existing REAL-valued stock history is retained and is not silently converted.
+- Inventory has a dedicated Integer Ledger v3 tab for item setup, lot setup, receipts, issues, adjustments, balances and movement history.
+- Legacy REAL stock and movement screens remain historical/read-only; legacy stock writes fail closed.
+- Feeding observations remain on legacy tables and do not automatically deduct from the integer ledger. Feed use must be recorded as an explicit v3 issue until a separate feeding integration is implemented.
 
-## Important contract details
+## C-10 evidence-backed reversal
 
-- Existing approved v2 C-07 cases must already have their repository-created successor event. The migration fails closed if one is missing or mismatched; it does not fabricate historical audit events.
-- New v3 approvals create exactly one successor through the database trigger, preserve the original immutable correction reason, use the reviewer and review timestamp, and supersede the source event. Reviewer notes remain in review metadata.
-- C-10 reversal requests and `REVERSAL_INBOUND` movements remain disabled. Historical rows are preserved; new writes fail closed.
-- Feeding remains observation-only and does not deduct stock.
+The integer-ledger C-10 workflow is now implemented; the legacy REAL reversal path remains disabled.
 
-## Verification pipeline
+1. The operator selects an eligible lot-linked outbound movement (STOCK_ISSUE, VACCINATION_USAGE or ADJUSTMENT_OUT).
+2. The proposed reversal quantity must be positive and cannot exceed the original movement's unreversed quantity.
+3. The entered physical count must exactly reconcile to the current lot ledger balance plus the proposed reversal quantity.
+4. The initiator is the active session operator. A separate active FARM_OWNER/MANAGER approves, and a third distinct active farm member verifies the physical count.
+5. The Android document picker requires a persisted content URI. The app computes SHA-256 from the selected file bytes, and the repository reopens and re-hashes the evidence before committing.
+6. Evidence URI, SHA-256 and MIME type are stored in attachment metadata and the reversal case. Database guards require those values to match.
+7. A database trigger creates the paired C10_REVERSAL_INBOUND movement atomically from the validated reversal case. The movement's ID, source, idempotency key, timestamp and payload hash must match the case.
+8. Reversal cases, stock movements and C-10 evidence attachment metadata are append-only. The audit trail displays the reversal, physical count, parties, inspection details, evidence hash and an action to open the evidence.
 
-The branch workflow now runs:
-- Active-session/farm isolation static tests.
-- Recovered v2 SQLite contract tests.
-- v3 migration contract tests against the minimal migration harness.
-- v3 overlay tests against the full recovered v2 SQL schema, including sentinel-trigger preservation and C-10 guards.
-- Gradle 8.13 wrapper, Room/KSP compilation, unit-test task, debug APK assembly, and Android test APK assembly.
-- Android API 36 emulator `connectedDebugAndroidTest` for actual Room migration and database callback tests.
-- Debug APK and generated Room schema v3 JSON upload as CI artifacts on successful build.
+**Human-verification limitation:** three distinct account IDs enforce separation of duties at the account level; they do not cryptographically prove three distinct human identities or prove that a physical count actually occurred. Real C-10 acceptance still requires an independently witnessed physical count, genuine evidence and authorized human sign-off.
 
-## Acceptance limits
+## Migration and guards
 
-This is an isolated Room v3 reconstruction candidate, not a release approval. It must pass the full CI and emulator jobs, and the generated `3.json` must be reviewed against schema v2. The historical v3 handoff claims are not substituted for these current branch results. Release signing, Burmese feature localization, backup/restore, accessibility and full manual product acceptance remain separate gates.
+- v2 → v3 adds the integer stock item, lot and movement tables without converting legacy REAL values.
+- v3 → v4 adds the evidence-backed C-10 reversal case table, indexes, validation/append-only triggers and paired-movement trigger.
+- Guard installation runs on fresh database creation, migration and database reopen.
+- Migration checks foreign-key integrity and fails closed on invalid state.
+- The Room v4 schema JSON is configured as an Android test asset and the CI artifact path targets 4.json.
+
+## Verification
+
+The branch workflow runs source safety guards, SQLite contract suites, migration contract tests, full-v2 overlay tests, the integer-stock contract suite, Gradle/KSP build, JVM unit-test task, debug APK assembly and Android test APK assembly. A dependent Android emulator job runs connectedDebugAndroidTest.
+
+Prior run #46584654237 checked an earlier commit: source safety guards passed and Android build/APK assembly passed, but one integer-stock Python assertion failed because the negative-balance trigger masked the movement-sign assertion. The fixture was corrected by seeding stock before exercising the sign guard.
+
+Current C-10 contract tests cover valid reversal, distinct accounts, owner/manager approval, quantity cap, physical-count reconciliation, evidence MIME mismatch, attachment immutability, orphan movement rejection and exact paired-movement payload binding. Room instrumentation covers v3→v4 migration, valid C-10 case creation, orphan rejection, attachment immutability and foreign-key integrity.
+
+**Latest status:** current-head workflow runs are queued. No passing current-head CI, generated Room v4 schema review or emulator migration result is claimed until the corresponding run completes.
+
+## Outstanding acceptance gates
+
+- Current-head source/SQLite test suite passes.
+- Current-head Android build and KSP-generated Room v4 schema are reviewed.
+- Room v3→v4 migration instrumentation and emulator assertions pass.
+- Manual device validation covers evidence selection, persisted permission, hash re-check, role separation, physical count, audit trail and evidence opening.
+- A real farm physical count and witnessed C-10 sign-off are completed by authorized people.
+- Feeding-to-integer-ledger integration, legacy REAL data reconciliation, backup/restore, Burmese localization, accessibility, release signing and full product acceptance remain separate gates.
+
+Do not merge this draft PR or mark the product release-ready until the applicable acceptance gates are verified.
