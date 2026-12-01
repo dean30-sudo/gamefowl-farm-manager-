@@ -1,6 +1,7 @@
 package com.dean.gamefowlmanager.feature.inventory
 
 import android.content.Intent
+import android.net.Uri
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -980,7 +981,6 @@ fun InventoryScreen(
                                                 c10EvidenceReference = ""
                                                 c10EvidenceSha256 = ""
                                                 c10EvidenceMimeType = ""
-                                                c10EvidenceReference = ""
                                                 c10InspectedAtUtc = Instant.now().toString()
                                                 c10Reason = ""
                                                 c10IdempotencyKey = UUID.randomUUID().toString()
@@ -1002,15 +1002,25 @@ fun InventoryScreen(
                             GfmCard {
                                 Text("Reversed ${c.reversedQuantityBaseUnits} base units · ${c.physicalCondition}",
                                     style = MaterialTheme.typography.titleSmall)
+                                Text("Physical count: ${c.physicalCountBaseUnits} base units · recorded ${c.createdAtUtc}",
+                                    style = MaterialTheme.typography.bodySmall)
                                 Text("Original: ${c.originalMovementId} · Inbound: ${c.inboundMovementId}",
                                     style = MaterialTheme.typography.bodySmall)
                                 Text("Actor: ${c.actorPersonId} · Approver: ${c.approverPersonId} · Verifier: ${c.verifierPersonId}",
                                     style = MaterialTheme.typography.bodySmall)
                                 Text("Inspection: ${c.inspectionMethod} at ${c.inspectedAtUtc}",
                                     style = MaterialTheme.typography.bodySmall)
-                                Text("Evidence: ${c.evidenceReference} · SHA-256: ${c.evidenceSha256}",
+                                Text("Evidence: ${c.evidenceReference} · ${c.evidenceMimeType}",
                                     style = MaterialTheme.typography.bodySmall)
+                                Text("SHA-256: ${c.evidenceSha256}", style = MaterialTheme.typography.bodySmall)
                                 Text("Reason: ${c.reason}", style = MaterialTheme.typography.bodySmall)
+                                Button(onClick = {
+                                    val evidenceIntent = Intent(Intent.ACTION_VIEW)
+                                        .setDataAndType(Uri.parse(c.evidenceReference), c.evidenceMimeType)
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    runCatching { context.startActivity(Intent.createChooser(evidenceIntent, "Open C-10 evidence")) }
+                                        .onFailure { feedback = "Evidence cannot be opened on this device: ${it.message}" to true }
+                                }) { Text("Open evidence") }
                             }
                         }
                     }
