@@ -23,9 +23,9 @@ Preserve the original GFM source while identifying recoverable project evidence,
 
 ## Candidate defect and isolated patch
 
-The fetched `MainActivity.kt` and `HomeViewModel.kt` contain a fallback that may select `staff.firstOrNull()` after all active-person checks fail. That can select an inactive staff member. The fetched `ReportsScreen.kt` falls back to `farms.firstOrNull()` when the session farm is missing, potentially showing a report for a farm other than the persisted session farm.
+The task-folder Room v2 snapshot contains bare `staff.firstOrNull()` fallbacks in MainActivity, HomeViewModel, BirdsScreen, BreedingScreen, HatchScreen, HealthScreen, and InventoryScreen; MoreScreen resolves an active owner but had no active non-owner fallback. These can select an inactive staff member or leave a stale operator unresolved. ReportsScreen falls back to `farms.firstOrNull()` when the session farm is missing, potentially showing another farm's reports.
 
-The patch artifact in `audit/patches/gfm-v2.0.2-session-farm-context.patch` documents the three edits. Those edits have also been applied to the separate recovered-source copy on branch `recovery/gfm-v2.0.2-session-context-fix-v2`.
+The patch artifact in `audit/patches/gfm-v2.0.2-session-farm-context.patch` documents the session/farm hardening. The complete isolated source repair has been applied to nine Kotlin files on branch `recovery/gfm-v2.0.2-session-context-fix-v2`.
 
 **Important:** This is not a patch against the final Room v3 source of record. It was applied to the task-folder (1) Room v2 snapshot, after recovering the exact Kotlin text from that ZIP. The recovered source branch is still missing the original AndroidManifest XML and binary Gradle wrapper JAR and has not been built. Reconcile the three changes against the exact final Room v3 files before merging.
 
@@ -57,7 +57,7 @@ The patch artifact in `audit/patches/gfm-v2.0.2-session-farm-context.patch` docu
 - Re-checked the GitHub main README and recent commit history.
 - Created the audit branch and committed a review report plus a corrected-path patch artifact.
 - Recovered 46 text files from the task-folder archive into a separate snapshot branch; preserved the archive's provenance and explicitly excluded the unrecoverable AndroidManifest XML and binary Gradle wrapper JAR.
-- Created a separate session-context-fix branch from that snapshot and applied three source edits to MainActivity, HomeViewModel, and ReportsScreen. Read-back checks confirm the old inactive-staff fallback and cross-farm report fallback expressions are absent.
+- Created a separate session-context-fix branch from that snapshot and applied active-only session resolution to eight operator/session files plus the Reports farm fallback fix (nine Kotlin files total). Read-back checks confirm no bare inactive-staff fallback or Reports first-farm fallback remains in those nine files.
 - No `main` branch, Dropbox original, or Notion record was modified. The repaired snapshot branch has not been built or runtime-tested.
 
 ## Release decision
