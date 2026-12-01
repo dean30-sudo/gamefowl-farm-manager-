@@ -216,6 +216,7 @@ object GfmMigrations {
                     farm_id TEXT NOT NULL,
                     original_movement_id TEXT NOT NULL,
                     inbound_movement_id TEXT NOT NULL,
+                    movement_payload_hash TEXT NOT NULL,
                     item_id TEXT NOT NULL,
                     lot_id TEXT NOT NULL,
                     reversed_quantity_base_units INTEGER NOT NULL,
