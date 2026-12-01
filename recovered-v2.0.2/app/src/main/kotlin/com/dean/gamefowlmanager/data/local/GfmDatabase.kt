@@ -764,6 +764,7 @@ object V3StockSchemaContract {
                             WHERE a.farm_id=NEW.farm_id AND a.entity_type='STOCK_REVERSAL'
                               AND a.entity_id=NEW.reversal_id AND a.local_uri=NEW.evidence_reference
                               AND lower(a.sha256_hex)=lower(NEW.evidence_sha256)
+                              AND a.mime_type=NEW.evidence_mime_type
                         ) THEN RAISE(ABORT, 'C-10 evidence attachment metadata is missing or does not match')
                         WHEN NEW.physical_condition NOT IN ('USABLE','DAMAGED','QUARANTINED','EXPIRED')
                             THEN RAISE(ABORT, 'C-10 physical condition is invalid')
