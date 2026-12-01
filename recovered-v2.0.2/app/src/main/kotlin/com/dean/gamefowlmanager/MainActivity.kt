@@ -48,7 +48,7 @@ class MainShellViewModel @Inject constructor(
                         val staff = coreRepository.observeStaffMembers(targetFarm.farmId).first()
                         val validPerson = staff.find { it.personId == session.personId && it.isActive == 1 }?.personId
                             ?: staff.firstOrNull { it.role == FarmRole.FARM_OWNER.name && it.isActive == 1 }?.personId
-                            ?: staff.firstOrNull()?.personId
+                            ?: staff.firstOrNull { it.isActive == 1 }?.personId
                         if (validPerson != null && (session.farmId != targetFarm.farmId || session.personId != validPerson)) {
                             sessionManager.setSession(targetFarm.farmId, validPerson)
                         }
@@ -72,7 +72,7 @@ class MainShellViewModel @Inject constructor(
             coreRepository.observeStaffMembers(activeFarm.farmId).map { staff ->
                 val activePerson = staff.find { it.personId == personId && it.isActive == 1 }
                     ?: staff.firstOrNull { it.role == FarmRole.FARM_OWNER.name && it.isActive == 1 }
-                    ?: staff.firstOrNull()
+                    ?: staff.firstOrNull { it.isActive == 1 }
                 Triple(activeFarm, activePerson, staff)
             }
         }
