@@ -753,10 +753,18 @@ object V3StockSchemaContract {
                           OR NEW.approver_person_id = NEW.verifier_person_id
                             THEN RAISE(ABORT, 'C-10 requires three distinct active membership IDs')
                         WHEN length(trim(NEW.reason)) = 0 OR length(trim(NEW.evidence_reference)) = 0
+                          OR length(trim(NEW.inspected_at_utc)) = 0
+                          OR NEW.inspection_method NOT IN ('PHYSICAL_COUNT','WEIGH_SCALE','SEALED_PACKAGE_COUNT','OTHER')
                           OR length(NEW.evidence_sha256) != 64
                           OR NEW.evidence_sha256 GLOB '*[^0-9a-fA-F]*'
                           OR length(trim(NEW.inspection_method)) = 0
                             THEN RAISE(ABORT, 'C-10 physical inspection evidence is incomplete')
+                        WHEN NOT EXISTS (
+                            SELECT 1 FROM attachments a
+                            WHERE a.farm_id=NEW.farm_id AND a.entity_type='STOCK_REVERSAL'
+                              AND a.entity_id=NEW.reversal_id AND a.local_uri=NEW.evidence_reference
+                              AND lower(a.sha256_hex)=lower(NEW.evidence_sha256)
+                        ) THEN RAISE(ABORT, 'C-10 evidence attachment metadata is missing or does not match')
                         WHEN NEW.physical_condition NOT IN ('USABLE','DAMAGED','QUARANTINED','EXPIRED')
                             THEN RAISE(ABORT, 'C-10 physical condition is invalid')
                         WHEN NOT EXISTS (
