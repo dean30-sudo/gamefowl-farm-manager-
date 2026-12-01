@@ -236,7 +236,7 @@ class GfmV3MigrationInstrumentedTest {
             migrated.execSQL("""INSERT INTO v3_stock_reversal_cases VALUES(
                 'case-1','f','issue','inbound-1','hash-c10','i','l',400,1000,'USABLE','PHYSICAL_COUNT',
                 '2026-12-01T00:00:00Z','attachment://stock-count-1',
-                'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+                'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','image/jpeg',
                 'actor','owner','verifier','Physical count confirms issue was not removed.',
                 'c10-key','2026-12-01T00:00:01Z')""")
 
