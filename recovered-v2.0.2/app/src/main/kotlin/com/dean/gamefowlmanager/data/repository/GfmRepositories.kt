@@ -1869,12 +1869,17 @@ class V3StockRepository @Inject constructor(
         val reversalId = "c10-${UUID.randomUUID()}"
         val inboundMovementId = "c10m-${UUID.randomUUID()}"
         val evidenceHash = command.evidenceSha256.lowercase()
+        val movementPayload = listOf(
+            command.farmId, original.itemId, lotId, "C10_REVERSAL_INBOUND",
+            reversedBase.toString(), now, command.actorPersonId, "C10_REVERSAL", reversalId
+        ).joinToString("|")
+        val movementPayloadHash = digest(movementPayload)
         val case = V3StockReversalCaseEntity(
             reversalId = reversalId,
             farmId = command.farmId,
             originalMovementId = original.movementId,
             inboundMovementId = inboundMovementId,
-            movementPayloadHash = digest(movementPayload),
+            movementPayloadHash = movementPayloadHash,
             itemId = original.itemId,
             lotId = lotId,
             reversedQuantityBaseUnits = reversedBase,
@@ -1905,24 +1910,6 @@ class V3StockRepository @Inject constructor(
         )
         dao.insertReversalCase(case)
         dao.updateLotQuality(command.farmId, lotId, command.physicalCondition)
-        val movementPayload = listOf(
-            command.farmId, original.itemId, lotId, "C10_REVERSAL_INBOUND",
-            reversedBase.toString(), now, command.actorPersonId, "C10_REVERSAL", reversalId
-        ).joinToString("|")
-        val movement = V3StockMovementEntity(
-            movementId = inboundMovementId,
-            farmId = command.farmId,
-            itemId = original.itemId,
-            lotId = lotId,
-            movementType = "C10_REVERSAL_INBOUND",
-            quantityDeltaBaseUnits = reversedBase,
-            occurredAtUtc = now,
-            recordedByPersonId = command.actorPersonId,
-            sourceType = "C10_REVERSAL",
-            sourceId = reversalId,
-            idempotencyKey = "C10:${command.idempotencyKey.trim()}",
-            payloadHash = digest(movementPayload)
-        )
         // The database AFTER INSERT trigger creates the paired inbound movement atomically.
         requireNotNull(dao.getMovement(command.farmId, inboundMovementId)) { "C-10 paired inbound movement was not created" }
         coreDao.insertAuditLog(
