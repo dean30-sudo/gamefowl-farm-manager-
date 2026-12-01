@@ -639,6 +639,82 @@ object GfmSchemaContract {
 
 
 
+
+
+// Database-level invariants for the v3 integer stock ledger. Called for fresh,
+// migrated and reopened databases so the guards cannot disappear after reopen.
+object V3StockSchemaContract {
+    fun install(db: SupportSQLiteDatabase) {
+        val statements = listOf(
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_stock_movements_append_only_update
+            BEFORE UPDATE ON v3_stock_movements
+            BEGIN SELECT RAISE(ABORT, 'v3_stock_movements is append-only'); END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_stock_movements_append_only_delete
+            BEFORE DELETE ON v3_stock_movements
+            BEGIN SELECT RAISE(ABORT, 'v3_stock_movements is append-only'); END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_stock_movement_sign_guard
+            BEFORE INSERT ON v3_stock_movements
+            BEGIN
+                SELECT CASE
+                    WHEN NEW.quantity_delta_base_units = 0 THEN RAISE(ABORT, 'Stock quantity cannot be zero')
+                    WHEN NEW.movement_type IN ('GOODS_RECEIPT','ADJUSTMENT_IN') AND NEW.quantity_delta_base_units < 0
+                        THEN RAISE(ABORT, 'Inbound stock movement must be positive')
+                    WHEN NEW.movement_type IN ('STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT') AND NEW.quantity_delta_base_units > 0
+                        THEN RAISE(ABORT, 'Outbound stock movement must be negative')
+                    WHEN NEW.movement_type = 'REVERSAL_INBOUND'
+                        THEN RAISE(ABORT, 'C-10 disabled in v3: reversal requires independent human verification')
+                    WHEN NEW.movement_type NOT IN ('GOODS_RECEIPT','ADJUSTMENT_IN','STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT','REVERSAL_INBOUND')
+                        THEN RAISE(ABORT, 'Unsupported v3 stock movement type')
+                END;
+            END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_stock_no_negative_balance
+            BEFORE INSERT ON v3_stock_movements
+            WHEN NEW.quantity_delta_base_units < 0
+            BEGIN
+                SELECT CASE
+                    WHEN NEW.lot_id IS NOT NULL AND
+                      COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements
+                                WHERE farm_id=NEW.farm_id AND lot_id=NEW.lot_id),0)
+                      + NEW.quantity_delta_base_units < 0
+                      THEN RAISE(ABORT, 'Stock lot balance cannot become negative')
+                    WHEN NEW.lot_id IS NULL AND
+                      COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements
+                                WHERE farm_id=NEW.farm_id AND item_id=NEW.item_id),0)
+                      + NEW.quantity_delta_base_units < 0
+                      THEN RAISE(ABORT, 'Stock item balance cannot become negative')
+                    WHEN NEW.lot_id IS NOT NULL AND EXISTS(
+                      SELECT 1 FROM v3_inventory_lots l
+                      WHERE l.farm_id=NEW.farm_id AND l.lot_id=NEW.lot_id
+                        AND (l.quality_state!='USABLE' OR
+                             (l.expiry_date IS NOT NULL AND l.expiry_date < substr(NEW.occurred_at_utc,1,10)))
+                    ) THEN RAISE(ABORT, 'Expired or unusable lot cannot be issued')
+                END;
+            END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_inventory_item_scale_guard
+            BEFORE INSERT ON v3_inventory_items
+            WHEN NEW.unit_scale <= 0 OR length(trim(NEW.base_unit_code))=0
+            BEGIN SELECT RAISE(ABORT, 'Inventory base unit and positive scale are required'); END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_inventory_lot_quality_guard
+            BEFORE INSERT ON v3_inventory_lots
+            WHEN NEW.quality_state NOT IN ('USABLE','DAMAGED','QUARANTINED','EXPIRED')
+            BEGIN SELECT RAISE(ABORT, 'Unsupported inventory lot quality state'); END;
+            """.trimIndent()
+        )
+        statements.forEach { statement -> db.execSQL(statement) }
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -686,6 +762,7 @@ object DatabaseModule {
                     super.onOpen(db)
                     db.execSQL("PRAGMA foreign_keys = ON;")
                     GfmSchemaContract.installTriggersViewsAndGuards(db)
+                    V3StockSchemaContract.install(db)
                 }
 
                 override fun onCreate(db: SupportSQLiteDatabase) {
