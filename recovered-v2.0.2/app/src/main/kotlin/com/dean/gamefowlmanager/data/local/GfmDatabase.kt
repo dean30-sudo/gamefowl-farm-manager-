@@ -646,6 +646,7 @@ object GfmSchemaContract {
 // migrated and reopened databases so the guards cannot disappear after reopen.
 object V3StockSchemaContract {
     fun install(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TRIGGER IF EXISTS trg_v3_stock_movement_sign_guard")
         val statements = listOf(
             """
             CREATE TRIGGER IF NOT EXISTS trg_v3_stock_movements_append_only_update
@@ -677,12 +678,25 @@ object V3StockSchemaContract {
                     WHEN NEW.movement_type IN ('STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT') AND NEW.quantity_delta_base_units > 0
                         THEN RAISE(ABORT, 'Outbound stock movement must be negative')
                     WHEN NEW.movement_type = 'REVERSAL_INBOUND'
-                        THEN RAISE(ABORT, 'C-10 disabled in v3: reversal requires independent human verification')
-                    WHEN NEW.movement_type NOT IN ('GOODS_RECEIPT','ADJUSTMENT_IN','STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT','REVERSAL_INBOUND')
+                        THEN RAISE(ABORT, 'Legacy reversal movement type is not supported in the integer ledger')
+                    WHEN NEW.movement_type = 'C10_REVERSAL_INBOUND' AND (
+                        NEW.quantity_delta_base_units < 0 OR NOT EXISTS (
+                            SELECT 1 FROM v3_stock_reversal_cases c
+                            WHERE c.farm_id=NEW.farm_id
+                              AND c.inbound_movement_id=NEW.movement_id
+                              AND c.item_id=NEW.item_id
+                              AND c.lot_id=NEW.lot_id
+                              AND c.reversed_quantity_base_units=NEW.quantity_delta_base_units
+                              AND c.actor_person_id=NEW.recorded_by_person_id
+                              AND c.original_movement_id != NEW.movement_id
+                        )
+                    ) THEN RAISE(ABORT, 'C-10 reversal movement requires a matching evidence-backed reversal case')
+                    WHEN NEW.movement_type NOT IN ('GOODS_RECEIPT','ADJUSTMENT_IN','STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT','C10_REVERSAL_INBOUND')
                         THEN RAISE(ABORT, 'Unsupported v3 stock movement type')
                 END;
             END;
             """.trimIndent(),
+
             """
             CREATE TRIGGER IF NOT EXISTS trg_v3_stock_no_negative_balance
             BEFORE INSERT ON v3_stock_movements
@@ -720,6 +734,63 @@ object V3StockSchemaContract {
             WHEN NEW.quality_state NOT IN ('USABLE','DAMAGED','QUARANTINED','EXPIRED')
             BEGIN SELECT RAISE(ABORT, 'Unsupported inventory lot quality state'); END;
             """.trimIndent()
+
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_stock_reversal_cases_validate
+            BEFORE INSERT ON v3_stock_reversal_cases
+            BEGIN
+                SELECT CASE
+                    WHEN NEW.reversed_quantity_base_units <= 0 OR NEW.physical_count_base_units < 0
+                        THEN RAISE(ABORT, 'C-10 quantities must be positive and physical count non-negative')
+                    WHEN NEW.actor_person_id = NEW.approver_person_id
+                      OR NEW.actor_person_id = NEW.verifier_person_id
+                      OR NEW.approver_person_id = NEW.verifier_person_id
+                        THEN RAISE(ABORT, 'C-10 requires three distinct active membership IDs')
+                    WHEN length(trim(NEW.reason)) = 0 OR length(trim(NEW.evidence_reference)) = 0
+                      OR length(NEW.evidence_sha256) != 64
+                      OR NEW.evidence_sha256 GLOB '*[^0-9a-fA-F]*'
+                      OR length(trim(NEW.inspection_method)) = 0
+                        THEN RAISE(ABORT, 'C-10 physical inspection evidence is incomplete')
+                    WHEN NEW.physical_condition NOT IN ('USABLE','DAMAGED','QUARANTINED','EXPIRED')
+                        THEN RAISE(ABORT, 'C-10 physical condition is invalid')
+                    WHEN NOT EXISTS (
+                        SELECT 1 FROM v3_stock_movements m
+                        WHERE m.farm_id=NEW.farm_id AND m.movement_id=NEW.original_movement_id
+                          AND m.item_id=NEW.item_id AND m.lot_id=NEW.lot_id
+                          AND m.quantity_delta_base_units < 0
+                          AND m.movement_type IN ('STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT')
+                    ) THEN RAISE(ABORT, 'C-10 original movement must be an eligible outbound movement for the same lot')
+                    WHEN NEW.reversed_quantity_base_units >
+                        ABS((SELECT quantity_delta_base_units FROM v3_stock_movements
+                             WHERE farm_id=NEW.farm_id AND movement_id=NEW.original_movement_id))
+                        - COALESCE((SELECT SUM(reversed_quantity_base_units) FROM v3_stock_reversal_cases
+                                    WHERE farm_id=NEW.farm_id AND original_movement_id=NEW.original_movement_id),0)
+                        THEN RAISE(ABORT, 'C-10 reversal exceeds the unreversed original quantity')
+                    WHEN NEW.physical_count_base_units !=
+                        COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements
+                                  WHERE farm_id=NEW.farm_id AND lot_id=NEW.lot_id),0)
+                        + NEW.reversed_quantity_base_units
+                        THEN RAISE(ABORT, 'C-10 physical count does not exactly reconcile to the proposed reversal quantity')
+                    WHEN NOT EXISTS (SELECT 1 FROM farm_person_links WHERE farm_id=NEW.farm_id AND person_id=NEW.actor_person_id AND is_active=1)
+                      OR NOT EXISTS (SELECT 1 FROM farm_person_links WHERE farm_id=NEW.farm_id AND person_id=NEW.verifier_person_id AND is_active=1)
+                        THEN RAISE(ABORT, 'C-10 actor and verifier must be active farm members')
+                    WHEN NOT EXISTS (SELECT 1 FROM farm_person_links WHERE farm_id=NEW.farm_id AND person_id=NEW.approver_person_id AND is_active=1 AND role IN ('FARM_OWNER','MANAGER'))
+                        THEN RAISE(ABORT, 'C-10 approver must be an active FARM_OWNER or MANAGER')
+                    WHEN EXISTS (SELECT 1 FROM v3_stock_movements WHERE farm_id=NEW.farm_id AND movement_id=NEW.inbound_movement_id)
+                        THEN RAISE(ABORT, 'C-10 inbound movement ID already exists')
+                END;
+            END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_stock_reversal_cases_append_only_update
+            BEFORE UPDATE ON v3_stock_reversal_cases
+            BEGIN SELECT RAISE(ABORT, 'v3_stock_reversal_cases is append-only'); END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_stock_reversal_cases_append_only_delete
+            BEFORE DELETE ON v3_stock_reversal_cases
+            BEGIN SELECT RAISE(ABORT, 'v3_stock_reversal_cases is append-only'); END;
+            """.trimIndent(),
         )
         statements.forEach { statement -> db.execSQL(statement) }
     }
