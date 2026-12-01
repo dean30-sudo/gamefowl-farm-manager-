@@ -5,6 +5,7 @@ import com.dean.gamefowlmanager.data.local.*
 import com.dean.gamefowlmanager.domain.policy.*
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -1686,7 +1687,7 @@ class V3StockRepository @Inject constructor(
         categoryCode: String, baseUnitCode: String, unitScale: Long
     ): String = db.withTransaction {
         coreRepository.requireActiveOperator(farmId, actorPersonId, "createV3InventoryItem")
-        require(name.isNotBlank() && baseUnitCode.isNotBlank() && unitScale > 0L)
+        require(name.isNotBlank() && categoryCode.isNotBlank() && baseUnitCode.isNotBlank() && unitScale > 0L)
         val id = UUID.randomUUID().toString()
         dao.insertItem(V3InventoryItemEntity(id, farmId, name.trim(), categoryCode, baseUnitCode, unitScale, 1))
         id
@@ -1699,6 +1700,7 @@ class V3StockRepository @Inject constructor(
         coreRepository.requireActiveOperator(farmId, actorPersonId, "createV3InventoryLot")
         require(dao.getActiveItem(farmId, itemId) != null) { "Inventory item not found" }
         require(lotCode.isNotBlank())
+        expiryDate?.let { LocalDate.parse(it) }
         require(qualityState in setOf("USABLE","DAMAGED","QUARANTINED","EXPIRED"))
         val id = UUID.randomUUID().toString()
         dao.insertLot(V3InventoryLotEntity(id, farmId, itemId, lotCode.trim(), expiryDate, qualityState))
@@ -1708,6 +1710,7 @@ class V3StockRepository @Inject constructor(
     suspend fun recordMovement(command: V3StockMovementCommand): V3StockMovementEntity = db.withTransaction {
         coreRepository.requireActiveOperator(command.farmId, command.recordedByPersonId, "recordV3StockMovement")
         require(command.idempotencyKey.isNotBlank() && command.sourceType.isNotBlank() && command.sourceId.isNotBlank())
+        Instant.parse(command.occurredAtUtc)
         val item = requireNotNull(dao.getActiveItem(command.farmId, command.itemId)) { "Active inventory item not found" }
         require(command.quantity.signum() > 0) { "Stock quantity must be positive" }
         val baseUnits = V3StockUnits.toBaseUnits(command.quantity, item.unitScale)
