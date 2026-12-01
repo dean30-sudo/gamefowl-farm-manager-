@@ -163,7 +163,7 @@ class V3StockContractTests(unittest.TestCase):
             ("att-c10","f","STOCK_REVERSAL","c10-1",evidence_reference,"a"*64,attachment_mime,"2026-12-01T00:00:01Z"))
         self.db.execute("""INSERT INTO v3_stock_reversal_cases VALUES(
             'c10-1','f','m2','c10m-1',?,'i','l',?,?,'USABLE','PHYSICAL_COUNT',
-            ?,?,?,?,?,?,?,?,?,'c10-key','2026-12-01T00:00:01Z')""",
+            ?,?,?,?,?,?,?,?,'c10-key','2026-12-01T00:00:01Z')""",
             (movement_payload_hash, reversed_qty, physical_count, inspected_at, evidence_reference,
              "a"*64, case_mime, actor, approver, verifier, reason))
 
