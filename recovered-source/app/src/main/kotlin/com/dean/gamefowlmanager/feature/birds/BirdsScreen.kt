@@ -84,7 +84,7 @@ class BirdsViewModel @Inject constructor(
         else coreRepository.observeStaffMembers(farmId).map { staff ->
             val resolvedPerson = staff.find { it.personId == personId && it.isActive == 1 }?.personId
                 ?: staff.firstOrNull { it.isActive == 1 }?.personId
-                ?: staff.firstOrNull()?.personId
+                ?: staff.firstOrNull { it.isActive == 1 }?.personId
             Triple(farmId, resolvedPerson, staff)
         }
     }
