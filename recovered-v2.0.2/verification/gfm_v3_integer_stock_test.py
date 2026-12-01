@@ -48,7 +48,7 @@ CREATE TRIGGER trg_v3_stock_movement_sign_guard BEFORE INSERT ON v3_stock_moveme
  SELECT CASE WHEN NEW.quantity_delta_base_units=0 THEN RAISE(ABORT,'Stock quantity cannot be zero')
  WHEN NEW.movement_type IN ('GOODS_RECEIPT','ADJUSTMENT_IN') AND NEW.quantity_delta_base_units<0 THEN RAISE(ABORT,'Inbound stock movement must be positive')
  WHEN NEW.movement_type IN ('STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT') AND NEW.quantity_delta_base_units>0 THEN RAISE(ABORT,'Outbound stock movement must be negative')
- WHEN NEW.movement_type='REVERSAL_INBOUND' THEN RAISE(ABORT,'Legacy reversal movement type is not supported')
+ WHEN NEW.movement_type='REVERSAL_INBOUND' THEN RAISE(ABORT,'C-10 disabled: legacy reversal movement type is not supported')
  WHEN NEW.movement_type='C10_REVERSAL_INBOUND' AND (NEW.quantity_delta_base_units<0 OR NOT EXISTS(
    SELECT 1 FROM v3_stock_reversal_cases c WHERE c.farm_id=NEW.farm_id AND c.inbound_movement_id=NEW.movement_id
    AND c.item_id=NEW.item_id AND c.lot_id=NEW.lot_id AND c.reversed_quantity_base_units=NEW.quantity_delta_base_units
@@ -140,7 +140,7 @@ class V3StockContractTests(unittest.TestCase):
     def _insert_c10_case(self, reversed_qty=400, physical_count=1000, actor="p", approver="o", verifier="v"):
         self.db.execute("""INSERT INTO v3_stock_reversal_cases VALUES(
             'c10-1','f','m2','c10m-1','i','l',?,?,'USABLE','PHYSICAL_COUNT',
-            '2026-12-01T00:00:00Z','evidence://photo-1',?,?,?,?,?,
+            '2026-12-01T00:00:00Z','evidence://photo-1',?,?,?, ?,
             'correction after physical inspection','c10-key','2026-12-01T00:00:01Z')""",
             (reversed_qty, physical_count, "a"*64, actor, approver, verifier))
 
