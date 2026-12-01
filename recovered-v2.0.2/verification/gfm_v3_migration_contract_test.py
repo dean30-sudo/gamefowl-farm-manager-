@@ -55,6 +55,15 @@ BEGIN SELECT RAISE(ABORT,'legacy C-10 inbound guard'); END;
 """
 
 OVERLAY = """
+INSERT INTO bird_status_events(
+ event_id,farm_id,bird_id,status,effective_at_utc,recorded_by_person_id,reason,
+ is_correction_successor,supersedes_event_id
+)
+SELECT c.reserved_successor_event_id,c.farm_id,c.bird_id,c.proposed_status,
+ c.reviewed_at_utc,c.reviewed_by_person_id,c.reason,1,c.source_event_id
+FROM bird_correction_cases c
+LEFT JOIN bird_status_events e ON e.event_id=c.reserved_successor_event_id
+WHERE c.case_state='APPROVED' AND e.event_id IS NULL;
 DROP TRIGGER IF EXISTS trg_c07_create_successor_after_approval;
 DROP TRIGGER IF EXISTS trg_c10_reversal_validation;
 DROP TRIGGER IF EXISTS trg_c10_reversal_inbound_disabled;
@@ -84,14 +93,34 @@ LEFT JOIN bird_status_events e
   ON e.event_id = c.reserved_successor_event_id
 WHERE c.case_state = 'APPROVED'
   AND (
-    e.event_id IS NULL
-    OR e.farm_id != c.farm_id
-    OR e.bird_id != c.bird_id
-    OR e.status != c.proposed_status
-    OR COALESCE(e.effective_at_utc, '') != COALESCE(c.reviewed_at_utc, '')
-    OR e.is_correction_successor != 1
-    OR COALESCE(e.supersedes_event_id, '') != c.source_event_id
-    OR COALESCE(e.recorded_by_person_id, '') != COALESCE(c.reviewed_by_person_id, '')
+    c.reviewed_at_utc IS NULL
+    OR c.reviewed_by_person_id IS NULL
+    OR c.reviewed_by_person_id = c.requested_by_person_id
+    OR TRIM(c.reserved_successor_event_id) = ''
+    OR NOT EXISTS (
+      SELECT 1 FROM bird_status_events src
+      WHERE src.event_id = c.source_event_id
+        AND src.farm_id = c.farm_id
+        AND src.bird_id = c.bird_id
+    )
+    OR EXISTS (
+      SELECT 1 FROM bird_status_events other
+      WHERE other.farm_id = c.farm_id AND other.bird_id = c.bird_id
+        AND other.is_correction_successor = 1
+        AND other.supersedes_event_id = c.source_event_id
+        AND other.event_id != c.reserved_successor_event_id
+    )
+    OR (
+      e.event_id IS NOT NULL AND (
+        e.farm_id != c.farm_id
+        OR e.bird_id != c.bird_id
+        OR e.status != c.proposed_status
+        OR COALESCE(e.effective_at_utc, '') != COALESCE(c.reviewed_at_utc, '')
+        OR e.is_correction_successor != 1
+        OR COALESCE(e.supersedes_event_id, '') != c.source_event_id
+        OR COALESCE(e.recorded_by_person_id, '') != COALESCE(c.reviewed_by_person_id, '')
+      )
+    )
   )
 """
 
@@ -146,17 +175,26 @@ class MigrationContractTests(unittest.TestCase):
         finally:
             db.close()
 
-    def test_migration_preflight_rejects_missing_or_mismatched_successor(self):
-        for successor, effective_at in ((False, None), (True, "2026-01-04")):
-            with self.subTest(successor=successor, effective_at=effective_at):
-                db = self._legacy_approved_case(
-                    with_successor=successor, effective_at=effective_at
-                )
-                try:
-                    invalid = db.execute(PREFLIGHT_SQL).fetchone()[0]
-                    self.assertEqual(invalid, 1)
-                finally:
-                    db.close()
+    def test_migration_backfills_valid_missing_successor(self):
+        db = self._legacy_approved_case(with_successor=False, effective_at=None)
+        try:
+            self.assertEqual(db.execute(PREFLIGHT_SQL).fetchone()[0], 0)
+            db.executescript(OVERLAY)
+            row = db.execute("""SELECT status,effective_at_utc,recorded_by_person_id,
+                reason,is_correction_successor,supersedes_event_id
+                FROM bird_status_events WHERE event_id='succ'""").fetchone()
+            self.assertEqual(row, ('DECEASED','2026-01-03','reviewer',
+                                   'original request reason',1,'src'))
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM bird_status_events WHERE event_id='succ'").fetchone()[0], 1)
+        finally:
+            db.close()
+
+    def test_migration_preflight_rejects_mismatched_successor(self):
+        db = self._legacy_approved_case(with_successor=True, effective_at="2026-01-04")
+        try:
+            self.assertEqual(db.execute(PREFLIGHT_SQL).fetchone()[0], 1)
+        finally:
+            db.close()
 
     @staticmethod
     def _legacy_approved_case(with_successor, effective_at):
