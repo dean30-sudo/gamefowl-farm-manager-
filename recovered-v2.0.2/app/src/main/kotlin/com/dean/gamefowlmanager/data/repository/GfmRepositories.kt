@@ -6,6 +6,10 @@ import com.dean.gamefowlmanager.domain.policy.*
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.util.UUID
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -1630,4 +1634,126 @@ class InventoryRepository @Inject constructor(
         // recordStockMovement(); the append-only movement ledger remains the sole stock source.
     }
 
+}
+
+
+/** Exact decimal conversion: fractional quantities not representable at unitScale are rejected. */
+object V3StockUnits {
+    fun toBaseUnits(quantity: BigDecimal, unitScale: Long): Long {
+        require(unitScale > 0L) { "unitScale must be positive" }
+        require(quantity.signum() >= 0) { "quantity cannot be negative" }
+        return quantity.multiply(BigDecimal.valueOf(unitScale))
+            .setScale(0, RoundingMode.UNNECESSARY)
+            .longValueExact()
+    }
+
+    fun fromBaseUnits(quantityBaseUnits: Long, unitScale: Long): BigDecimal {
+        require(unitScale > 0L) { "unitScale must be positive" }
+        return BigDecimal.valueOf(quantityBaseUnits).divide(BigDecimal.valueOf(unitScale))
+    }
+}
+
+data class V3StockMovementCommand(
+    val farmId: String,
+    val itemId: String,
+    val lotId: String?,
+    val movementType: String,
+    val quantity: BigDecimal,
+    val occurredAtUtc: String,
+    val recordedByPersonId: String,
+    val sourceType: String,
+    val sourceId: String,
+    val idempotencyKey: String
+)
+
+/**
+ * New stock writes use this integer ledger only. Legacy Double-based stock
+ * tables are retained for historical reads and are not silently converted.
+ */
+@Singleton
+class V3StockRepository @Inject constructor(
+    private val db: GfmDatabase,
+    private val dao: V3StockDao,
+    private val coreRepository: CoreRepository
+) {
+    suspend fun createItem(
+        farmId: String, actorPersonId: String, name: String,
+        categoryCode: String, baseUnitCode: String, unitScale: Long
+    ): String = db.withTransaction {
+        coreRepository.requireActiveOperator(farmId, actorPersonId, "createV3InventoryItem")
+        require(name.isNotBlank() && baseUnitCode.isNotBlank() && unitScale > 0L)
+        val id = UUID.randomUUID().toString()
+        dao.insertItem(V3InventoryItemEntity(id, farmId, name.trim(), categoryCode, baseUnitCode, unitScale, 1))
+        id
+    }
+
+    suspend fun createLot(
+        farmId: String, actorPersonId: String, itemId: String,
+        lotCode: String, expiryDate: String?, qualityState: String = "USABLE"
+    ): String = db.withTransaction {
+        coreRepository.requireActiveOperator(farmId, actorPersonId, "createV3InventoryLot")
+        require(dao.getActiveItem(farmId, itemId) != null) { "Inventory item not found" }
+        require(lotCode.isNotBlank())
+        require(qualityState in setOf("USABLE","DAMAGED","QUARANTINED","EXPIRED"))
+        val id = UUID.randomUUID().toString()
+        dao.insertLot(V3InventoryLotEntity(id, farmId, itemId, lotCode.trim(), expiryDate, qualityState))
+        id
+    }
+
+    suspend fun recordMovement(command: V3StockMovementCommand): V3StockMovementEntity = db.withTransaction {
+        coreRepository.requireActiveOperator(command.farmId, command.recordedByPersonId, "recordV3StockMovement")
+        require(command.idempotencyKey.isNotBlank() && command.sourceType.isNotBlank() && command.sourceId.isNotBlank())
+        val item = requireNotNull(dao.getActiveItem(command.farmId, command.itemId)) { "Active inventory item not found" }
+        require(command.quantity.signum() > 0) { "Stock quantity must be positive" }
+        val baseUnits = V3StockUnits.toBaseUnits(command.quantity, item.unitScale)
+        require(baseUnits > 0L) { "Stock quantity rounds to zero base units" }
+        val inbound = setOf("GOODS_RECEIPT","ADJUSTMENT_IN")
+        val outbound = setOf("STOCK_ISSUE","VACCINATION_USAGE","ADJUSTMENT_OUT")
+        require(command.movementType in inbound + outbound) {
+            "Unsupported stock movement; C-10 REVERSAL_INBOUND remains disabled in v3"
+        }
+        val delta = if (command.movementType in inbound) baseUnits else -baseUnits
+        val payloadHash = digest(listOf(command.farmId,command.itemId,command.lotId.orEmpty(),
+            command.movementType,baseUnits.toString(),command.occurredAtUtc,
+            command.recordedByPersonId,command.sourceType,command.sourceId).joinToString("|"))
+        dao.getByIdempotencyKey(command.farmId, command.idempotencyKey)?.let { existing ->
+            require(existing.payloadHash == payloadHash) {
+                "Idempotency key was already used with a different stock movement payload"
+            }
+            return@withTransaction existing
+        }
+        if (command.lotId != null) {
+            val lot = requireNotNull(dao.getLot(command.farmId, command.lotId)) { "Inventory lot not found" }
+            require(lot.itemId == command.itemId) { "Lot belongs to a different item" }
+            if (delta < 0L) {
+                require(lot.qualityState == "USABLE") { "Damaged, quarantined or expired lots cannot be issued" }
+                require(lot.expiryDate == null || lot.expiryDate >= command.occurredAtUtc.take(10)) {
+                    "Expired lot cannot be issued"
+                }
+                require(Math.addExact(dao.getLotBalance(command.farmId, command.lotId), delta) >= 0L) {
+                    "Insufficient lot balance"
+                }
+            }
+        } else if (delta < 0L) {
+            require(Math.addExact(dao.getItemBalance(command.farmId, command.itemId), delta) >= 0L) {
+                "Insufficient item balance"
+            }
+        }
+        val movement = V3StockMovementEntity(
+            UUID.randomUUID().toString(), command.farmId, command.itemId, command.lotId,
+            command.movementType, delta, command.occurredAtUtc, command.recordedByPersonId,
+            command.sourceType, command.sourceId, command.idempotencyKey, payloadHash
+        )
+        dao.insertMovement(movement)
+        movement
+    }
+
+    fun observeMovements(farmId: String): Flow<List<V3StockMovementEntity>> = dao.observeMovements(farmId)
+
+    suspend fun getItemBalanceBaseUnits(farmId: String, itemId: String): Long =
+        dao.getItemBalance(farmId, itemId)
+
+    private fun digest(value: String): String =
+        MessageDigest.getInstance("SHA-256").digest(value.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 }
