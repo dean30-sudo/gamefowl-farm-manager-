@@ -998,6 +998,7 @@ data class V3StockReversalCaseEntity(
     @ColumnInfo(name = "farm_id") val farmId: String,
     @ColumnInfo(name = "original_movement_id") val originalMovementId: String,
     @ColumnInfo(name = "inbound_movement_id") val inboundMovementId: String,
+    @ColumnInfo(name = "movement_payload_hash") val movementPayloadHash: String,
     @ColumnInfo(name = "item_id") val itemId: String,
     @ColumnInfo(name = "lot_id") val lotId: String,
     @ColumnInfo(name = "reversed_quantity_base_units") val reversedQuantityBaseUnits: Long,
