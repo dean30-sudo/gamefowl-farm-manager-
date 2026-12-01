@@ -17,6 +17,8 @@ import androidx.lifecycle.viewModelScope
 import com.dean.gamefowlmanager.data.local.*
 import com.dean.gamefowlmanager.data.repository.CoreRepository
 import com.dean.gamefowlmanager.data.repository.InventoryRepository
+import com.dean.gamefowlmanager.data.repository.V3StockRepository
+import com.dean.gamefowlmanager.data.repository.V3StockMovementCommand
 import com.dean.gamefowlmanager.domain.policy.FarmRole
 import com.dean.gamefowlmanager.domain.policy.StockMovementType
 import com.dean.gamefowlmanager.ui.components.*
@@ -25,6 +27,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.time.Instant
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
@@ -41,7 +45,10 @@ data class InventoryUiState(
     val movements: List<InventoryStockMovementEntity> = emptyList(),
     val reversals: List<StockReversalRequestEntity> = emptyList(),
     val formulations: List<FeedFormulationEntity> = emptyList(),
-    val feedingRecords: List<FeedingRecordEntity> = emptyList()
+    val feedingRecords: List<FeedingRecordEntity> = emptyList(),
+    val v3Items: List<V3InventoryItemEntity> = emptyList(),
+    val v3Lots: List<V3InventoryLotEntity> = emptyList(),
+    val v3Movements: List<V3StockMovementEntity> = emptyList()
 )
 
 @HiltViewModel
@@ -49,7 +56,8 @@ data class InventoryUiState(
 class InventoryViewModel @Inject constructor(
     private val sessionManager: FarmSessionManager,
     private val coreRepository: CoreRepository,
-    private val inventoryRepository: InventoryRepository
+    private val inventoryRepository: InventoryRepository,
+    private val v3StockRepository: V3StockRepository
 ) : ViewModel() {
 
     private val resolvedSession = combine(
@@ -87,7 +95,17 @@ class InventoryViewModel @Inject constructor(
                 inventoryRepository.observeFeedingRecords(farmId)
             ) { formulations, feedings -> formulations to feedings }
 
-            combine(f1, f2, f3) { (staff, cats, balances), (lots, movs, revs), (formulations, feedings) ->
+            val f4 = combine(
+                v3StockRepository.observeItems(farmId),
+                v3StockRepository.observeLots(farmId),
+                v3StockRepository.observeMovements(farmId)
+            ) { items, lots, movements -> Triple(items, lots, movements) }
+
+            combine(f1, f2, f3, f4) { a, b, c3, d ->
+                val (staff, cats, balances) = a
+                val (lots, movs, revs) = b
+                val (formulations, feedings) = c3
+                val (v3Items, v3Lots, v3Movements) = d
                 InventoryUiState(
                     isLoading = false,
                     hasFarm = true,
@@ -100,7 +118,10 @@ class InventoryViewModel @Inject constructor(
                     movements = movs,
                     reversals = revs,
                     formulations = formulations,
-                    feedingRecords = feedings
+                    feedingRecords = feedings,
+                    v3Items = v3Items,
+                    v3Lots = v3Lots,
+                    v3Movements = v3Movements
                 )
             }
         }
@@ -192,6 +213,68 @@ class InventoryViewModel @Inject constructor(
                 )
             }.onSuccess { onResult(null) }
                 .onFailure { onResult(it.message ?: "C-10 reversal rejected") }
+        }
+    }
+
+
+    fun createV3Item(
+        name: String, categoryCode: String, unitCode: String, unitScale: Long,
+        onResult: (String?) -> Unit
+    ) {
+        val state = uiState.value
+        val farmId = state.farmId ?: return onResult("No active farm")
+        val actorId = state.activePersonId ?: return onResult("No active operator")
+        viewModelScope.launch {
+            runCatching {
+                v3StockRepository.createItem(farmId, actorId, name, categoryCode, unitCode, unitScale)
+            }.onSuccess { onResult(null) }
+                .onFailure { onResult(it.message ?: "Failed to create integer-ledger item") }
+        }
+    }
+
+    fun createV3Lot(
+        itemId: String, lotCode: String, expiryDate: String?, qualityState: String,
+        onResult: (String?) -> Unit
+    ) {
+        val state = uiState.value
+        val farmId = state.farmId ?: return onResult("No active farm")
+        val actorId = state.activePersonId ?: return onResult("No active operator")
+        viewModelScope.launch {
+            runCatching {
+                v3StockRepository.createLot(farmId, actorId, itemId, lotCode, expiryDate, qualityState)
+            }.onSuccess { onResult(null) }
+                .onFailure { onResult(it.message ?: "Failed to create integer-ledger lot") }
+        }
+    }
+
+    fun recordV3Movement(
+        itemId: String, lotId: String?, movementType: String, quantity: String,
+        sourceId: String, idempotencyKey: String, onResult: (String?) -> Unit
+    ) {
+        val state = uiState.value
+        val farmId = state.farmId ?: return onResult("No active farm")
+        val actorId = state.activePersonId ?: return onResult("No active operator")
+        val amount = runCatching { BigDecimal(quantity.trim()) }.getOrElse {
+            return onResult("Enter a valid decimal quantity")
+        }
+        viewModelScope.launch {
+            runCatching {
+                v3StockRepository.recordMovement(
+                    V3StockMovementCommand(
+                        farmId = farmId,
+                        itemId = itemId,
+                        lotId = lotId,
+                        movementType = movementType,
+                        quantity = amount,
+                        occurredAtUtc = Instant.now().toString(),
+                        recordedByPersonId = actorId,
+                        sourceType = "MANUAL",
+                        sourceId = sourceId.ifBlank { idempotencyKey },
+                        idempotencyKey = idempotencyKey
+                    )
+                )
+            }.onSuccess { onResult(null) }
+                .onFailure { onResult(it.message ?: "Integer-ledger movement rejected") }
         }
     }
 
