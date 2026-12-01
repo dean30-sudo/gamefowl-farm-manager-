@@ -1769,6 +1769,11 @@ class GfmV3Repository @Inject constructor(
         require(dao.getActiveActor(entity.farmId, entity.recordedByActorId) != null)
         require(entity.statusCode in setOf("ACTIVE","SOLD","LOST","DECEASED","RETIRED","QUARANTINED"))
         require(entity.reason.isNotBlank())
+        if (entity.statusCode == "DECEASED") {
+            require(dao.hasRole(entity.farmId, entity.recordedByActorId, "FARM_OWNER")) {
+                "DECEASED status requires Farm Owner authority"
+            }
+        }
         dao.insertStatusEvent(entity)
     }
 
@@ -1861,6 +1866,14 @@ class GfmV3Repository @Inject constructor(
             (entity.movementType in negativeTypes && entity.quantityDeltaBaseUnits < 0L)) {
             "Movement sign does not match movement type"
         }
+        val currentBalance = if (entity.lotId != null) {
+            dao.lotBalanceBaseUnits(entity.farmId, entity.lotId)
+        } else {
+            dao.itemBalanceBaseUnits(entity.farmId, entity.itemId)
+        }
+        require(entity.quantityDeltaBaseUnits >= 0L || currentBalance + entity.quantityDeltaBaseUnits >= 0L) {
+            "Stock movement would create a negative usable balance"
+        }
         dao.insertStockMovement(entity)
     }
 
@@ -1882,16 +1895,16 @@ class GfmV3Repository @Inject constructor(
             command.approverActorId,command.verifierActorId,command.requestedQuantityBaseUnits.toString(),
             command.countedQuantityBaseUnits.toString(),command.conditionCode,command.verifiedAtUtc,
             command.verificationMethod,command.evidenceReference,command.reason).joinToString("|"))
-        dao.getReversalByIdempotencyKey(command.farmId, command.idempotencyKey)?.let { existing ->
-            require(existing.payloadHash == payloadHash) { "C-10 idempotency key replayed with a different payload" }
-            return@withTransaction existing
-        }
         listOf(command.requesterActorId,command.approverActorId,command.verifierActorId).forEach { actorId ->
             require(dao.getActiveActor(command.farmId, actorId) != null) { "C-10 actor is inactive or outside this farm" }
         }
         require(reauthenticationVerifier.verify(command.requesterActorId, command.requesterReauthProof)) { "Requester re-authentication failed" }
         require(reauthenticationVerifier.verify(command.approverActorId, command.approverReauthProof)) { "Approver re-authentication failed" }
         require(reauthenticationVerifier.verify(command.verifierActorId, command.verifierReauthProof)) { "Verifier re-authentication failed" }
+        dao.getReversalByIdempotencyKey(command.farmId, command.idempotencyKey)?.let { existing ->
+            require(existing.payloadHash == payloadHash) { "C-10 idempotency key replayed with a different payload" }
+            return@withTransaction existing
+        }
         val ownerAuthority = dao.hasRole(command.farmId, command.approverActorId, "FARM_OWNER") ||
             dao.hasRole(command.farmId, command.approverActorId, "MANAGER", "OWNER")
         require(ownerAuthority) { "Approver must be Farm Owner or Manager with active Owner authorization" }
