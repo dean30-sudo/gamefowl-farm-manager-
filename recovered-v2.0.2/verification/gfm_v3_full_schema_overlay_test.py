@@ -160,6 +160,27 @@ class FullV2ToV3OverlayTests(unittest.TestCase):
         finally:
             db.close()
 
+
+    def test_successor_trigger_failure_rolls_back_approval_in_full_schema(self):
+        db = new_v2_database()
+        try:
+            add_case(db, "new-case", "SOLD", "original reason", "succ")
+            db.executescript(OVERLAY)
+            db.execute("DROP TRIGGER trg_c07_ordinary_event_cannot_use_reserved_id")
+            db.execute("""INSERT INTO bird_status_events(
+                event_id,farm_id,bird_id,status,effective_at_utc,recorded_by_person_id,
+                reason,is_correction_successor,supersedes_event_id
+            ) VALUES('succ','f','b','ACTIVE','t2','owner','conflicting event',0,NULL)""")
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute("""UPDATE bird_correction_cases SET case_state='APPROVED',
+                    reviewed_by_person_id='owner',reviewed_at_utc='t2',review_note='note'
+                    WHERE case_id='new-case'""")
+            state = db.execute("SELECT case_state FROM bird_correction_cases WHERE case_id='new-case'").fetchone()[0]
+            self.assertEqual(state, "OPEN")
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM bird_status_events WHERE event_id='succ'").fetchone()[0], 1)
+        finally:
+            db.close()
+
     def test_full_schema_overlay_blocks_both_c10_write_paths_and_is_idempotent(self):
         db = new_v2_database()
         try:
