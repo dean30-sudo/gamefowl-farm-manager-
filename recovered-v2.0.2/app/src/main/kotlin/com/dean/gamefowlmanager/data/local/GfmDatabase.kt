@@ -688,6 +688,11 @@ object V3StockSchemaContract {
                               AND c.lot_id=NEW.lot_id
                               AND c.reversed_quantity_base_units=NEW.quantity_delta_base_units
                               AND c.actor_person_id=NEW.recorded_by_person_id
+                              AND c.movement_payload_hash=NEW.payload_hash
+                              AND NEW.source_type='C10_REVERSAL'
+                              AND NEW.source_id=c.reversal_id
+                              AND NEW.idempotency_key='C10:' || c.idempotency_key
+                              AND NEW.occurred_at_utc=c.created_at_utc
                               AND c.original_movement_id != NEW.movement_id
                         )
                     ) THEN RAISE(ABORT, 'C-10 reversal movement requires a matching evidence-backed reversal case')
