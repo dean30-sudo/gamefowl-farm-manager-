@@ -246,6 +246,13 @@ class GfmV3MigrationInstrumentedTest {
             assertEquals(1, migrated.query(
                 "SELECT COUNT(*) FROM v3_stock_reversal_cases WHERE reversal_id='case-1'"
             ).use { it.moveToFirst(); it.getInt(0) })
+            migrated.query("SELECT source_type,source_id,idempotency_key,payload_hash FROM v3_stock_movements WHERE movement_id='inbound-1'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("C10_REVERSAL", it.getString(0))
+                assertEquals("case-1", it.getString(1))
+                assertEquals("C10:c10-key", it.getString(2))
+                assertEquals("hash-c10", it.getString(3))
+            }
 
             val evidenceDelete = runCatching {
                 migrated.execSQL("DELETE FROM attachments WHERE entity_id='case-1' AND entity_type='STOCK_REVERSAL'")
