@@ -390,6 +390,21 @@ fun InventoryScreen(
     val reversedOrigIds = remember(state.reversals) { state.reversals.map { it.originalMovementId }.toSet() }
     val lowStockCount = remember(state.itemBalances) { state.itemBalances.count { it.onHandQty <= it.reorderThreshold } }
 
+    val v3ItemBalanceBase = remember(state.v3Items, state.v3Movements) {
+        state.v3Items.associate { item ->
+            item.itemId to state.v3Movements
+                .filter { it.itemId == item.itemId }
+                .sumOf { it.quantityDeltaBaseUnits }
+        }
+    }
+    val v3LotBalanceBase = remember(state.v3Lots, state.v3Movements) {
+        state.v3Lots.associate { lot ->
+            lot.lotId to state.v3Movements
+                .filter { it.lotId == lot.lotId }
+                .sumOf { it.quantityDeltaBaseUnits }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
