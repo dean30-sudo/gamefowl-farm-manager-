@@ -154,14 +154,18 @@ class V3StockContractTests(unittest.TestCase):
         self.movement("m1", "GOODS_RECEIPT", 1000, "k1")
         self.movement("m2", "STOCK_ISSUE", -400, "k2")
 
-    def _insert_c10_case(self, reversed_qty=400, physical_count=1000, actor="p", approver="o", verifier="v", attachment_mime="image/jpeg", case_mime="image/jpeg"):
+    def _insert_c10_case(self, reversed_qty=400, physical_count=1000, actor="p", approver="o", verifier="v",
+                         attachment_mime="image/jpeg", case_mime="image/jpeg",
+                         inspected_at="2026-12-01T00:00:00Z", evidence_reference="content://evidence/photo-1",
+                         reason="correction after physical inspection",
+                         movement_payload_hash="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"):
         self.db.execute("INSERT INTO attachments VALUES(?,?,?,?,?,?,?,?)",
-            ("att-c10","f","STOCK_REVERSAL","c10-1","content://evidence/photo-1","a"*64,attachment_mime,"2026-12-01T00:00:01Z"))
+            ("att-c10","f","STOCK_REVERSAL","c10-1",evidence_reference,"a"*64,attachment_mime,"2026-12-01T00:00:01Z"))
         self.db.execute("""INSERT INTO v3_stock_reversal_cases VALUES(
-            'c10-1','f','m2','c10m-1','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','i','l',?,?,'USABLE','PHYSICAL_COUNT',
-            '2026-12-01T00:00:00Z','content://evidence/photo-1',?,?,?,?,?,
-            'correction after physical inspection','c10-key','2026-12-01T00:00:01Z')""",
-            (reversed_qty, physical_count, "a"*64, case_mime, actor, approver, verifier))
+            'c10-1','f','m2','c10m-1',?,'i','l',?,?,'USABLE','PHYSICAL_COUNT',
+            ?,?,?,?,?,?,?,?,?,'c10-key','2026-12-01T00:00:01Z')""",
+            (movement_payload_hash, reversed_qty, physical_count, inspected_at, evidence_reference,
+             "a"*64, case_mime, actor, approver, verifier, reason))
 
     def test_c10_reversal_requires_three_separate_accounts_and_reconciles(self):
         self._prepare_reversal()
@@ -185,6 +189,27 @@ class V3StockContractTests(unittest.TestCase):
         self._prepare_reversal()
         with self.assertRaisesRegex(sqlite3.IntegrityError,"evidence attachment metadata"):
             self._insert_c10_case(case_mime="image/png")
+
+
+    def test_c10_rejects_invalid_inspection_timestamp(self):
+        self._prepare_reversal()
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"physical inspection evidence"):
+            self._insert_c10_case(inspected_at="not-a-date")
+
+    def test_c10_requires_content_uri_evidence(self):
+        self._prepare_reversal()
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"physical inspection evidence"):
+            self._insert_c10_case(evidence_reference="file:///tmp/evidence.jpg")
+
+    def test_c10_rejects_short_reason(self):
+        self._prepare_reversal()
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"physical inspection evidence"):
+            self._insert_c10_case(reason="bad")
+
+    def test_c10_requires_sha256_movement_payload_hash(self):
+        self._prepare_reversal()
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"physical inspection evidence"):
+            self._insert_c10_case(movement_payload_hash="not-a-sha256")
 
     def test_c10_rejects_duplicate_people(self):
         self._prepare_reversal()
