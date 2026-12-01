@@ -1864,8 +1864,8 @@ class V3StockRepository @Inject constructor(
         }
 
         val now = Instant.now().toString()
-        val reversalId = "c10-\${UUID.randomUUID()}"
-        val inboundMovementId = "c10m-\${UUID.randomUUID()}"
+        val reversalId = "c10-${UUID.randomUUID()}"
+        val inboundMovementId = "c10m-${UUID.randomUUID()}"
         val evidenceHash = command.evidenceSha256.lowercase()
         val case = V3StockReversalCaseEntity(
             reversalId = reversalId,
@@ -1917,19 +1917,19 @@ class V3StockRepository @Inject constructor(
             recordedByPersonId = command.actorPersonId,
             sourceType = "C10_REVERSAL",
             sourceId = reversalId,
-            idempotencyKey = "C10:\${command.idempotencyKey.trim()}",
+            idempotencyKey = "C10:${command.idempotencyKey.trim()}",
             payloadHash = digest(movementPayload)
         )
         dao.insertMovement(movement)
         coreDao.insertAuditLog(
             AuditLogEntity(
-                auditId = "aud-\${UUID.randomUUID()}",
+                auditId = "aud-${UUID.randomUUID()}",
                 farmId = command.farmId,
                 actorPersonId = command.actorPersonId,
                 entityType = "V3_STOCK_REVERSAL",
                 entityId = reversalId,
                 action = "C10_PHYSICAL_REVERSAL_COMMITTED",
-                detailJson = "original=\${original.movementId}; inbound=$inboundMovementId; baseUnits=$reversedBase; physicalCount=$physicalBase; approver=\${command.approverPersonId}; verifier=\${command.verifierPersonId}; evidenceSha256=$evidenceHash",
+                detailJson = "original=${original.movementId}; inbound=$inboundMovementId; baseUnits=$reversedBase; physicalCount=$physicalBase; approver=${command.approverPersonId}; verifier=${command.verifierPersonId}; evidenceSha256=$evidenceHash",
                 createdAtUtc = now
             )
         )
