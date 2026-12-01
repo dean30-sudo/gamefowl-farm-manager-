@@ -50,7 +50,7 @@ jobs:
       - name: Run Room migration tests on Android emulator
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
