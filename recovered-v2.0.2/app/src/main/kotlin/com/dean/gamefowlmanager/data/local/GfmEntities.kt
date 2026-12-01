@@ -897,3 +897,70 @@ data class FeedingRecordEntity(
     @ColumnInfo(name = "fed_at_utc") val fedAtUtc: String,
     @ColumnInfo(name = "fed_by_person_id") val fedByPersonId: String
 )
+
+
+/**
+ * GFM v3 canonical integer stock model. The v2 REAL-valued tables remain as
+ * immutable legacy history during migration; all new stock writes use base units.
+ */
+@Entity(
+    tableName = "v3_inventory_items",
+    indices = [Index(value = ["farm_id", "item_id"], unique = true), Index(value = ["farm_id", "name"], unique = true)],
+    foreignKeys = [ForeignKey(entity = FarmEntity::class, parentColumns = ["farm_id"], childColumns = ["farm_id"], onDelete = ForeignKey.RESTRICT)]
+)
+data class V3InventoryItemEntity(
+    @PrimaryKey @ColumnInfo(name = "item_id") val itemId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    val name: String,
+    @ColumnInfo(name = "category_code") val categoryCode: String,
+    @ColumnInfo(name = "base_unit_code") val baseUnitCode: String,
+    @ColumnInfo(name = "unit_scale") val unitScale: Long,
+    @ColumnInfo(name = "is_active") val isActive: Int
+)
+
+@Entity(
+    tableName = "v3_inventory_lots",
+    indices = [
+        Index(value = ["farm_id", "lot_id"], unique = true),
+        Index(value = ["farm_id", "item_id"]),
+        Index(value = ["farm_id", "item_id", "lot_code"], unique = true)
+    ],
+    foreignKeys = [ForeignKey(entity = V3InventoryItemEntity::class, parentColumns = ["farm_id", "item_id"], childColumns = ["farm_id", "item_id"], onDelete = ForeignKey.RESTRICT)]
+)
+data class V3InventoryLotEntity(
+    @PrimaryKey @ColumnInfo(name = "lot_id") val lotId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "item_id") val itemId: String,
+    @ColumnInfo(name = "lot_code") val lotCode: String,
+    @ColumnInfo(name = "expiry_date") val expiryDate: String?,
+    @ColumnInfo(name = "quality_state") val qualityState: String
+)
+
+@Entity(
+    tableName = "v3_stock_movements",
+    indices = [
+        Index(value = ["farm_id", "movement_id"], unique = true),
+        Index(value = ["farm_id", "idempotency_key"], unique = true),
+        Index(value = ["farm_id", "item_id", "occurred_at_utc"]),
+        Index(value = ["farm_id", "lot_id"])
+    ],
+    foreignKeys = [
+        ForeignKey(entity = V3InventoryItemEntity::class, parentColumns = ["farm_id", "item_id"], childColumns = ["farm_id", "item_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3InventoryLotEntity::class, parentColumns = ["farm_id", "lot_id"], childColumns = ["farm_id", "lot_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = FarmPersonLinkEntity::class, parentColumns = ["farm_id", "person_id"], childColumns = ["farm_id", "recorded_by_person_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class V3StockMovementEntity(
+    @PrimaryKey @ColumnInfo(name = "movement_id") val movementId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "item_id") val itemId: String,
+    @ColumnInfo(name = "lot_id") val lotId: String?,
+    @ColumnInfo(name = "movement_type") val movementType: String,
+    @ColumnInfo(name = "quantity_delta_base_units") val quantityDeltaBaseUnits: Long,
+    @ColumnInfo(name = "occurred_at_utc") val occurredAtUtc: String,
+    @ColumnInfo(name = "recorded_by_person_id") val recordedByPersonId: String,
+    @ColumnInfo(name = "source_type") val sourceType: String,
+    @ColumnInfo(name = "source_id") val sourceId: String,
+    @ColumnInfo(name = "idempotency_key") val idempotencyKey: String,
+    @ColumnInfo(name = "payload_hash") val payloadHash: String
+)
