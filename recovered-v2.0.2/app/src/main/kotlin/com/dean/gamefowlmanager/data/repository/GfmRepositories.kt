@@ -1791,6 +1791,14 @@ class V3StockRepository @Inject constructor(
      * This is account-level separation; the offline app cannot biometrically prove three humans.
      */
     suspend fun reverseMovement(command: V3StockReversalCommand): V3StockReversalCaseEntity = db.withTransaction {
+        val idempotencyKey = command.idempotencyKey.trim()
+        val reason = command.reason.trim()
+        val evidenceUri = command.evidenceReference.trim()
+        val evidenceMimeType = command.evidenceMimeType.trim()
+        val providedEvidenceHash = command.evidenceSha256.trim()
+        val inspectionMethod = command.inspectionMethod.trim()
+        val physicalCondition = command.physicalCondition.trim()
+
         require(command.actorPersonId != command.approverPersonId &&
             command.actorPersonId != command.verifierPersonId &&
             command.approverPersonId != command.verifierPersonId) {
@@ -1805,31 +1813,31 @@ class V3StockRepository @Inject constructor(
             throw PolicyViolation.C10UnauthorizedApprover()
         }
         require(actor.isActive == 1 && verifier.isActive == 1)
-        require(command.idempotencyKey.isNotBlank()) { "C-10 idempotency key is required" }
-        require(command.reason.trim().length >= 8) { "C-10 reversal reason must contain at least 8 characters" }
-        require(command.evidenceReference.startsWith("content://")) { "C-10 evidence must be attached from a persisted document URI" }
-        require(command.evidenceMimeType.isNotBlank()) { "C-10 evidence MIME type is required" }
-        require(command.evidenceSha256.matches(Regex("^[0-9a-fA-F]{64}$"))) {
+        require(idempotencyKey.isNotBlank()) { "C-10 idempotency key is required" }
+        require(reason.length >= 8) { "C-10 reversal reason must contain at least 8 characters" }
+        require(evidenceUri.startsWith("content://")) { "C-10 evidence must be attached from a persisted document URI" }
+        require(evidenceMimeType.isNotBlank()) { "C-10 evidence MIME type is required" }
+        require(providedEvidenceHash.matches(Regex("^[0-9a-fA-F]{64}$"))) {
             "C-10 evidence SHA-256 must be 64 hexadecimal characters"
         }
-        val actualEvidenceHash = hashPersistedEvidence(command.evidenceReference)
-        require(actualEvidenceHash.equals(command.evidenceSha256, ignoreCase = true)) {
+        val actualEvidenceHash = hashPersistedEvidence(evidenceUri)
+        require(actualEvidenceHash.equals(providedEvidenceHash, ignoreCase = true)) {
             "C-10 evidence file hash does not match the selected attachment bytes"
         }
-        val actualMimeType = context.contentResolver.getType(Uri.parse(command.evidenceReference))
-        require(actualMimeType == null || actualMimeType == command.evidenceMimeType) {
+        val actualMimeType = context.contentResolver.getType(Uri.parse(evidenceUri))
+        require(actualMimeType == null || actualMimeType == evidenceMimeType) {
             "C-10 evidence MIME type does not match the selected attachment"
         }
-        require(command.inspectionMethod in setOf("PHYSICAL_COUNT", "WEIGH_SCALE", "SEALED_PACKAGE_COUNT", "OTHER")) {
+        require(inspectionMethod in setOf("PHYSICAL_COUNT", "WEIGH_SCALE", "SEALED_PACKAGE_COUNT", "OTHER")) {
             "C-10 inspection method is invalid"
         }
-        require(command.physicalCondition in setOf("USABLE", "DAMAGED", "QUARANTINED", "EXPIRED")) {
+        require(physicalCondition in setOf("USABLE", "DAMAGED", "QUARANTINED", "EXPIRED")) {
             "C-10 physical condition is invalid"
         }
-        val inspectedAt = Instant.parse(command.inspectedAtUtc)
+        val inspectedAt = Instant.parse(command.inspectedAtUtc.trim())
         require(!inspectedAt.isAfter(Instant.now().plusSeconds(300))) { "C-10 inspection time cannot be in the future" }
 
-        val original = requireNotNull(dao.getMovement(command.farmId, command.originalMovementId)) {
+        val original = requireNotNull(dao.getMovement(command.farmId, command.originalMovementId.trim())) {
             "C-10 original stock movement was not found"
         }
         require(original.quantityDeltaBaseUnits < 0L &&
@@ -1850,17 +1858,17 @@ class V3StockRepository @Inject constructor(
         require(reversedBase > 0L) { "C-10 reversal quantity must be positive" }
         require(physicalBase >= 0L) { "C-10 physical count cannot be negative" }
 
-        dao.getReversalByIdempotencyKey(command.farmId, command.idempotencyKey)?.let { existing ->
-            require(existing.originalMovementId == command.originalMovementId &&
+        dao.getReversalByIdempotencyKey(command.farmId, idempotencyKey)?.let { existing ->
+            require(existing.originalMovementId == original.movementId &&
                 existing.reversedQuantityBaseUnits == reversedBase &&
                 existing.physicalCountBaseUnits == physicalBase &&
-                existing.physicalCondition == command.physicalCondition &&
-                existing.inspectionMethod == command.inspectionMethod &&
+                existing.physicalCondition == physicalCondition &&
+                existing.inspectionMethod == inspectionMethod &&
                 existing.inspectedAtUtc == inspectedAt.toString() &&
-                existing.evidenceReference == command.evidenceReference.trim() &&
-                existing.evidenceSha256.equals(command.evidenceSha256, ignoreCase = true) &&
-                existing.evidenceMimeType == command.evidenceMimeType &&
-                existing.reason == command.reason.trim() &&
+                existing.evidenceReference == evidenceUri &&
+                existing.evidenceSha256.equals(providedEvidenceHash, ignoreCase = true) &&
+                existing.evidenceMimeType == evidenceMimeType &&
+                existing.reason == reason &&
                 existing.actorPersonId == command.actorPersonId &&
                 existing.approverPersonId == command.approverPersonId &&
                 existing.verifierPersonId == command.verifierPersonId) {
@@ -1882,7 +1890,7 @@ class V3StockRepository @Inject constructor(
         val now = Instant.now().toString()
         val reversalId = "c10-${UUID.randomUUID()}"
         val inboundMovementId = "c10m-${UUID.randomUUID()}"
-        val evidenceHash = command.evidenceSha256.lowercase()
+        val evidenceHash = providedEvidenceHash.lowercase()
         val movementPayload = listOf(
             command.farmId, original.itemId, lotId, "C10_REVERSAL_INBOUND",
             reversedBase.toString(), now, command.actorPersonId, "C10_REVERSAL", reversalId
@@ -1898,17 +1906,17 @@ class V3StockRepository @Inject constructor(
             lotId = lotId,
             reversedQuantityBaseUnits = reversedBase,
             physicalCountBaseUnits = physicalBase,
-            physicalCondition = command.physicalCondition,
-            inspectionMethod = command.inspectionMethod,
+            physicalCondition = physicalCondition,
+            inspectionMethod = inspectionMethod,
             inspectedAtUtc = inspectedAt.toString(),
-            evidenceReference = command.evidenceReference.trim(),
+            evidenceReference = evidenceUri,
             evidenceSha256 = evidenceHash,
-            evidenceMimeType = command.evidenceMimeType,
+            evidenceMimeType = evidenceMimeType,
             actorPersonId = command.actorPersonId,
             approverPersonId = command.approverPersonId,
             verifierPersonId = command.verifierPersonId,
-            reason = command.reason.trim(),
-            idempotencyKey = command.idempotencyKey.trim(),
+            reason = reason,
+            idempotencyKey = idempotencyKey,
             createdAtUtc = now
         )
         coreDao.insertAttachment(
@@ -1917,14 +1925,14 @@ class V3StockRepository @Inject constructor(
                 farmId = command.farmId,
                 entityType = "STOCK_REVERSAL",
                 entityId = reversalId,
-                localUri = command.evidenceReference,
+                localUri = evidenceUri,
                 sha256Hex = evidenceHash,
-                mimeType = command.evidenceMimeType,
+                mimeType = evidenceMimeType,
                 createdAtUtc = now
             )
         )
         dao.insertReversalCase(case)
-        dao.updateLotQuality(command.farmId, lotId, command.physicalCondition)
+        dao.updateLotQuality(command.farmId, lotId, physicalCondition)
         // The database AFTER INSERT trigger creates the paired inbound movement atomically.
         requireNotNull(dao.getMovement(command.farmId, inboundMovementId)) { "C-10 paired inbound movement was not created" }
         coreDao.insertAuditLog(
