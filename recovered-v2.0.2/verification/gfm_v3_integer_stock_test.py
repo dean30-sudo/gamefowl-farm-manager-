@@ -22,6 +22,23 @@ CREATE UNIQUE INDEX index_v3_stock_movements_farm_id_idempotency_key ON v3_stock
 CREATE INDEX index_v3_stock_movements_farm_id_item_id_occurred_at_utc ON v3_stock_movements(farm_id,item_id,occurred_at_utc);
 CREATE INDEX index_v3_stock_movements_farm_id_lot_id ON v3_stock_movements(farm_id,lot_id);
 CREATE INDEX index_v3_stock_movements_farm_id_recorded_by_person_id ON v3_stock_movements(farm_id,recorded_by_person_id);
+CREATE TABLE v3_stock_reversal_cases(reversal_id TEXT NOT NULL PRIMARY KEY,farm_id TEXT NOT NULL,original_movement_id TEXT NOT NULL,inbound_movement_id TEXT NOT NULL,item_id TEXT NOT NULL,lot_id TEXT NOT NULL,reversed_quantity_base_units INTEGER NOT NULL,physical_count_base_units INTEGER NOT NULL,physical_condition TEXT NOT NULL,inspection_method TEXT NOT NULL,inspected_at_utc TEXT NOT NULL,evidence_reference TEXT NOT NULL,evidence_sha256 TEXT NOT NULL,actor_person_id TEXT NOT NULL,approver_person_id TEXT NOT NULL,verifier_person_id TEXT NOT NULL,reason TEXT NOT NULL,idempotency_key TEXT NOT NULL,created_at_utc TEXT NOT NULL,FOREIGN KEY(farm_id) REFERENCES farms(farm_id),FOREIGN KEY(farm_id,original_movement_id) REFERENCES v3_stock_movements(farm_id,movement_id),FOREIGN KEY(farm_id,lot_id) REFERENCES v3_inventory_lots(farm_id,lot_id),FOREIGN KEY(farm_id,actor_person_id) REFERENCES farm_person_links(farm_id,person_id),FOREIGN KEY(farm_id,approver_person_id) REFERENCES farm_person_links(farm_id,person_id),FOREIGN KEY(farm_id,verifier_person_id) REFERENCES farm_person_links(farm_id,person_id));
+CREATE UNIQUE INDEX index_v3_stock_reversal_cases_farm_id_inbound_movement_id ON v3_stock_reversal_cases(farm_id,inbound_movement_id);
+CREATE UNIQUE INDEX index_v3_stock_reversal_cases_farm_id_idempotency_key ON v3_stock_reversal_cases(farm_id,idempotency_key);
+CREATE TRIGGER trg_v3_stock_reversal_cases_validate BEFORE INSERT ON v3_stock_reversal_cases BEGIN
+ SELECT CASE
+ WHEN NEW.reversed_quantity_base_units<=0 OR NEW.physical_count_base_units<0 THEN RAISE(ABORT,'C-10 quantities must be positive')
+ WHEN NEW.actor_person_id=NEW.approver_person_id OR NEW.actor_person_id=NEW.verifier_person_id OR NEW.approver_person_id=NEW.verifier_person_id THEN RAISE(ABORT,'C-10 requires three distinct active membership IDs')
+ WHEN length(trim(NEW.reason))=0 OR length(trim(NEW.evidence_reference))=0 OR length(NEW.evidence_sha256)!=64 OR NEW.evidence_sha256 GLOB '*[^0-9a-fA-F]*' OR length(trim(NEW.inspection_method))=0 THEN RAISE(ABORT,'C-10 physical inspection evidence is incomplete')
+ WHEN NEW.physical_condition NOT IN ('USABLE','DAMAGED','QUARANTINED','EXPIRED') THEN RAISE(ABORT,'C-10 physical condition is invalid')
+ WHEN NOT EXISTS(SELECT 1 FROM v3_stock_movements m WHERE m.farm_id=NEW.farm_id AND m.movement_id=NEW.original_movement_id AND m.item_id=NEW.item_id AND m.lot_id=NEW.lot_id AND m.quantity_delta_base_units<0 AND m.movement_type IN ('STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT')) THEN RAISE(ABORT,'C-10 original movement invalid')
+ WHEN NEW.reversed_quantity_base_units>ABS((SELECT quantity_delta_base_units FROM v3_stock_movements WHERE farm_id=NEW.farm_id AND movement_id=NEW.original_movement_id))-COALESCE((SELECT SUM(reversed_quantity_base_units) FROM v3_stock_reversal_cases WHERE farm_id=NEW.farm_id AND original_movement_id=NEW.original_movement_id),0) THEN RAISE(ABORT,'C-10 reversal exceeds original quantity')
+ WHEN NEW.physical_count_base_units!=COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE farm_id=NEW.farm_id AND lot_id=NEW.lot_id),0)+NEW.reversed_quantity_base_units THEN RAISE(ABORT,'C-10 physical count does not reconcile')
+ WHEN NOT EXISTS(SELECT 1 FROM farm_person_links WHERE farm_id=NEW.farm_id AND person_id=NEW.actor_person_id AND is_active=1) OR NOT EXISTS(SELECT 1 FROM farm_person_links WHERE farm_id=NEW.farm_id AND person_id=NEW.verifier_person_id AND is_active=1) THEN RAISE(ABORT,'C-10 actor and verifier must be active')
+ WHEN NOT EXISTS(SELECT 1 FROM farm_person_links WHERE farm_id=NEW.farm_id AND person_id=NEW.approver_person_id AND is_active=1 AND role IN ('FARM_OWNER','MANAGER')) THEN RAISE(ABORT,'C-10 approver must be owner or manager')
+ END; END;
+CREATE TRIGGER trg_v3_stock_reversal_cases_append_only_update BEFORE UPDATE ON v3_stock_reversal_cases BEGIN SELECT RAISE(ABORT,'v3_stock_reversal_cases is append-only'); END;
+CREATE TRIGGER trg_v3_stock_reversal_cases_append_only_delete BEFORE DELETE ON v3_stock_reversal_cases BEGIN SELECT RAISE(ABORT,'v3_stock_reversal_cases is append-only'); END;
 CREATE TRIGGER trg_v3_stock_movements_append_only_update BEFORE UPDATE ON v3_stock_movements BEGIN SELECT RAISE(ABORT,'v3_stock_movements is append-only'); END;
 CREATE TRIGGER trg_v3_stock_movements_append_only_delete BEFORE DELETE ON v3_stock_movements BEGIN SELECT RAISE(ABORT,'v3_stock_movements is append-only'); END;
 CREATE TRIGGER trg_v3_stock_active_item_guard BEFORE INSERT ON v3_stock_movements
@@ -31,8 +48,13 @@ CREATE TRIGGER trg_v3_stock_movement_sign_guard BEFORE INSERT ON v3_stock_moveme
  SELECT CASE WHEN NEW.quantity_delta_base_units=0 THEN RAISE(ABORT,'Stock quantity cannot be zero')
  WHEN NEW.movement_type IN ('GOODS_RECEIPT','ADJUSTMENT_IN') AND NEW.quantity_delta_base_units<0 THEN RAISE(ABORT,'Inbound stock movement must be positive')
  WHEN NEW.movement_type IN ('STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT') AND NEW.quantity_delta_base_units>0 THEN RAISE(ABORT,'Outbound stock movement must be negative')
- WHEN NEW.movement_type='REVERSAL_INBOUND' THEN RAISE(ABORT,'C-10 disabled in v3')
- WHEN NEW.movement_type NOT IN ('GOODS_RECEIPT','ADJUSTMENT_IN','STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT','REVERSAL_INBOUND') THEN RAISE(ABORT,'Unsupported v3 stock movement type') END; END;
+ WHEN NEW.movement_type='REVERSAL_INBOUND' THEN RAISE(ABORT,'Legacy reversal movement type is not supported')
+ WHEN NEW.movement_type='C10_REVERSAL_INBOUND' AND (NEW.quantity_delta_base_units<0 OR NOT EXISTS(
+   SELECT 1 FROM v3_stock_reversal_cases c WHERE c.farm_id=NEW.farm_id AND c.inbound_movement_id=NEW.movement_id
+   AND c.item_id=NEW.item_id AND c.lot_id=NEW.lot_id AND c.reversed_quantity_base_units=NEW.quantity_delta_base_units
+   AND c.actor_person_id=NEW.recorded_by_person_id))
+   THEN RAISE(ABORT,'C-10 reversal movement requires a matching evidence-backed reversal case')
+ WHEN NEW.movement_type NOT IN ('GOODS_RECEIPT','ADJUSTMENT_IN','STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT','C10_REVERSAL_INBOUND') THEN RAISE(ABORT,'Unsupported v3 stock movement type') END; END;
 CREATE TRIGGER trg_v3_stock_no_negative_balance BEFORE INSERT ON v3_stock_movements WHEN NEW.quantity_delta_base_units<0 BEGIN
  SELECT CASE WHEN NEW.lot_id IS NOT NULL AND COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE farm_id=NEW.farm_id AND lot_id=NEW.lot_id),0)+NEW.quantity_delta_base_units<0 THEN RAISE(ABORT,'Stock lot balance cannot become negative')
  WHEN NEW.lot_id IS NULL AND COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE farm_id=NEW.farm_id AND item_id=NEW.item_id),0)+NEW.quantity_delta_base_units<0 THEN RAISE(ABORT,'Stock item balance cannot become negative')
@@ -47,7 +69,11 @@ class V3StockContractTests(unittest.TestCase):
         self.db.executescript(DDL)
         self.db.execute("INSERT INTO farms VALUES('f','Farm','','t')")
         self.db.execute("INSERT INTO persons VALUES('p','Operator','',1,'t')")
+        self.db.execute("INSERT INTO persons VALUES('o','Owner','',1,'t')")
+        self.db.execute("INSERT INTO persons VALUES('v','Verifier','',1,'t')")
         self.db.execute("INSERT INTO farm_person_links VALUES('f','p','HANDLER',1,'t')")
+        self.db.execute("INSERT INTO farm_person_links VALUES('f','o','FARM_OWNER',1,'t')")
+        self.db.execute("INSERT INTO farm_person_links VALUES('f','v','HANDLER',1,'t')")
         self.db.execute("INSERT INTO v3_inventory_items VALUES('i','f','Feed','FEED','GRAM',1000,1)")
         self.db.execute("INSERT INTO v3_inventory_lots VALUES('l','f','i','LOT-1','2027-12-31','USABLE')")
 
@@ -105,6 +131,55 @@ class V3StockContractTests(unittest.TestCase):
     def test_c10_reversal_inbound_remains_disabled(self):
         with self.assertRaisesRegex(sqlite3.IntegrityError,"C-10 disabled"):
             self.movement("m1","REVERSAL_INBOUND",1,"k1")
+
+
+    def _prepare_reversal(self):
+        self.movement("m1", "GOODS_RECEIPT", 1000, "k1")
+        self.movement("m2", "STOCK_ISSUE", -400, "k2")
+
+    def _insert_c10_case(self, reversed_qty=400, physical_count=1000, actor="p", approver="o", verifier="v"):
+        self.db.execute("""INSERT INTO v3_stock_reversal_cases VALUES(
+            'c10-1','f','m2','c10m-1','i','l',?,?,'USABLE','PHYSICAL_COUNT',
+            '2026-12-01T00:00:00Z','evidence://photo-1',?,?,?,?,?,
+            'correction after physical inspection','c10-key','2026-12-01T00:00:01Z')""",
+            (reversed_qty, physical_count, "a"*64, actor, approver, verifier))
+
+    def test_c10_reversal_requires_three_separate_accounts_and_reconciles(self):
+        self._prepare_reversal()
+        self._insert_c10_case()
+        self.db.execute("""INSERT INTO v3_stock_movements VALUES(
+            'c10m-1','f','i','l','C10_REVERSAL_INBOUND',400,
+            '2026-12-01T00:00:01Z','p','C10_REVERSAL','c10-1','C10:c10-key','hash-c10')""")
+        balance=self.db.execute("SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE lot_id='l'").fetchone()[0]
+        self.assertEqual(balance,1000)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM v3_stock_reversal_cases").fetchone()[0],1)
+
+    def test_c10_rejects_duplicate_people(self):
+        self._prepare_reversal()
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"three distinct"):
+            self._insert_c10_case(verifier="p")
+
+    def test_c10_rejects_non_owner_approver(self):
+        self._prepare_reversal()
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"owner or manager"):
+            self._insert_c10_case(approver="v")
+
+    def test_c10_rejects_physical_count_mismatch(self):
+        self._prepare_reversal()
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"does not reconcile"):
+            self._insert_c10_case(physical_count=999)
+
+    def test_c10_rejects_over_reversal(self):
+        self._prepare_reversal()
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"exceeds original"):
+            self._insert_c10_case(reversed_qty=401, physical_count=1001)
+
+    def test_c10_movement_requires_matching_case(self):
+        self._prepare_reversal()
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"matching evidence-backed"):
+            self.db.execute("""INSERT INTO v3_stock_movements VALUES(
+                'c10m-orphan','f','i','l','C10_REVERSAL_INBOUND',1,
+                '2026-12-01T00:00:01Z','p','C10_REVERSAL','missing','orphan','hash')""")
 
     def test_idempotency_key_is_unique_per_farm(self):
         self.movement("m1","GOODS_RECEIPT",1000,"same")
