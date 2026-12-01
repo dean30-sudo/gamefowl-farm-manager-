@@ -1856,6 +1856,7 @@ class V3StockRepository @Inject constructor(
                 existing.physicalCountBaseUnits == physicalBase &&
                 existing.physicalCondition == command.physicalCondition &&
                 existing.inspectionMethod == command.inspectionMethod &&
+                existing.inspectedAtUtc == inspectedAt.toString() &&
                 existing.evidenceReference == command.evidenceReference.trim() &&
                 existing.evidenceSha256.equals(command.evidenceSha256, ignoreCase = true) &&
                 existing.evidenceMimeType == command.evidenceMimeType &&
