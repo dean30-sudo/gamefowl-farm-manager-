@@ -12,14 +12,34 @@ FROM bird_correction_cases c
 LEFT JOIN bird_status_events e ON e.event_id = c.reserved_successor_event_id
 WHERE c.case_state = 'APPROVED'
   AND (
-    e.event_id IS NULL
-    OR e.farm_id != c.farm_id
-    OR e.bird_id != c.bird_id
-    OR e.status != c.proposed_status
-    OR COALESCE(e.effective_at_utc, '') != COALESCE(c.reviewed_at_utc, '')
-    OR e.is_correction_successor != 1
-    OR COALESCE(e.supersedes_event_id, '') != c.source_event_id
-    OR COALESCE(e.recorded_by_person_id, '') != COALESCE(c.reviewed_by_person_id, '')
+    c.reviewed_at_utc IS NULL
+    OR c.reviewed_by_person_id IS NULL
+    OR c.reviewed_by_person_id = c.requested_by_person_id
+    OR TRIM(c.reserved_successor_event_id) = ''
+    OR NOT EXISTS (
+      SELECT 1 FROM bird_status_events src
+      WHERE src.event_id = c.source_event_id
+        AND src.farm_id = c.farm_id
+        AND src.bird_id = c.bird_id
+    )
+    OR EXISTS (
+      SELECT 1 FROM bird_status_events other
+      WHERE other.farm_id = c.farm_id AND other.bird_id = c.bird_id
+        AND other.is_correction_successor = 1
+        AND other.supersedes_event_id = c.source_event_id
+        AND other.event_id != c.reserved_successor_event_id
+    )
+    OR (
+      e.event_id IS NOT NULL AND (
+        e.farm_id != c.farm_id
+        OR e.bird_id != c.bird_id
+        OR e.status != c.proposed_status
+        OR COALESCE(e.effective_at_utc, '') != COALESCE(c.reviewed_at_utc, '')
+        OR e.is_correction_successor != 1
+        OR COALESCE(e.supersedes_event_id, '') != c.source_event_id
+        OR COALESCE(e.recorded_by_person_id, '') != COALESCE(c.reviewed_by_person_id, '')
+      )
+    )
   )
 """
 
@@ -88,16 +108,28 @@ class FullV2ToV3OverlayTests(unittest.TestCase):
         finally:
             db.close()
 
-    def test_missing_or_mismatched_historical_successor_fails_preflight(self):
-        for with_successor, timestamp in ((False, "t2"), (True, "wrong-time")):
-            with self.subTest(with_successor=with_successor, timestamp=timestamp):
-                db = new_v2_database()
-                try:
-                    add_case(db, "approved", "DECEASED", "original request", "succ")
-                    approve_v2_case(db, "approved", "succ", event_effective_at=timestamp, with_successor=with_successor)
-                    self.assertEqual(db.execute(PREFLIGHT).fetchone()[0], 1)
-                finally:
-                    db.close()
+    def test_valid_missing_historical_successor_is_backfilled(self):
+        db = new_v2_database()
+        try:
+            add_case(db, "approved", "DECEASED", "original request", "succ")
+            approve_v2_case(db, "approved", "succ", with_successor=False)
+            self.assertEqual(db.execute(PREFLIGHT).fetchone()[0], 0)
+            db.executescript(OVERLAY)
+            row = db.execute("""SELECT status,effective_at_utc,recorded_by_person_id,
+                reason,is_correction_successor,supersedes_event_id
+                FROM bird_status_events WHERE event_id='succ'""").fetchone()
+            self.assertEqual(row, ("DECEASED","t2","owner","original request",1,"src"))
+        finally:
+            db.close()
+
+    def test_mismatched_historical_successor_fails_preflight(self):
+        db = new_v2_database()
+        try:
+            add_case(db, "approved", "DECEASED", "original request", "succ")
+            approve_v2_case(db, "approved", "succ", event_effective_at="wrong-time")
+            self.assertEqual(db.execute(PREFLIGHT).fetchone()[0], 1)
+        finally:
+            db.close()
 
     def test_full_schema_overlay_creates_one_database_owned_successor(self):
         db = new_v2_database()
