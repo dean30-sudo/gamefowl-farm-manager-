@@ -6,6 +6,8 @@ import com.dean.gamefowlmanager.domain.policy.*
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.util.UUID
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -1717,3 +1719,212 @@ class InventoryRepository @Inject constructor(
 
 }
 
+
+
+// GFM v3 canonical repositories. These APIs write only to the additive v3 tables;
+// legacy v2 Double-based inventory tables remain readable for migration/reconciliation.
+data class V3C10ReversalCommand(
+    val farmId: String,
+    val originalMovementId: String,
+    val requesterActorId: String,
+    val approverActorId: String,
+    val verifierActorId: String,
+    val requestedQuantityBaseUnits: Long,
+    val countedQuantityBaseUnits: Long,
+    val conditionCode: String,
+    val verifiedAtUtc: String,
+    val verificationMethod: String,
+    val evidenceReference: String,
+    val reason: String,
+    val idempotencyKey: String,
+    val requesterReauthProof: String,
+    val approverReauthProof: String,
+    val verifierReauthProof: String
+)
+
+fun interface V3ActorReauthenticationVerifier {
+    suspend fun verify(actorId: String, opaqueProof: String): Boolean
+}
+
+@Singleton
+class GfmV3Repository @Inject constructor(
+    private val db: GfmDatabase,
+    private val dao: GfmV3Dao
+) {
+    suspend fun createActor(entity: V3LocalActorEntity) = db.withTransaction {
+        require(entity.actorId.isNotBlank() && entity.displayName.isNotBlank())
+        require(entity.isActive in 0..1)
+        dao.insertActor(entity)
+    }
+
+    suspend fun grantRole(entity: V3ActorRoleGrantEntity) = db.withTransaction {
+        require(dao.getActiveActor(entity.farmId, entity.actorId) != null)
+        require(dao.getActiveActor(entity.farmId, entity.grantedByActorId) != null)
+        require(entity.roleCode in setOf("FARM_OWNER","MANAGER","OPERATOR","PHYSICAL_VERIFIER","OBSERVER"))
+        require(entity.authorizationScope in setOf("ANY","OWNER"))
+        dao.insertRoleGrant(entity)
+    }
+
+    suspend fun appendBirdStatusEvent(entity: V3BirdStatusEventEntity) = db.withTransaction {
+        require(dao.getActiveActor(entity.farmId, entity.recordedByActorId) != null)
+        require(entity.statusCode in setOf("ACTIVE","SOLD","LOST","DECEASED","RETIRED","QUARANTINED"))
+        require(entity.reason.isNotBlank())
+        dao.insertStatusEvent(entity)
+    }
+
+    suspend fun openBirdCorrectionCase(entity: V3BirdCorrectionCaseEntity) = db.withTransaction {
+        require(dao.getActiveActor(entity.farmId, entity.requestedByActorId) != null)
+        require(entity.reason.isNotBlank() && entity.evidenceReference.isNotBlank())
+        require(entity.sourceEventId != entity.reservedSuccessorEventId)
+        require(dao.getStatusEvent(entity.farmId, entity.sourceEventId)?.birdId == entity.birdId)
+        dao.insertCorrectionCase(entity)
+    }
+
+    suspend fun reviewBirdCorrection(
+        farmId: String, caseId: String, reviewerActorId: String, decisionCode: String,
+        reviewedAtUtc: String, reason: String, evidenceReference: String
+    ) = db.withTransaction {
+        val correction = requireNotNull(dao.getCorrectionCase(farmId, caseId)) { "C-07 case not found" }
+        require(dao.getActiveActor(farmId, reviewerActorId) != null) { "C-07 reviewer inactive" }
+        require(reviewerActorId != correction.requestedByActorId) { "C-07 author cannot self-review" }
+        require(decisionCode in setOf("APPROVE","REJECT"))
+        require(reason.isNotBlank() && evidenceReference.isNotBlank())
+        val roleAllowed = dao.hasRole(farmId, reviewerActorId, "FARM_OWNER") ||
+            dao.hasRole(farmId, reviewerActorId, "MANAGER")
+        require(roleAllowed) { "C-07 reviewer role is not authorized" }
+        if (decisionCode == "APPROVE" && correction.proposedStatus == "DECEASED") {
+            require(dao.hasRole(farmId, reviewerActorId, "FARM_OWNER")) { "DECEASED correction requires Farm Owner review" }
+        }
+        val version = dao.currentCaseVersion(farmId, caseId)
+        dao.insertCorrectionReview(V3BirdCorrectionReviewEntity(
+            UUID.randomUUID().toString(), farmId, caseId, version, decisionCode,
+            reviewerActorId, reviewedAtUtc, reason, evidenceReference
+        ))
+    }
+
+    suspend fun resolveBirdCorrection(
+        farmId: String, caseId: String, ownerActorId: String, occurredAtUtc: String,
+        reason: String, evidenceReference: String
+    ) = db.withTransaction {
+        val correction = requireNotNull(dao.getCorrectionCase(farmId, caseId)) { "C-07 case not found" }
+        require(dao.getActiveActor(farmId, ownerActorId) != null)
+        require(ownerActorId != correction.requestedByActorId)
+        require(dao.hasRole(farmId, ownerActorId, "FARM_OWNER")) { "C-07 terminal resolution requires Farm Owner" }
+        val version = dao.currentCaseVersion(farmId, caseId)
+        val review = dao.latestReview(farmId, caseId, version)
+        require(review?.decisionCode == "APPROVE") { "C-07 requires a fresh approval for current case version" }
+        require(review.reviewedByActorId != ownerActorId) { "C-07 reviewer and terminal owner must be distinct" }
+        require(reason.isNotBlank() && evidenceReference.isNotBlank())
+        dao.insertStatusEvent(V3BirdStatusEventEntity(
+            correction.reservedSuccessorEventId, farmId, correction.birdId, correction.proposedStatus,
+            occurredAtUtc, occurredAtUtc, ownerActorId, "C-07 approved successor: $reason"
+        ))
+        dao.insertCorrectionResolution(V3BirdCorrectionResolutionEntity(
+            UUID.randomUUID().toString(), farmId, caseId, version, version, "RESOLVE",
+            ownerActorId, occurredAtUtc, reason, evidenceReference
+        ))
+    }
+
+    suspend fun reopenBirdCorrection(
+        farmId: String, caseId: String, ownerActorId: String, occurredAtUtc: String,
+        reason: String, evidenceReference: String
+    ) = db.withTransaction {
+        require(dao.getActiveActor(farmId, ownerActorId) != null)
+        require(dao.hasRole(farmId, ownerActorId, "FARM_OWNER"))
+        require(reason.isNotBlank() && evidenceReference.isNotBlank())
+        val version = dao.currentCaseVersion(farmId, caseId)
+        dao.insertCorrectionResolution(V3BirdCorrectionResolutionEntity(
+            UUID.randomUUID().toString(), farmId, caseId, version, version + 1, "REOPEN",
+            ownerActorId, occurredAtUtc, reason, evidenceReference
+        ))
+    }
+
+    suspend fun createInventoryItem(entity: V3InventoryItemEntity) = db.withTransaction {
+        require(entity.name.isNotBlank() && entity.baseUnitCode.isNotBlank())
+        require(entity.unitScale > 0L && entity.isActive in 0..1)
+        dao.insertInventoryItem(entity)
+    }
+
+    suspend fun createInventoryLot(entity: V3InventoryLotEntity) = db.withTransaction {
+        require(entity.lotCode.isNotBlank())
+        require(entity.qualityState in setOf("USABLE","DAMAGED","QUARANTINED","EXPIRED"))
+        dao.insertInventoryLot(entity)
+    }
+
+    suspend fun appendStockMovement(entity: V3StockMovementEntity) = db.withTransaction {
+        require(dao.getActiveActor(entity.farmId, entity.recordedByActorId) != null)
+        require(entity.quantityDeltaBaseUnits != 0L)
+        require(entity.idempotencyKey.isNotBlank())
+        val positiveTypes = setOf("GOODS_RECEIPT","REVERSAL_INBOUND","ADJUSTMENT_IN")
+        val negativeTypes = setOf("VACCINATION_USAGE","STOCK_ISSUE","ADJUSTMENT_OUT")
+        require((entity.movementType in positiveTypes && entity.quantityDeltaBaseUnits > 0L) ||
+            (entity.movementType in negativeTypes && entity.quantityDeltaBaseUnits < 0L)) {
+            "Movement sign does not match movement type"
+        }
+        dao.insertStockMovement(entity)
+    }
+
+    suspend fun postC10Reversal(
+        command: V3C10ReversalCommand,
+        reauthenticationVerifier: V3ActorReauthenticationVerifier
+    ): V3StockReversalEntity = db.withTransaction {
+        require(command.requesterActorId != command.approverActorId &&
+            command.requesterActorId != command.verifierActorId &&
+            command.approverActorId != command.verifierActorId) {
+            "C-10 requires three distinct local actor identities; this does not prove three distinct humans"
+        }
+        require(command.requestedQuantityBaseUnits > 0L)
+        require(command.countedQuantityBaseUnits >= command.requestedQuantityBaseUnits)
+        require(command.conditionCode == "USABLE")
+        require(command.verificationMethod.isNotBlank() && command.evidenceReference.isNotBlank() && command.reason.isNotBlank())
+        require(command.idempotencyKey.isNotBlank())
+        val payloadHash = sha256(listOf(command.farmId,command.originalMovementId,command.requesterActorId,
+            command.approverActorId,command.verifierActorId,command.requestedQuantityBaseUnits.toString(),
+            command.countedQuantityBaseUnits.toString(),command.conditionCode,command.verifiedAtUtc,
+            command.verificationMethod,command.evidenceReference,command.reason).joinToString("|"))
+        dao.getReversalByIdempotencyKey(command.farmId, command.idempotencyKey)?.let { existing ->
+            require(existing.payloadHash == payloadHash) { "C-10 idempotency key replayed with a different payload" }
+            return@withTransaction existing
+        }
+        listOf(command.requesterActorId,command.approverActorId,command.verifierActorId).forEach { actorId ->
+            require(dao.getActiveActor(command.farmId, actorId) != null) { "C-10 actor is inactive or outside this farm" }
+        }
+        require(reauthenticationVerifier.verify(command.requesterActorId, command.requesterReauthProof)) { "Requester re-authentication failed" }
+        require(reauthenticationVerifier.verify(command.approverActorId, command.approverReauthProof)) { "Approver re-authentication failed" }
+        require(reauthenticationVerifier.verify(command.verifierActorId, command.verifierReauthProof)) { "Verifier re-authentication failed" }
+        val ownerAuthority = dao.hasRole(command.farmId, command.approverActorId, "FARM_OWNER") ||
+            dao.hasRole(command.farmId, command.approverActorId, "MANAGER", "OWNER")
+        require(ownerAuthority) { "Approver must be Farm Owner or Manager with active Owner authorization" }
+        require(dao.hasRole(command.farmId, command.verifierActorId, "PHYSICAL_VERIFIER")) { "Physical verifier role required" }
+        val original = requireNotNull(dao.getStockMovement(command.farmId, command.originalMovementId))
+        require(original.movementType == "VACCINATION_USAGE" && original.quantityDeltaBaseUnits < 0L)
+        val lotId = requireNotNull(original.lotId) { "C-10 reversal requires original lot identity" }
+        val lot = requireNotNull(dao.getInventoryLot(command.farmId, lotId))
+        require(lot.qualityState == "USABLE")
+        require(lot.expiryDate == null || lot.expiryDate >= command.verifiedAtUtc.take(10))
+        val alreadyReversed = dao.reversedQuantity(command.farmId, original.movementId)
+        require(alreadyReversed + command.requestedQuantityBaseUnits <= -original.quantityDeltaBaseUnits) {
+            "C-10 cumulative reversal exceeds original usage"
+        }
+        val reversalId = UUID.randomUUID().toString()
+        val inboundId = UUID.randomUUID().toString()
+        dao.insertStockMovement(V3StockMovementEntity(
+            inboundId, command.farmId, original.itemId, lotId, "REVERSAL_INBOUND",
+            command.requestedQuantityBaseUnits, command.verifiedAtUtc, command.verifierActorId,
+            "STOCK_REVERSAL", reversalId, "c10:$reversalId"
+        ))
+        val reversal = V3StockReversalEntity(
+            reversalId, command.farmId, original.movementId, inboundId, command.requesterActorId,
+            command.approverActorId, command.verifierActorId, command.requestedQuantityBaseUnits,
+            command.countedQuantityBaseUnits, command.conditionCode, command.verifiedAtUtc,
+            command.verificationMethod, command.evidenceReference, command.reason,
+            command.verifiedAtUtc, command.idempotencyKey, payloadHash
+        )
+        dao.insertStockReversal(reversal)
+        reversal
+    }
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256").digest(value.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+}
