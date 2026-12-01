@@ -1,0 +1,65 @@
+# GFM v2.0.2 — Current review and repair handoff
+
+**Review date:** 2026-12-01  
+**Repository:** `dean30-sudo/gamefowl-farm-manager-`  
+**Isolated review branch:** `audit/gfm-2.0.2-session-context-review`  
+**Status:** review artifact committed; production source patch is NOT applied or build-verified.
+
+## Objective
+
+Preserve the original GFM source while identifying recoverable project evidence, documenting verified limitations, and preparing a narrowly scoped session/farm-context safety patch.
+
+## Verified source-of-truth observations
+
+1. The GitHub repository's `main` README explicitly states that Android source has not yet been imported. The repository is therefore not currently the buildable source of record.
+2. Dropbox `/Gamefowl Farm/GFM2.0.2/AI_Studio_Handoff/DOCS__FINAL_TRANSFER_STATUS.md` reports 32 of 45 planned source text files present, 13 missing, and five inexact files that must not be used as production source.
+3. The handoff manifest marks `HomeViewModel.kt` as `READBACK_VERIFIED`. `MainActivity.kt` and `ReportsScreen.kt` are `SIZE_MATCH_ONLY`; their fetched text is review evidence but not cryptographic content verification.
+4. `GfmPolicies.kt`, `MoreScreen.kt`, `GfmComponents.kt`, `gradlew`, and `gradlew.bat` are marked `INEXACT_DO_NOT_USE`.
+5. Missing planned source includes `GfmDatabase.kt`, `GfmEntities.kt`, `GfmRepositories.kt`, six major feature screens, two Room schema snapshots, and two SQL contract assets.
+6. The Dropbox handoff's historical build report and the later `build-output/GFM_build_status.md` / `GFM_final-build.log` describe different build outputs. The latter reports a 19,456,401-byte debug APK with SHA-256 `1c06f20fb09ce92c1f69ec18240def145fd6160b19a6528f049120ccdb22e3aa`. The earlier handoff reports a different APK hash and size. These must not be conflated.
+7. The later build evidence reports Gradle 8.13, JDK 21.0.13.1, AGP 8.13.0, Kotlin 2.2.20, Room 2.7.1, API 36, successful debug compilation/package, `testDebugUnitTest NO-SOURCE`, and no emulator/device test.
+8. Later database evidence reports 3/3 baseline SQLite contract tests and 17/17 additional disposable SQLite probes. These are not Room instrumentation or Android runtime migration tests.
+9. The later reports explicitly retain unresolved issues: direct SQL can approve a C-07 correction without successor insertion; C-10 has no physical-evidence fields; aggregate incubation APIs are not wired to Hatch UI; old trigger refresh on existing installs is unverified; release signing and device testing are outstanding.
+
+## Candidate defect and isolated patch
+
+The fetched `MainActivity.kt` and `HomeViewModel.kt` contain a fallback that may select `staff.firstOrNull()` after all active-person checks fail. That can select an inactive staff member. The fetched `ReportsScreen.kt` falls back to `farms.firstOrNull()` when the session farm is missing, potentially showing a report for a farm other than the persisted session farm.
+
+The isolated patch in `audit/patches/gfm-v2.0.2-session-farm-context.patch`:
+- restricts operator fallback to active staff;
+- removes the inactive-staff fallback in HomeViewModel;
+- removes the implicit first-farm fallback in ReportsViewModel.
+
+**Important:** The patch is a review artifact only. It has not been applied to the canonical source tree, because the canonical full source archive is not available in the current build workspace and the GitHub main branch contains only project documentation. MainActivity/ReportsScreen readbacks are size-only according to the manifest; re-confirm against exact source before merging.
+
+## Test plan required before merge
+
+- Unit tests for active-session retention, inactive session rejection, active owner fallback, active non-owner fallback, and no-active-staff state.
+- Farm-isolation test: missing/deleted session farm yields no report data; it must not select another farm.
+- Flow regression tests for switching farms while staff records update.
+- Room/database permission tests ensuring writes reject inactive actors.
+- Compile and assemble debug using the pinned Gradle 8.13 wrapper.
+- Run actual Room migration tests and Android instrumentation on an available emulator/device.
+- Re-run SQLite contract suite and compare schema/trigger assets with Kotlin migration/trigger installer.
+- Verify APK metadata and SHA-256 for the exact resulting artifact.
+
+## Remaining blockers
+
+- Full canonical source archive and the 13 missing source files are not available as retrievable source in the current workspace.
+- The Dropbox handoff contains inexact text copies; do not reconstruct canonical source from them without verification.
+- Binary APK/source ZIP transfer is not available through the current text-file handoff path.
+- Current container has no populated Android source workspace or configured Android build toolchain.
+- No emulator/device is available for runtime testing.
+- No production signing key was provided; do not create or request one.
+
+## Actions completed in this review
+
+- Re-listed the Dropbox project, environment, build-output, and GFM2.0.2 folders.
+- Re-read the later build/toolchain/test reports and delivery corrections.
+- Re-read the source transfer manifest and transfer status.
+- Re-checked the GitHub main README and recent commit history.
+- Created this isolated branch and committed the patch artifact only. No production source, Dropbox original, or Notion record was modified.
+
+## Release decision
+
+**NOT APPROVED for final release.** Historical debug build evidence exists, but current source recovery, exact-source repair integration, Room/device runtime testing, and final APK re-verification are still required.
