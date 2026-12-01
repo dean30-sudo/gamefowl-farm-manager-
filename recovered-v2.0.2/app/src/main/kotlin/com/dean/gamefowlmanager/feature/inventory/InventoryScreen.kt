@@ -910,8 +910,8 @@ fun InventoryScreen(
                                 label = { Text("Reason for reversal *") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                             Button(
                                 onClick = {
-                                    val approver = c10Approver?.takeIf { a -> approvers.any { it.personId == a.personId } }
-                                    val verifier = c10Verifier?.takeIf { v -> verifiers.any { it.personId == v.personId } }
+                                    val approver = c10Approver?.takeIf { a -> approvers.any { it.personId == a.personId } } ?: approvers.firstOrNull()
+                                    val verifier = c10Verifier?.takeIf { v -> verifiers.any { it.personId == v.personId } } ?: verifiers.firstOrNull()
                                     if (approver == null || verifier == null || approver.personId == verifier.personId) {
                                         feedback = "Choose three distinct active account identities." to true
                                     } else {
