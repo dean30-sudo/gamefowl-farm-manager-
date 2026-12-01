@@ -36,6 +36,7 @@ class MoreViewModel @Inject constructor(
             if (farmId == null) flowOf(emptyList()) else coreRepository.observeStaffMembers(farmId).map { members ->
                 val selected = members.firstOrNull { it.personId == personId && it.isActive == 1 }
                     ?: members.firstOrNull { it.role == FarmRole.FARM_OWNER.name && it.isActive == 1 }
+                    ?: members.firstOrNull { it.isActive == 1 }
                 if (selected != null && selected.personId != personId) sessionManager.setActivePerson(selected.personId)
                 members
             }
