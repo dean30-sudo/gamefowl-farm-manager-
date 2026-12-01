@@ -47,6 +47,8 @@ CREATE TRIGGER trg_v3_stock_reversal_cases_create_movement AFTER INSERT ON v3_st
 END;
 CREATE TRIGGER trg_v3_stock_reversal_cases_append_only_update BEFORE UPDATE ON v3_stock_reversal_cases BEGIN SELECT RAISE(ABORT,'v3_stock_reversal_cases is append-only'); END;
 CREATE TRIGGER trg_v3_stock_reversal_cases_append_only_delete BEFORE DELETE ON v3_stock_reversal_cases BEGIN SELECT RAISE(ABORT,'v3_stock_reversal_cases is append-only'); END;
+CREATE TRIGGER trg_v3_c10_evidence_attachments_append_only_update BEFORE UPDATE ON attachments WHEN OLD.entity_type='STOCK_REVERSAL' BEGIN SELECT RAISE(ABORT,'C-10 evidence attachments are append-only'); END;
+CREATE TRIGGER trg_v3_c10_evidence_attachments_append_only_delete BEFORE DELETE ON attachments WHEN OLD.entity_type='STOCK_REVERSAL' BEGIN SELECT RAISE(ABORT,'C-10 evidence attachments are append-only'); END;
 CREATE TRIGGER trg_v3_stock_movements_append_only_update BEFORE UPDATE ON v3_stock_movements BEGIN SELECT RAISE(ABORT,'v3_stock_movements is append-only'); END;
 CREATE TRIGGER trg_v3_stock_movements_append_only_delete BEFORE DELETE ON v3_stock_movements BEGIN SELECT RAISE(ABORT,'v3_stock_movements is append-only'); END;
 CREATE TRIGGER trg_v3_stock_active_item_guard BEFORE INSERT ON v3_stock_movements
@@ -161,6 +163,15 @@ class V3StockContractTests(unittest.TestCase):
         balance=self.db.execute("SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE lot_id='l'").fetchone()[0]
         self.assertEqual(balance,1000)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM v3_stock_reversal_cases").fetchone()[0],1)
+
+
+    def test_c10_evidence_attachment_is_append_only(self):
+        self._prepare_reversal()
+        self._insert_c10_case()
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"evidence attachments are append-only"):
+            self.db.execute("DELETE FROM attachments WHERE entity_type='STOCK_REVERSAL'")
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"evidence attachments are append-only"):
+            self.db.execute("UPDATE attachments SET sha256_hex='bad' WHERE entity_type='STOCK_REVERSAL'")
 
     def test_c10_rejects_duplicate_people(self):
         self._prepare_reversal()
