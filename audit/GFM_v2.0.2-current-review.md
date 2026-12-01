@@ -42,7 +42,7 @@ The patch artifact in `audit/patches/gfm-v2.0.2-session-farm-context.patch` docu
 
 ## Remaining blockers
 
-- The task-folder `(1)` archive was text-recovered into `recovery/gfm-v2.0.2-archive-snapshot` (46 text files restored). It is an older Room v2 snapshot, not the later final Room v3 source of record. Its AndroidManifest XML and Gradle wrapper JAR were not recovered byte-for-byte.
+- The task-folder `(1)` archive was text-recovered into `recovery/gfm-v2.0.2-archive-snapshot` (46 text files restored). It is an older Room v2 snapshot, not the later final Room v3 source of record. The original AndroidManifest XML and Gradle wrapper JAR were not recovered byte-for-byte; the session-fix branch adds a clearly labelled minimal manifest reconstruction from compiled APK evidence, not an exact source recovery.
 - The later handoff still reports 13 planned source files absent from its individual-file transfer; the older archive supplies baseline versions of many, but not the final Room v3 versions.
 - Dropbox text extraction can recover readable archive members, but not a byte-preserving ZIP/APK binary artifact. Do not treat text-extracted archive content as cryptographically verified source.
 - The current container has JDK 21 but no Gradle executable, no Android SDK, and no populated build workspace. No local build can run here.
@@ -57,7 +57,7 @@ The patch artifact in `audit/patches/gfm-v2.0.2-session-farm-context.patch` docu
 - Re-checked the GitHub main README and recent commit history.
 - Created the audit branch and committed a review report plus a corrected-path patch artifact.
 - Recovered 46 text files from the task-folder archive into a separate snapshot branch; preserved the archive's provenance and explicitly excluded the unrecoverable AndroidManifest XML and binary Gradle wrapper JAR.
-- Created a separate session-context-fix branch from that snapshot and applied active-only session resolution to eight operator/session files plus the Reports farm fallback fix (nine Kotlin files total). Read-back checks confirm no bare inactive-staff fallback or Reports first-farm fallback remains in those nine files.
+- Created a separate session-context-fix branch from that snapshot and applied active-only session resolution to eight operator/session files plus the Reports farm fallback fix (nine Kotlin files total). Added a static regression script and a clearly labelled minimal AndroidManifest reconstruction. Read-back checks confirm no bare inactive-staff fallback or Reports first-farm fallback remains in those nine files.
 - No `main` branch, Dropbox original, or Notion record was modified. The repaired snapshot branch has not been built or runtime-tested.
 
 ## Release decision
