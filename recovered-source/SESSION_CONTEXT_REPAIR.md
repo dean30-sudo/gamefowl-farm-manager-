@@ -36,4 +36,4 @@ These changes prevent stale/inactive operators from being silently selected as t
 
 ## Important limitation
 
-This is an isolated repair of the task-folder (1) snapshot. It is not claimed to be the later final Room v3 worktree, and must not be merged into `main` as the final app. The archive extraction is text-based rather than byte-preserving; the AndroidManifest and Gradle wrapper JAR were not recovered.
+This is an isolated repair of the task-folder (1) snapshot. It is not claimed to be the later final Room v3 worktree, and must not be merged into `main` as the final app. The original AndroidManifest was not byte-recovered; a clearly marked minimal manifest was reconstructed from the compiled APK manifest tree and added only on this repair branch. The Gradle wrapper JAR remains unavailable. The reconstructed manifest is not source-identical and must be validated by a build.
