@@ -7,16 +7,94 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 /**
  * v2 -> v3 hardening migration.
  *
- * C-07 successor status events are database-owned from v3 onward.
- * C-10 stock reversals are fail-closed until the offline identity model can
- * establish independent human verification rather than merely distinct IDs.
+ * Valid approved v2 C-07 cases with a missing reserved successor are backfilled
+ * from their immutable request/review fields. Conflicting or incomplete audit
+ * data fails closed. New v3 approvals are database-owned.
+ *
+ * C-10 stock reversals remain fail-closed until independent human verification
+ * can be enforced rather than inferred from distinct IDs.
  */
 object GfmMigrations {
     val MIGRATION_2_3 = object : Migration(2, 3) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            // Validate already-approved v2 cases before changing anything.
-            // v2 repository code was expected to have inserted one successor event.
+            // Reject conflicts before changing any data or trigger definitions.
             val invalidApprovedCases = db.query(
+                """
+                SELECT COUNT(*)
+                FROM bird_correction_cases c
+                LEFT JOIN bird_status_events e
+                  ON e.event_id = c.reserved_successor_event_id
+                WHERE c.case_state = 'APPROVED'
+                  AND (
+                    c.reviewed_at_utc IS NULL
+                    OR c.reviewed_by_person_id IS NULL
+                    OR c.reviewed_by_person_id = c.requested_by_person_id
+                    OR TRIM(c.reserved_successor_event_id) = ''
+                    OR NOT EXISTS (
+                        SELECT 1 FROM bird_status_events src
+                        WHERE src.event_id = c.source_event_id
+                          AND src.farm_id = c.farm_id
+                          AND src.bird_id = c.bird_id
+                    )
+                    OR EXISTS (
+                        SELECT 1 FROM bird_status_events other
+                        WHERE other.farm_id = c.farm_id
+                          AND other.bird_id = c.bird_id
+                          AND other.is_correction_successor = 1
+                          AND other.supersedes_event_id = c.source_event_id
+                          AND other.event_id != c.reserved_successor_event_id
+                    )
+                    OR (
+                        e.event_id IS NOT NULL AND (
+                            e.farm_id != c.farm_id
+                            OR e.bird_id != c.bird_id
+                            OR e.status != c.proposed_status
+                            OR COALESCE(e.effective_at_utc, '') != COALESCE(c.reviewed_at_utc, '')
+                            OR e.is_correction_successor != 1
+                            OR COALESCE(e.supersedes_event_id, '') != c.source_event_id
+                            OR COALESCE(e.recorded_by_person_id, '') != COALESCE(c.reviewed_by_person_id, '')
+                        )
+                    )
+                  )
+                """.trimIndent()
+            ).use { cursor ->
+                if (!cursor.moveToFirst()) 0 else cursor.getInt(0)
+            }
+            if (invalidApprovedCases > 0) {
+                throw SQLiteException(
+                    "GFM v3 migration blocked: $invalidApprovedCases approved C-07 case(s) contain conflicting or incomplete successor evidence. No rows were changed."
+                )
+            }
+
+            // Backfill only missing successors from immutable case fields.
+            // Existing v2 successor reason strings are retained unchanged.
+            db.execSQL(
+                """
+                INSERT INTO bird_status_events (
+                    event_id, farm_id, bird_id, status, effective_at_utc,
+                    recorded_by_person_id, reason, is_correction_successor,
+                    supersedes_event_id
+                )
+                SELECT
+                    c.reserved_successor_event_id,
+                    c.farm_id,
+                    c.bird_id,
+                    c.proposed_status,
+                    c.reviewed_at_utc,
+                    c.reviewed_by_person_id,
+                    c.reason,
+                    1,
+                    c.source_event_id
+                FROM bird_correction_cases c
+                LEFT JOIN bird_status_events e
+                  ON e.event_id = c.reserved_successor_event_id
+                WHERE c.case_state = 'APPROVED'
+                  AND e.event_id IS NULL
+                """.trimIndent()
+            )
+
+            // Confirm every approved case now has one exact reserved successor.
+            val unresolvedApprovedCases = db.query(
                 """
                 SELECT COUNT(*)
                 FROM bird_correction_cases c
@@ -37,13 +115,13 @@ object GfmMigrations {
             ).use { cursor ->
                 if (!cursor.moveToFirst()) 0 else cursor.getInt(0)
             }
-            if (invalidApprovedCases > 0) {
+            if (unresolvedApprovedCases > 0) {
                 throw SQLiteException(
-                    "GFM v3 migration blocked: $invalidApprovedCases approved C-07 case(s) have missing or mismatched successor events. No repair is inferred; reconcile the audit trail first."
+                    "GFM v3 migration blocked: $unresolvedApprovedCases approved C-07 case(s) remain without an exact successor after backfill."
                 )
             }
 
-            // Room runs migrations transactionally. Replace only the named guards.
+            // Room executes migrations transactionally. Replace only named GFM-owned guards.
             db.execSQL("DROP TRIGGER IF EXISTS trg_c07_create_successor_after_approval")
             db.execSQL(
                 """
@@ -71,8 +149,7 @@ object GfmMigrations {
                 """.trimIndent()
             )
 
-            // Preserve all existing reversal/audit rows but prohibit new reversal writes.
-            // This also blocks the paired REVERSAL_INBOUND movement before a request is made.
+            // Preserve historical C-10 rows but prohibit new reversal writes.
             db.execSQL("DROP TRIGGER IF EXISTS trg_c10_reversal_validation")
             db.execSQL("DROP TRIGGER IF EXISTS trg_c10_reversal_inbound_disabled")
             db.execSQL("DROP TRIGGER IF EXISTS trg_c10_v3_reversal_fail_closed")
