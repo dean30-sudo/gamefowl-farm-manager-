@@ -256,6 +256,29 @@ object GfmSchemaContract {
             END;
             """.trimIndent(),
             """
+            CREATE TRIGGER IF NOT EXISTS trg_c07_create_successor_after_approval
+            AFTER UPDATE OF case_state ON bird_correction_cases
+            WHEN NEW.case_state = 'APPROVED' AND OLD.case_state != 'APPROVED'
+            BEGIN
+                INSERT INTO bird_status_events (
+                    event_id, farm_id, bird_id, status, effective_at_utc,
+                    recorded_by_person_id, reason, is_correction_successor,
+                    supersedes_event_id
+                )
+                VALUES (
+                    NEW.reserved_successor_event_id,
+                    NEW.farm_id,
+                    NEW.bird_id,
+                    NEW.proposed_status,
+                    COALESCE(NEW.reviewed_at_utc, NEW.requested_at_utc),
+                    NEW.reviewed_by_person_id,
+                    NEW.reason,
+                    1,
+                    NEW.source_event_id
+                );
+            END;
+            """.trimIndent(),
+            """
             CREATE TRIGGER IF NOT EXISTS trg_c07_correction_case_no_delete
             BEFORE DELETE ON bird_correction_cases
             BEGIN
@@ -519,19 +542,21 @@ object GfmSchemaContract {
             """.trimIndent(),
             "DROP TRIGGER IF EXISTS trg_c10_reversal_validation",
             "DROP TRIGGER IF EXISTS trg_c10_reversal_inbound_disabled",
+            "DROP TRIGGER IF EXISTS trg_c10_v3_reversal_fail_closed",
+            "DROP TRIGGER IF EXISTS trg_c10_v3_inbound_fail_closed",
             """
-            CREATE TRIGGER IF NOT EXISTS trg_c10_reversal_inbound_disabled
-            BEFORE INSERT ON inventory_stock_movements
-            WHEN NEW.movement_type = 'REVERSAL_INBOUND'
+            CREATE TRIGGER IF NOT EXISTS trg_c10_v3_reversal_fail_closed
+            BEFORE INSERT ON stock_reversal_requests
             BEGIN
-                SELECT RAISE(ABORT, 'C-10 disabled: verified distinct human identities and durable physical verification are not available');
+                SELECT RAISE(ABORT, 'C-10 disabled in v3: independent human physical verification is not enforceable in offline mode');
             END;
             """.trimIndent(),
             """
-            CREATE TRIGGER IF NOT EXISTS trg_c10_reversal_validation
-            BEFORE INSERT ON stock_reversal_requests
+            CREATE TRIGGER IF NOT EXISTS trg_c10_v3_inbound_fail_closed
+            BEFORE INSERT ON inventory_stock_movements
+            WHEN NEW.movement_type = 'REVERSAL_INBOUND'
             BEGIN
-                SELECT RAISE(ABORT, 'C-10 disabled: stock reversal requires verified distinct human identities and durable physical verification');
+                SELECT RAISE(ABORT, 'C-10 disabled in v3: reversal inbound movements require an independently verifiable approval workflow');
             END;
             """.trimIndent(),
             """
