@@ -209,7 +209,7 @@ class InventoryViewModel @Inject constructor(
 
     fun reverseV3Movement(
         originalMovementId: String, reversedQuantity: String, physicalCount: String,
-        physicalCondition: String, inspectionMethod: String, evidenceReference: String,
+        physicalCondition: String, inspectionMethod: String, inspectedAtUtc: String, evidenceReference: String,
         evidenceSha256: String, evidenceMimeType: String, approverPersonId: String, verifierPersonId: String,
         reason: String, idempotencyKey: String, onResult: (String?) -> Unit
     ) {
@@ -229,7 +229,7 @@ class InventoryViewModel @Inject constructor(
                         farmId = farmId, originalMovementId = originalMovementId,
                         reversedQuantity = quantity, physicalCount = count,
                         physicalCondition = physicalCondition, inspectionMethod = inspectionMethod,
-                        inspectedAtUtc = Instant.now().toString(), evidenceReference = evidenceReference,
+                        inspectedAtUtc = inspectedAtUtc, evidenceReference = evidenceReference,
                         evidenceSha256 = evidenceSha256, evidenceMimeType = evidenceMimeType, actorPersonId = actorId,
                         approverPersonId = approverPersonId, verifierPersonId = verifierPersonId,
                         reason = reason, idempotencyKey = idempotencyKey
@@ -396,6 +396,7 @@ fun InventoryScreen(
     var c10PhysicalCount by remember { mutableStateOf("") }
     var c10Condition by remember { mutableStateOf("USABLE") }
     var c10InspectionMethod by remember { mutableStateOf("PHYSICAL_COUNT") }
+    var c10InspectedAtUtc by remember { mutableStateOf(Instant.now().toString()) }
     var c10EvidenceReference by remember { mutableStateOf("") }
     var c10EvidenceSha256 by remember { mutableStateOf("") }
     var c10EvidenceMimeType by remember { mutableStateOf("") }
@@ -409,10 +410,12 @@ fun InventoryScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            runCatching {
+            val permissionGranted = runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            runCatching {
+            }.isSuccess
+            if (!permissionGranted) {
+                feedback = "The selected evidence provider did not grant persistent read access." to true
+            } else runCatching {
                 val digest = MessageDigest.getInstance("SHA-256")
                 val input = context.contentResolver.openInputStream(uri)
                     ?: error("Unable to open selected evidence file")
@@ -897,6 +900,7 @@ fun InventoryScreen(
                             val originalItem = state.v3Items.firstOrNull { it.itemId == chosenOriginal.itemId }
                             Text("Original quantity: ${V3StockUnits.fromBaseUnits(-chosenOriginal.quantityDeltaBaseUnits, originalItem?.unitScale ?: 1L).stripTrailingZeros().toPlainString()} ${originalItem?.baseUnitCode ?: "base units"}",
                                 style = MaterialTheme.typography.bodySmall)
+                            Text("All quantities below use ${originalItem?.baseUnitCode ?: "base units"}.", style = MaterialTheme.typography.bodySmall)
                             OutlinedTextField(value = c10Quantity, onValueChange = { c10Quantity = it },
                                 label = { Text("Proposed reversal quantity *") }, modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
@@ -905,6 +909,9 @@ fun InventoryScreen(
                                 supportingText = { Text("Must reconcile exactly: current ledger lot balance + reversal quantity.") },
                                 modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                            OutlinedTextField(value = c10InspectedAtUtc, onValueChange = { c10InspectedAtUtc = it },
+                                label = { Text("Physical inspection time (ISO-8601 UTC) *") },
+                                modifier = Modifier.fillMaxWidth())
                             Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
                                 listOf("USABLE", "DAMAGED", "QUARANTINED", "EXPIRED").forEach { condition ->
                                     FilterChip(selected = c10Condition == condition,
@@ -921,9 +928,10 @@ fun InventoryScreen(
                                 it.isActive == 1 && it.personId != state.activePersonId &&
                                     it.role in setOf(FarmRole.FARM_OWNER.name, FarmRole.MANAGER.name)
                             }
+                            val selectedApproverId = c10Approver?.personId ?: approvers.firstOrNull()?.personId
                             val verifiers = state.staff.filter {
                                 it.isActive == 1 && it.personId != state.activePersonId &&
-                                    it.personId != c10Approver?.personId
+                                    it.personId != selectedApproverId
                             }
                             if (approvers.isNotEmpty()) {
                                 val selectedApprover = c10Approver?.takeIf { a -> approvers.any { it.personId == a.personId } } ?: approvers.first()
@@ -960,7 +968,7 @@ fun InventoryScreen(
                                         isSubmitting = true
                                         viewModel.reverseV3Movement(
                                             chosenOriginal.movementId, c10Quantity, c10PhysicalCount,
-                                            c10Condition, c10InspectionMethod, c10EvidenceReference,
+                                            c10Condition, c10InspectionMethod, c10InspectedAtUtc, c10EvidenceReference,
                                             c10EvidenceSha256, c10EvidenceMimeType, approver.personId, verifier.personId,
                                             c10Reason, c10IdempotencyKey
                                         ) { err ->
@@ -973,6 +981,7 @@ fun InventoryScreen(
                                                 c10EvidenceSha256 = ""
                                                 c10EvidenceMimeType = ""
                                                 c10EvidenceReference = ""
+                                                c10InspectedAtUtc = Instant.now().toString()
                                                 c10Reason = ""
                                                 c10IdempotencyKey = UUID.randomUUID().toString()
                                             }
