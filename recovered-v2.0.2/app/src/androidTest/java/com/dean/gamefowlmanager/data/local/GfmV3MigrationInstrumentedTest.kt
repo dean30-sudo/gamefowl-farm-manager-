@@ -22,6 +22,30 @@ class GfmV3MigrationInstrumentedTest {
         FrameworkSQLiteOpenHelperFactory()
     )
 
+
+    @Test
+    fun v2ToV3CreatesScaledIntegerStockLedger() {
+        val name = "gfm_v3_stock_${UUID.randomUUID()}.db"
+        helper.createDatabase(name, 2).close()
+        val migrated = helper.runMigrationsAndValidate(
+            name, 3, true, GfmMigrations.MIGRATION_2_3
+        )
+        try {
+            val columns = mutableMapOf<String, String>()
+            migrated.query("PRAGMA table_info(v3_stock_movements)").use { cursor ->
+                val nameIndex = cursor.getColumnIndexOrThrow("name")
+                val typeIndex = cursor.getColumnIndexOrThrow("type")
+                while (cursor.moveToNext()) columns[cursor.getString(nameIndex)] = cursor.getString(typeIndex)
+            }
+            assertEquals("INTEGER", columns["quantity_delta_base_units"])
+            assertTrue(columns.containsKey("payload_hash"))
+            assertEquals(0, migrated.query("PRAGMA foreign_key_check").use { it.count })
+        } finally {
+            migrated.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test
     fun v2ToV3CreatesOneDatabaseOwnedSuccessorAndFailsClosedForC10() {
         val name = "gfm_v3_migration_${UUID.randomUUID()}.db"
