@@ -20,6 +20,7 @@ This branch is built on the recovered v2.0.2 source snapshot and its exported Ro
 7. Added Python SQLite migration contract tests, including preflight acceptance/rejection and overlay idempotence against both a minimal schema and the full recovered v2 SQL asset.
 8. Added a Room `MigrationTestHelper` Android instrumentation test for v2→v3, C-07 database-owned successor creation, C-10 fail-closed behavior, and foreign-key integrity. Fresh v3 database tests also assert the v3 triggers are installed.
 9. Configured schema JSON as Android test assets so the v2 and KSP-generated v3 Room schema snapshots can be validated by `MigrationTestHelper`.
+10. Removed the dangling `V3StockSchemaContract` installer because its `v3_stock_movements`, `v3_inventory_items` and `v3_inventory_lots` tables are not declared in the current Room entity graph; calling it on database open would fail. The scaled-base-unit v3 stock table model remains unintegrated and is not claimed as delivered.
 
 ## Important contract details
 
