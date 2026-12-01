@@ -128,7 +128,8 @@ class ForeignKeyEnforcingOpenHelperFactory(
 }
 
 /**
- * Installs the full SQLite trigger, view, and C-11 block contract matching assets/gfm_schema_v1.sql.
+ * Installs the current Room v3 SQLite trigger, view, and fail-closed safety contract.
+ * The v2 SQL asset remains the migration baseline; v3-only guards are mirrored by MIGRATION_2_3.
  */
 object GfmSchemaContract {
     fun installTriggersViewsAndGuards(db: SupportSQLiteDatabase) {
