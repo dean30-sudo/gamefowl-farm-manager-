@@ -25,12 +25,9 @@ Preserve the original GFM source while identifying recoverable project evidence,
 
 The fetched `MainActivity.kt` and `HomeViewModel.kt` contain a fallback that may select `staff.firstOrNull()` after all active-person checks fail. That can select an inactive staff member. The fetched `ReportsScreen.kt` falls back to `farms.firstOrNull()` when the session farm is missing, potentially showing a report for a farm other than the persisted session farm.
 
-The isolated patch in `audit/patches/gfm-v2.0.2-session-farm-context.patch`:
-- restricts operator fallback to active staff;
-- removes the inactive-staff fallback in HomeViewModel;
-- removes the implicit first-farm fallback in ReportsViewModel.
+The patch artifact in `audit/patches/gfm-v2.0.2-session-farm-context.patch` documents the three edits. Those edits have also been applied to the separate recovered-source copy on branch `recovery/gfm-v2.0.2-session-context-fix-v2`.
 
-**Important:** The patch is a review artifact only. It has not been applied to the canonical source tree, because the canonical full source archive is not available in the current build workspace and the GitHub main branch contains only project documentation. MainActivity/ReportsScreen readbacks are size-only according to the manifest; re-confirm against exact source before merging.
+**Important:** This is not a patch against the final Room v3 source of record. It was applied to the task-folder (1) Room v2 snapshot, after recovering the exact Kotlin text from that ZIP. The recovered source branch is still missing the original AndroidManifest XML and binary Gradle wrapper JAR and has not been built. Reconcile the three changes against the exact final Room v3 files before merging.
 
 ## Evidence conflicts that must be reconciled\n\n- **Source snapshots:** `/Gamefowl Farm/GFM_v2.0.zip` is recorded as a 129,700-byte historical input (SHA-256 `1141d1...`); `/Gamefowl Farm/GFM2.0.2/GFM_v2.0 (1).zip` is a different 192,244-byte task snapshot with 11 changed shared files and 7 additional files. Do not substitute one for the other.\n- **APK artifacts:** the two repaired APK outputs listed above differ in size and SHA-256 and are not available locally for independent comparison.\n- **C-07:** 14/14 and 17/17 SQLite reports disagree on whether direct SQL approval can omit the reserved successor event. The 17-test log explicitly documents that omission as possible.\n- **Hatch wiring:** the repair verification describes aggregate Hatch as end-to-end UI→VM→repository→DAO/database, while another post-audit delta says aggregate assignment/outcome APIs are not reachable from Hatch UI. This must be checked against the exact screen and navigation source.\n- **Room migration:** source-derived SQLite tests do not prove actual Room migration behavior, regardless of passing counts.\n\n## Test plan required before merge
 
@@ -45,10 +42,10 @@ The isolated patch in `audit/patches/gfm-v2.0.2-session-farm-context.patch`:
 
 ## Remaining blockers
 
-- Full canonical source archive and the 13 missing source files are not available as retrievable source in the current workspace.
-- The Dropbox handoff contains inexact text copies; do not reconstruct canonical source from them without verification.
-- Binary APK/source ZIP transfer is not available through the current text-file handoff path.
-- Current container has no populated Android source workspace or configured Android build toolchain.
+- The task-folder `(1)` archive was text-recovered into `recovery/gfm-v2.0.2-archive-snapshot` (46 text files restored). It is an older Room v2 snapshot, not the later final Room v3 source of record. Its AndroidManifest XML and Gradle wrapper JAR were not recovered byte-for-byte.
+- The later handoff still reports 13 planned source files absent from its individual-file transfer; the older archive supplies baseline versions of many, but not the final Room v3 versions.
+- Dropbox text extraction can recover readable archive members, but not a byte-preserving ZIP/APK binary artifact. Do not treat text-extracted archive content as cryptographically verified source.
+- The current container has JDK 21 but no Gradle executable, no Android SDK, and no populated build workspace. No local build can run here.
 - No emulator/device is available for runtime testing.
 - No production signing key was provided; do not create or request one.
 
@@ -58,7 +55,10 @@ The isolated patch in `audit/patches/gfm-v2.0.2-session-farm-context.patch`:
 - Re-read the later build/toolchain/test reports and delivery corrections.
 - Re-read the source transfer manifest and transfer status.
 - Re-checked the GitHub main README and recent commit history.
-- Created this isolated branch and committed the patch artifact only. No production source, Dropbox original, or Notion record was modified.
+- Created the audit branch and committed a review report plus a corrected-path patch artifact.
+- Recovered 46 text files from the task-folder archive into a separate snapshot branch; preserved the archive's provenance and explicitly excluded the unrecoverable AndroidManifest XML and binary Gradle wrapper JAR.
+- Created a separate session-context-fix branch from that snapshot and applied three source edits to MainActivity, HomeViewModel, and ReportsScreen. Read-back checks confirm the old inactive-staff fallback and cross-farm report fallback expressions are absent.
+- No `main` branch, Dropbox original, or Notion record was modified. The repaired snapshot branch has not been built or runtime-tested.
 
 ## Release decision
 
