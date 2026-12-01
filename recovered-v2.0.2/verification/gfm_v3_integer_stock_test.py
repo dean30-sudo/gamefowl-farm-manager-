@@ -124,6 +124,8 @@ class V3StockContractTests(unittest.TestCase):
             self.movement("m2","STOCK_ISSUE",-1,"k2")
 
     def test_movement_sign_is_enforced(self):
+        # Seed enough stock so the balance guard does not mask the movement-sign guard.
+        self.movement("seed","GOODS_RECEIPT",1000,"seed")
         with self.assertRaisesRegex(sqlite3.IntegrityError,"positive"):
             self.movement("m1","GOODS_RECEIPT",-1,"k1")
         with self.assertRaisesRegex(sqlite3.IntegrityError,"negative"):
