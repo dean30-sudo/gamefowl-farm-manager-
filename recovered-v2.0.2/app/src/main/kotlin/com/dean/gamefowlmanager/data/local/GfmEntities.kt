@@ -681,12 +681,14 @@ data class BirdCohortMembershipEntity(
     indices = [
         Index(value = ["farm_id", "subject_id"], unique = true),
         Index(value = ["farm_id", "bird_id"]),
-        Index(value = ["farm_id", "cohort_id"])
+        Index(value = ["farm_id", "cohort_id"]),
+        Index(value = ["assignment_id"])
     ],
     foreignKeys = [
         ForeignKey(entity = FarmEntity::class, parentColumns = ["farm_id"], childColumns = ["farm_id"], onDelete = ForeignKey.RESTRICT),
         ForeignKey(entity = BirdEntity::class, parentColumns = ["farm_id", "bird_id"], childColumns = ["farm_id", "bird_id"], onDelete = ForeignKey.RESTRICT),
-        ForeignKey(entity = ChickCohortEntity::class, parentColumns = ["farm_id", "cohort_id"], childColumns = ["farm_id", "cohort_id"], onDelete = ForeignKey.RESTRICT)
+        ForeignKey(entity = ChickCohortEntity::class, parentColumns = ["farm_id", "cohort_id"], childColumns = ["farm_id", "cohort_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = IncubationAssignmentEntity::class, parentColumns = ["assignment_id"], childColumns = ["assignment_id"], onDelete = ForeignKey.RESTRICT)
     ]
 )
 data class HealthSubjectEntity(
@@ -695,6 +697,7 @@ data class HealthSubjectEntity(
     @ColumnInfo(name = "subject_type") val subjectType: String,
     @ColumnInfo(name = "bird_id") val birdId: String? = null,
     @ColumnInfo(name = "cohort_id") val cohortId: String? = null,
+    @ColumnInfo(name = "assignment_id") val assignmentId: String? = null,
     @ColumnInfo(name = "created_at_utc") val createdAtUtc: String
 )
 
