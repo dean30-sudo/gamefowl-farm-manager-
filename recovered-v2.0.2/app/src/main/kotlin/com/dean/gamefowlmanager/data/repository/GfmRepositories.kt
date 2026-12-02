@@ -1857,6 +1857,14 @@ class V3StockRepository @Inject constructor(
         }
         val lot = requireNotNull(dao.getLot(command.farmId, lotId)) { "C-10 stock lot was not found" }
         require(lot.itemId == original.itemId) { "C-10 original movement and lot item do not match" }
+        val expectedLotCondition = if (lot.expiryDate != null && lot.expiryDate < inspectedAt.toString().take(10)) {
+            "EXPIRED"
+        } else {
+            lot.qualityState
+        }
+        require(physicalCondition == expectedLotCondition) {
+            "C-10 returned stock condition must match the original lot quality ($expectedLotCondition); do not mix conditions in one lot"
+        }
         val item = requireNotNull(dao.getActiveItem(command.farmId, original.itemId)) {
             "C-10 inventory item is not active"
         }
