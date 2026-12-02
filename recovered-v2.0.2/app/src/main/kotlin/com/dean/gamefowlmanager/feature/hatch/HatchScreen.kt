@@ -558,7 +558,7 @@ fun HatchScreen(
                         state.assignments.filter { assignment ->
                             val used = state.outcomes.filter { it.assignmentId == assignment.assignmentId }
                                 .sumOf { it.hatchedCount.toLong() + it.failedCount.toLong() + it.infertileCount.toLong() + it.unknownCount.toLong() }
-                            used < assignment.quantitySet
+                            used < assignment.quantitySet.toLong()
                         }
                     }
                     val chosenAggregateAssignment = selectedAggregateAssignmentId?.let { id ->
@@ -627,8 +627,8 @@ fun HatchScreen(
                                 onSelected = { selectedAggregateAssignmentId = it.assignmentId }
                             )
                             val previousOutcomes = outcomesByAssignment[chosenAggregateAssignment.assignmentId].orEmpty()
-                            val usedOutcomeCount = previousOutcomes.sumOf { it.hatchedCount + it.failedCount + it.infertileCount + it.unknownCount }
-                            val remainingOutcomeCount = chosenAggregateAssignment.quantitySet - usedOutcomeCount
+                            val usedOutcomeCount = previousOutcomes.sumOf { it.hatchedCount.toLong() + it.failedCount.toLong() + it.infertileCount.toLong() + it.unknownCount.toLong() }
+                            val remainingOutcomeCount = chosenAggregateAssignment.quantitySet.toLong() - usedOutcomeCount
                             Text("Unclassified outcome capacity: $remainingOutcomeCount eggs", style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
                                 OutlinedTextField(value = aggregateHatched, onValueChange = { aggregateHatched = it }, label = { Text("Hatched") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
