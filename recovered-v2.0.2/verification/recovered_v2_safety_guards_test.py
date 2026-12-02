@@ -24,6 +24,17 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
                 self.assertNotIn("staff.firstOrNull()", source)
                 self.assertNotIn("members.firstOrNull()", source)
 
+    def test_inventory_requires_explicit_active_session_operator(self):
+        source = SESSION_FILES[6].read_text(encoding="utf-8")
+        self.assertIn(
+            "staff.find { it.personId == personId && it.isActive == 1 }?.personId",
+            source,
+        )
+        self.assertNotIn(
+            "?: staff.firstOrNull { it.isActive == 1 }?.personId",
+            source,
+        )
+
     def test_reports_do_not_switch_to_an_arbitrary_farm(self):
         source = SESSION_FILES[-1].read_text(encoding="utf-8")
         self.assertNotIn(
