@@ -49,7 +49,7 @@ The integer-ledger C-10 workflow is now implemented; the legacy REAL reversal pa
 ## Canonical Hatch → Chick → Bird flow (Room v5)
 
 - Canonical source chain is `egg_collection_lots → incubation_assignments → hatch_outcomes`. No new `hatch_batches` rows are created.
-- Positive hatched quantities come only from append-only `hatch_outcomes.hatched_count`. Post-hatch mortality and individual identification are separate negative append-only `hatch_chick_events` rows scoped to the same assignment.
+- Positive hatched quantities come only from append-only `hatch_outcomes.hatched_count`. Post-hatch mortality and individual identification are separate negative append-only `hatch_chick_events` rows scoped to the same assignment. Each event carries a unique farm-scoped idempotency key and SHA-256 payload hash, so a retry cannot double-count a mortality/identification event and key reuse with a different payload is rejected.
 - A user-created Bird is linked by `bird_hatch_source_links` to its exact incubation assignment. The transaction creates the Bird, initial status event, source link, identification count event and audit event atomically.
 - The link has a unique farm-scoped idempotency key and SHA-256 payload hash. Same-key/same-payload replay returns the original Bird; same-key/different-payload replay is rejected.
 - Only individually selected chicks create Bird rows. Pairing or egg collection context does not automatically create ParentageAssertion rows.
