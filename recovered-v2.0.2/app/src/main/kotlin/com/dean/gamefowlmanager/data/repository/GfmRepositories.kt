@@ -1126,6 +1126,8 @@ class HatchRepository @Inject constructor(
                     eventType = "INDIVIDUAL_IDENTIFICATION",
                     deltaCount = -1,
                     birdId = birdId,
+                    idempotencyKey = idempotencyKey.trim(),
+                    payloadHash = payloadHash,
                     occurredAtUtc = now,
                     recordedByPersonId = recordedByPersonId,
                     note = "Identified $cleanBand ($cleanName)"
@@ -1152,13 +1154,26 @@ class HatchRepository @Inject constructor(
         assignmentId: String,
         count: Int,
         note: String,
-        actorPersonId: String
+        actorPersonId: String,
+        idempotencyKey: String
     ) {
         coreRepository.requireActiveOperator(farmId, actorPersonId, "recordChickMortality")
         require(count > 0) { "Mortality count must be positive." }
         val cleanNote = note.trim()
         require(cleanNote.length >= 3) { "A brief mortality observation is required." }
+        require(idempotencyKey.isNotBlank() && idempotencyKey.length <= 128) { "A valid mortality idempotency key is required." }
+        val canonicalPayload = listOf(farmId, assignmentId, count.toString(), cleanNote, actorPersonId)
+            .joinToString("") { value -> "${value.length}:$value" }
+        val payloadHash = MessageDigest.getInstance("SHA-256").digest(
+            canonicalPayload.toByteArray(StandardCharsets.UTF_8)
+        ).joinToString("") { "%02x".format(it) }
         db.withTransaction {
+            hatchDao.getHatchChickEventByIdempotencyKey(farmId, idempotencyKey.trim())?.let { prior ->
+                require(prior.payloadHash == payloadHash) {
+                    "Mortality idempotency key was already used with a different payload."
+                }
+                return@withTransaction
+            }
             val assignment = hatchDao.getAssignment(farmId, assignmentId)
                 ?: throw IllegalArgumentException("Incubation assignment not found in active farm.")
             val cycle = hatchDao.getCycle(farmId, assignment.cycleId)
@@ -1176,6 +1191,8 @@ class HatchRepository @Inject constructor(
                     eventType = "MORTALITY",
                     deltaCount = -count,
                     birdId = null,
+                    idempotencyKey = idempotencyKey.trim(),
+                    payloadHash = payloadHash,
                     occurredAtUtc = now,
                     recordedByPersonId = actorPersonId,
                     note = cleanNote
