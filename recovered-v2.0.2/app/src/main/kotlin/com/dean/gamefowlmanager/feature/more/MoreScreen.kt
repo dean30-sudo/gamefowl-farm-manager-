@@ -12,7 +12,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.dean.gamefowlmanager.data.local.FarmSessionManager
 import com.dean.gamefowlmanager.data.repository.CoreRepository
-import com.dean.gamefowlmanager.domain.policy.FarmRole
 import com.dean.gamefowlmanager.ui.components.*
 import com.dean.gamefowlmanager.ui.theme.GfmSpacing
 import com.dean.gamefowlmanager.ui.theme.ThemeMode
@@ -22,25 +21,33 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class MoreOperatorState(
+    val staff: List<com.dean.gamefowlmanager.data.local.FarmStaffProjection> = emptyList(),
+    val activePersonId: String? = null
+)
+
 @HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
 class MoreViewModel @Inject constructor(
     private val sessionManager: FarmSessionManager,
     private val coreRepository: CoreRepository
 ) : ViewModel() {
-    val staff: StateFlow<List<com.dean.gamefowlmanager.data.local.FarmStaffProjection>> = combine(
+    val operatorState: StateFlow<MoreOperatorState> = combine(
         sessionManager.session,
         coreRepository.observeFarms()
     ) { session, farms -> farms.find { it.farmId == session.farmId }?.farmId to session.personId }
         .flatMapLatest { (farmId, personId) ->
-            if (farmId == null) flowOf(emptyList()) else coreRepository.observeStaffMembers(farmId).map { members ->
-                val selected = members.firstOrNull { it.personId == personId && it.isActive == 1 }
-                    ?: members.firstOrNull { it.role == FarmRole.FARM_OWNER.name && it.isActive == 1 }
-                    ?: members.firstOrNull { it.isActive == 1 }
-                if (selected != null && selected.personId != personId) sessionManager.setActivePerson(selected.personId)
-                members
+            if (farmId == null) flowOf(MoreOperatorState())
+            else coreRepository.observeStaffMembers(farmId).map { members ->
+                MoreOperatorState(
+                    staff = members,
+                    activePersonId = personId?.takeIf { id ->
+                        members.any { it.personId == id && it.isActive == 1 }
+                    }
+                )
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MoreOperatorState())
+
     fun selectOperator(personId: String) = sessionManager.setActivePerson(personId)
 }
 
@@ -53,8 +60,11 @@ fun MoreScreen(
     onOpenReports: () -> Unit,
     viewModel: MoreViewModel = hiltViewModel()
 ) {
-    val staff by viewModel.staff.collectAsStateWithLifecycle()
-    var selected by remember(staff) { mutableStateOf(staff.firstOrNull { it.isActive == 1 }) }
+    val operatorState by viewModel.operatorState.collectAsStateWithLifecycle()
+    val staff = operatorState.staff
+    var selected by remember(staff, operatorState.activePersonId) {
+        mutableStateOf(staff.find { it.personId == operatorState.activePersonId })
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(GfmSpacing.lg), verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)) {
         GfmSectionHeader("Settings", "One offline farm context · locally stored records")
         GfmCard {
