@@ -249,8 +249,8 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.spacedBy(GfmSpacing.md)
         ) {
             GfmStatTile(
-                label = "Cohort Chicks",
-                value = state.chickCohortCount.toString(),
+                label = "Unidentified Chicks",
+                value = state.unidentifiedChickCount.toString(),
                 supporting = "${state.activeIncubationCount} incubating · ${String.format(Locale.US, "%.1f", state.hatchRatePercent)}% hatch",
                 tone = StatusTone.NOMINAL,
                 modifier = Modifier.weight(1f)
@@ -302,7 +302,7 @@ fun HomeScreen(
                 PipelineMetric("Active Cycles", state.activeIncubationCount.toString(), Modifier.weight(1f))
                 PipelineMetric("Fertility", "${String.format(Locale.US, "%.1f", state.candlingFertilityPercent)}%", Modifier.weight(1f))
                 PipelineMetric("Hatch Rate", "${String.format(Locale.US, "%.1f", state.hatchRatePercent)}%", Modifier.weight(1f))
-                PipelineMetric("Batches", state.completedBatchCount.toString(), Modifier.weight(1f))
+                PipelineMetric("Fully Classified", state.completedAssignmentCount.toString(), Modifier.weight(1f))
             }
         }
 
