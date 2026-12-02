@@ -402,6 +402,9 @@ interface HealthDao {
     @Query("SELECT * FROM health_subjects WHERE farm_id = :farmId AND subject_type = 'CHICK_COHORT' AND cohort_id = :cohortId LIMIT 1")
     suspend fun getHealthSubjectByCohort(farmId: String, cohortId: String): HealthSubjectEntity?
 
+    @Query("SELECT * FROM health_subjects WHERE farm_id = :farmId AND subject_type = 'HATCH_ASSIGNMENT' AND assignment_id = :assignmentId LIMIT 1")
+    suspend fun getHealthSubjectByAssignment(farmId: String, assignmentId: String): HealthSubjectEntity?
+
     @Query("SELECT * FROM health_cases WHERE farm_id = :farmId ORDER BY opened_at_utc DESC")
     fun observeHealthCases(farmId: String): Flow<List<HealthCaseEntity>>
 
