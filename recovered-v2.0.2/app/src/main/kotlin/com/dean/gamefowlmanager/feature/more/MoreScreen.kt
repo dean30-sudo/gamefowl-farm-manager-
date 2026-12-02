@@ -79,19 +79,29 @@ fun MoreScreen(
                 ThemeMode.entries.forEach { mode -> FilterChip(themeMode == mode, { onThemeModeChange(mode) }, label = { Text(mode.label) }) }
             }
         }
-        if (staff.any { it.isActive == 1 }) GfmCard {
+        GfmCard {
             Text("Local operator", style = MaterialTheme.typography.titleMedium)
             Text("Separate IDs on one offline device do not prove separate human identities.", style = MaterialTheme.typography.bodySmall)
-            GfmDropdownSelector(
-                label = "Active operator",
-                options = staff.filter { it.isActive == 1 },
-                selected = selected?.takeIf { it.isActive == 1 },
-                optionLabel = { "${it.fullName} · ${it.role}" },
-                onSelected = { operator ->
-                    selected = operator
-                    viewModel.selectOperator(operator.personId)
-                }
-            )
+            if (operatorState.activePersonId == null) {
+                GfmStatusText(
+                    "No active operator selected. Record-changing actions are blocked until an active operator is explicitly selected.",
+                    StatusTone.WARNING
+                )
+            }
+            if (staff.any { it.isActive == 1 }) {
+                GfmDropdownSelector(
+                    label = "Active operator",
+                    options = staff.filter { it.isActive == 1 },
+                    selected = selected?.takeIf { it.isActive == 1 },
+                    optionLabel = { "${it.fullName} · ${it.role}" },
+                    onSelected = { operator ->
+                        selected = operator
+                        viewModel.selectOperator(operator.personId)
+                    }
+                )
+            } else {
+                GfmStatusText("No active staff members are available for this farm.", StatusTone.WARNING)
+            }
         }
         GfmCard {
             Text("Offline data", style = MaterialTheme.typography.titleMedium)
