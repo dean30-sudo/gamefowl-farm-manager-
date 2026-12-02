@@ -501,6 +501,64 @@ data class HatchOutcomeEntity(
     val note: String = ""
 )
 
+/**
+ * Post-hatch population changes are scoped to the canonical incubation assignment.
+ * Positive hatch counts remain sourced from HatchOutcomeEntity; this table stores
+ * only negative post-hatch events such as mortality and individual identification.
+ */
+@Entity(
+    tableName = "hatch_chick_events",
+    indices = [
+        Index(value = ["farm_id", "assignment_id", "occurred_at_utc"]),
+        Index(value = ["farm_id", "bird_id"])
+    ],
+    foreignKeys = [
+        ForeignKey(entity = IncubationAssignmentEntity::class, parentColumns = ["farm_id", "assignment_id"], childColumns = ["farm_id", "assignment_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = BirdEntity::class, parentColumns = ["farm_id", "bird_id"], childColumns = ["farm_id", "bird_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = FarmPersonLinkEntity::class, parentColumns = ["farm_id", "person_id"], childColumns = ["farm_id", "recorded_by_person_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class HatchChickEventEntity(
+    @PrimaryKey @ColumnInfo(name = "event_id") val eventId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "assignment_id") val assignmentId: String,
+    @ColumnInfo(name = "event_type") val eventType: String,
+    @ColumnInfo(name = "delta_count") val deltaCount: Int,
+    @ColumnInfo(name = "bird_id") val birdId: String? = null,
+    @ColumnInfo(name = "occurred_at_utc") val occurredAtUtc: String,
+    @ColumnInfo(name = "recorded_by_person_id") val recordedByPersonId: String,
+    val note: String
+)
+
+/**
+ * Explicitly managed birds retain a direct source link to the assignment.
+ * The payload hash makes a repeated command safe while rejecting key reuse
+ * with different bird details.
+ */
+@Entity(
+    tableName = "bird_hatch_source_links",
+    indices = [
+        Index(value = ["farm_id", "bird_id"], unique = true),
+        Index(value = ["farm_id", "idempotency_key"], unique = true),
+        Index(value = ["farm_id", "assignment_id"])
+    ],
+    foreignKeys = [
+        ForeignKey(entity = BirdEntity::class, parentColumns = ["farm_id", "bird_id"], childColumns = ["farm_id", "bird_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = IncubationAssignmentEntity::class, parentColumns = ["farm_id", "assignment_id"], childColumns = ["farm_id", "assignment_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = FarmPersonLinkEntity::class, parentColumns = ["farm_id", "person_id"], childColumns = ["farm_id", "recorded_by_person_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class BirdHatchSourceLinkEntity(
+    @PrimaryKey @ColumnInfo(name = "link_id") val linkId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "bird_id") val birdId: String,
+    @ColumnInfo(name = "assignment_id") val assignmentId: String,
+    @ColumnInfo(name = "idempotency_key") val idempotencyKey: String,
+    @ColumnInfo(name = "payload_hash") val payloadHash: String,
+    @ColumnInfo(name = "recorded_by_person_id") val recordedByPersonId: String,
+    @ColumnInfo(name = "linked_at_utc") val linkedAtUtc: String
+)
+
 @Entity(
     tableName = "incubation_cycles",
     indices = [Index(value = ["farm_id", "cycle_id"], unique = true)],
