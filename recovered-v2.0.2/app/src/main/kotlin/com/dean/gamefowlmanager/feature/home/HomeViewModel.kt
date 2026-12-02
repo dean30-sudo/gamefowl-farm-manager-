@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dean.gamefowlmanager.data.local.*
 import com.dean.gamefowlmanager.data.repository.*
-import com.dean.gamefowlmanager.domain.policy.FarmRole
 import com.dean.gamefowlmanager.domain.policy.GfmBusinessRules
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -166,11 +165,12 @@ class HomeViewModel @Inject constructor(
         val target = uiState.value.allFarms.find { it.farmId == farmId } ?: return
         viewModelScope.launch {
             val staff = coreRepository.observeStaffMembers(target.farmId).first()
-            val ownerOrFirst = staff.firstOrNull { it.role == FarmRole.FARM_OWNER.name && it.isActive == 1 }?.personId
-                ?: staff.firstOrNull { it.isActive == 1 }?.personId
-            if (ownerOrFirst != null) {
-                sessionManager.setSession(target.farmId, ownerOrFirst)
-            }
+            val currentPersonId = sessionManager.session.value.personId
+            val retainedOperator = staff.find {
+                it.personId == currentPersonId && it.isActive == 1
+            }?.personId
+            // Selecting a farm must not silently select another human operator.
+            sessionManager.setSession(target.farmId, retainedOperator)
         }
     }
 
