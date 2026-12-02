@@ -244,6 +244,21 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("getAssignmentAvailableChicks", repository)
         self.assertIn("Legacy hatch_batch creation is disabled", repository)
 
+    def test_home_and_reports_use_canonical_assignment_hatch_metrics(self):
+        home = (KOTLIN / "feature/home/HomeViewModel.kt").read_text(encoding="utf-8")
+        home_ui = (KOTLIN / "feature/home/HomeScreen.kt").read_text(encoding="utf-8")
+        reports = (KOTLIN / "feature/reports/ReportsScreen.kt").read_text(encoding="utf-8")
+        for source in (home, reports):
+            self.assertIn("observeAssignments(farmId)", source)
+            self.assertIn("observeOutcomes(farmId)", source)
+            self.assertIn("observeHatchChickEvents(farmId)", source)
+            self.assertNotIn("observeHatchBatches(farmId)", source)
+            self.assertNotIn("observeCohortCounts(farmId)", source)
+        self.assertIn("unidentifiedChickCount", home)
+        self.assertIn("Unidentified Chicks", home_ui)
+        self.assertIn("activeUnidentifiedChicks", reports)
+        self.assertIn("unidentifiedChicks", reports)
+
     def test_feeding_copy_matches_observation_only_behavior(self):
         inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
         self.assertIn("Log Feeding Observation", inventory)
