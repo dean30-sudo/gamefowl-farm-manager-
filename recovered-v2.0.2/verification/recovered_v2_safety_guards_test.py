@@ -46,6 +46,19 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("fun setSession(farmId: String, personId: String?)", session_manager)
         self.assertIn("if (personId == null) remove(KEY_PERSON_ID)", session_manager)
 
+    def test_hatch_mortality_is_a_validated_append_only_cohort_event(self):
+        repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
+        start = repository.index("suspend fun recordCohortCountDelta(")
+        end = repository.index("\n    /**", start)
+        method = repository[start:end]
+        self.assertIn('eventType == "MORTALITY"', method)
+        self.assertIn("require(deltaCount < 0)", method)
+        self.assertIn("require(note.trim().length >= 3)", method)
+        self.assertIn("hatchDao.getCohort(farmId, cohortId)", method)
+        self.assertIn("current + deltaCount >= 0", method)
+        self.assertIn("coreDao.insertAuditLog(", method)
+        self.assertIn("cohortLabel", method)
+
     def test_reports_do_not_switch_to_an_arbitrary_farm(self):
         source = SESSION_FILES[-1].read_text(encoding="utf-8")
         self.assertNotIn(
