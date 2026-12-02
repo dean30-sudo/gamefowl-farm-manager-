@@ -35,11 +35,11 @@ class FarmSessionManager @Inject constructor(
     )
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
-    fun setSession(farmId: String, personId: String) {
-        prefs.edit()
-            .putString(KEY_FARM_ID, farmId)
-            .putString(KEY_PERSON_ID, personId)
-            .apply()
+    fun setSession(farmId: String, personId: String?) {
+        prefs.edit().apply {
+            putString(KEY_FARM_ID, farmId)
+            if (personId == null) remove(KEY_PERSON_ID) else putString(KEY_PERSON_ID, personId)
+        }.apply()
         _session.value = ActiveSession(farmId = farmId, personId = personId)
     }
 
