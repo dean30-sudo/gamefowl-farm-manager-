@@ -53,7 +53,8 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         method = repository[start:end]
         self.assertIn('cycle.status != "ABORTED"', method)
         self.assertIn("brief hatch outcome observation is required", method)
-        self.assertIn("cumulativeOutcomeQuantity(farmId, assignmentId) + total <= assignment.quantitySet", method)
+        self.assertIn("sumOf { it.toLong() }", method)
+        self.assertIn("alreadyRecorded + total <= assignment.quantitySet.toLong()", method)
         self.assertIn('action = "RECORD_AGGREGATE_HATCH_OUTCOME"', method)
         self.assertIn('entityType = "INCUBATION_ASSIGNMENT"', method)
 
