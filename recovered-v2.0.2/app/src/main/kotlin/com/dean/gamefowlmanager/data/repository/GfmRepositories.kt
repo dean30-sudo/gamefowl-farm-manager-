@@ -43,6 +43,20 @@ class CoreRepository @Inject constructor(
         }
     }
 
+    internal suspend fun requireActiveMembership(
+        farmId: String,
+        personId: String,
+        actionName: String
+    ): FarmPersonLinkEntity {
+        require(personId.isNotBlank()) { "RBAC violation: $actionName requires a membership ID." }
+        val membership = coreDao.getMembership(farmId, personId)
+            ?: throw IllegalArgumentException("RBAC violation: $actionName requires farm membership.")
+        require(membership.isActive == 1) {
+            "RBAC violation: $actionName requires an active farm member."
+        }
+        return membership
+    }
+
     internal suspend fun requireActiveOperator(
         farmId: String,
         personId: String,
@@ -1817,7 +1831,7 @@ class V3StockRepository @Inject constructor(
             throw PolicyViolation.C10ThreePersonSeparationRequired()
         }
         val actor = coreRepository.requireActiveOperator(command.farmId, command.actorPersonId, "C10 reversal initiator")
-        val verifier = coreRepository.requireActiveOperator(command.farmId, command.verifierPersonId, "C10 physical verifier")
+        val verifier = coreRepository.requireActiveMembership(command.farmId, command.verifierPersonId, "C10 physical verifier")
         val approver = coreRepository.getMembership(command.farmId, command.approverPersonId)
             ?: throw PolicyViolation.C10UnauthorizedApprover()
         val approverRole = runCatching { FarmRole.valueOf(approver.role) }.getOrNull()
