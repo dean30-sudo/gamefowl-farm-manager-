@@ -72,7 +72,7 @@ class HatchViewModel @Inject constructor(
                 hatchRepository.observeHatchChickEvents(farmId),
                 hatchRepository.observeEggLots(farmId),
                 hatchRepository.observeIncubationCycles(farmId)
-            ) { cohorts, lots, cycles -> Triple(cohorts, lots, cycles) }
+            ) { chickEvents, lots, cycles -> Triple(chickEvents, lots, cycles) }
 
             val f2 = combine(
                 hatchRepository.observeCandlingSessions(farmId),
@@ -555,7 +555,7 @@ fun HatchScreen(
                     val aggregateAssignmentsWithCapacity = remember(state.assignments, state.outcomes) {
                         state.assignments.filter { assignment ->
                             val used = state.outcomes.filter { it.assignmentId == assignment.assignmentId }
-                                .sumOf { it.hatchedCount + it.failedCount + it.infertileCount + it.unknownCount }
+                                .sumOf { it.hatchedCount.toLong() + it.failedCount.toLong() + it.infertileCount.toLong() + it.unknownCount.toLong() }
                             used < assignment.quantitySet
                         }
                     }
@@ -638,7 +638,7 @@ fun HatchScreen(
                             }
                             OutlinedTextField(value = aggregateOutcomeNote, onValueChange = { aggregateOutcomeNote = it }, label = { Text("Observation note (optional)") }, modifier = Modifier.fillMaxWidth())
                             val aggregateCounts = listOf(aggregateHatched, aggregateFailed, aggregateInfertile, aggregateUnknown).map { it.toIntOrNull() ?: 0 }
-                            val aggregateTotal = aggregateCounts.sum()
+                            val aggregateTotal = aggregateCounts.sumOf { it.toLong() }
                             Button(
                                 onClick = {
                                     viewModel.recordAggregateOutcome(
