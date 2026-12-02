@@ -90,6 +90,8 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         method = repository[start:end]
         self.assertIn("require(count > 0)", method)
         self.assertIn("getAssignmentAvailableChicks(farmId, assignmentId)", method)
+        self.assertIn("getHatchChickEventByIdempotencyKey", method)
+        self.assertIn("prior.payloadHash == payloadHash", method)
         self.assertIn('eventType = "MORTALITY"', method)
         self.assertIn("deltaCount = -count", method)
         self.assertIn("coreDao.insertAuditLog(", method)
@@ -241,6 +243,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("Legacy hatch ledger is read-only", migration)
         self.assertIn("is append-only", migration)
         self.assertIn("prior.payloadHash == payloadHash", repository)
+        self.assertIn("idempotency_key", entities)
         self.assertIn("getAssignmentAvailableChicks", repository)
         self.assertIn("Legacy hatch_batch creation is disabled", repository)
 
