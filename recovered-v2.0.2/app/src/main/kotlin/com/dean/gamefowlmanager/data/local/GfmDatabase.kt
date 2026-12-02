@@ -829,7 +829,7 @@ object V3StockSchemaContract {
                 CREATE TRIGGER IF NOT EXISTS trg_v3_stock_reversal_cases_append_only_delete
                 BEFORE DELETE ON v3_stock_reversal_cases
                 BEGIN SELECT RAISE(ABORT, 'v3_stock_reversal_cases is append-only'); END;
-                """.trimIndent()
+                """.trimIndent(),
                 """
                 CREATE TRIGGER IF NOT EXISTS trg_v3_c10_evidence_attachments_append_only_update
                 BEFORE UPDATE ON attachments
