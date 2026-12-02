@@ -1071,8 +1071,15 @@ class HatchRepository @Inject constructor(
         actorPersonId: String
     ) {
         coreRepository.requireActiveOperator(farmId, actorPersonId, "recordCohortCountDelta")
+        require(eventType == "MORTALITY") {
+            "Only mortality may be recorded through the cohort count adjustment workflow."
+        }
+        require(deltaCount < 0) { "Mortality must reduce the cohort count by a positive number." }
+        require(note.trim().length >= 3) { "A brief mortality observation is required." }
         val now = Instant.now().toString()
         db.withTransaction {
+            val cohort = hatchDao.getCohort(farmId, cohortId)
+                ?: throw IllegalArgumentException("Cohort $cohortId not found in active farm.")
             val current = hatchDao.getCohortCount(farmId, cohortId)
             require(current + deltaCount >= 0) {
                 "Cohort count cannot drop below zero (current: $current, delta: $deltaCount)."
@@ -1096,7 +1103,7 @@ class HatchRepository @Inject constructor(
                     entityType = "CHICK_COHORT",
                     entityId = cohortId,
                     action = eventType,
-                    detailJson = "{\"deltaCount\":$deltaCount}",
+                    detailJson = "{\"deltaCount\":$deltaCount,\"cohortLabel\":\"${cohort.cohortLabel}\",\"note\":\"${note.trim().replace("\\", "\\\\").replace("\"", "\\\"")}\"}",
                     createdAtUtc = now
                 )
             )
