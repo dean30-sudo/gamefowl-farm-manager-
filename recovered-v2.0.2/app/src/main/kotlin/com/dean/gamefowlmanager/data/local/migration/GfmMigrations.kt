@@ -342,6 +342,7 @@ object GfmMigrations {
             """.trimIndent())
             db.execSQL("CREATE INDEX IF NOT EXISTS index_hatch_chick_events_farm_id_assignment_id_occurred_at_utc ON hatch_chick_events(farm_id, assignment_id, occurred_at_utc)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_hatch_chick_events_farm_id_bird_id ON hatch_chick_events(farm_id, bird_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_hatch_chick_events_farm_id_recorded_by_person_id ON hatch_chick_events(farm_id, recorded_by_person_id)")
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_hatch_chick_events_farm_id_idempotency_key ON hatch_chick_events(farm_id, idempotency_key)")
             db.execSQL("""
                 CREATE TABLE IF NOT EXISTS bird_hatch_source_links (
@@ -356,6 +357,7 @@ object GfmMigrations {
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_bird_hatch_source_links_farm_id_bird_id ON bird_hatch_source_links(farm_id, bird_id)")
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_bird_hatch_source_links_farm_id_idempotency_key ON bird_hatch_source_links(farm_id, idempotency_key)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_bird_hatch_source_links_farm_id_assignment_id ON bird_hatch_source_links(farm_id, assignment_id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_bird_hatch_source_links_farm_id_recorded_by_person_id ON bird_hatch_source_links(farm_id, recorded_by_person_id)")
             HatchSchemaContract.install(db)
             db.query("PRAGMA foreign_key_check").use {
                 if (it.moveToFirst()) throw SQLiteException("GFM v5 migration blocked: hatch source-link foreign-key validation failed.")
