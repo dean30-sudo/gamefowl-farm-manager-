@@ -49,6 +49,10 @@ class CoreRepository @Inject constructor(
         actionName: String
     ): FarmPersonLinkEntity {
         require(personId.isNotBlank()) { "RBAC violation: $actionName requires an active operator ID." }
+        val activeSession = sessionManager.session.value
+        require(activeSession.farmId == farmId && activeSession.personId == personId) {
+            "RBAC violation: $actionName must be performed by the explicitly selected active farm operator."
+        }
         val membership = coreDao.getMembership(farmId, personId)
         val role = membership?.let { runCatching { FarmRole.valueOf(it.role) }.getOrNull() }
         GfmBusinessRules.requireActiveMutatorRole(role, membership?.isActive == 1, actionName)
