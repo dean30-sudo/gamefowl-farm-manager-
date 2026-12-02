@@ -866,7 +866,7 @@ class HatchRepository @Inject constructor(
     ): String {
         coreRepository.requireActiveOperator(farmId, actorPersonId, "recordAggregateOutcome")
         require(listOf(hatched, failed, infertile, unknown).all { it >= 0 }) { "Outcome counts must be non-negative." }
-        require(hatched + failed + infertile + unknown > 0) { "At least one outcome count is required." }
+        require(listOf(hatched, failed, infertile, unknown).any { it > 0 }) { "At least one outcome count is required." }
         val id = "ho-${UUID.randomUUID()}"
         db.withTransaction {
             val assignment = hatchDao.getAssignment(farmId, assignmentId)
