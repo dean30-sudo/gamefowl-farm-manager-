@@ -358,6 +358,8 @@ object GfmMigrations {
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_bird_hatch_source_links_farm_id_idempotency_key ON bird_hatch_source_links(farm_id, idempotency_key)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_bird_hatch_source_links_farm_id_assignment_id ON bird_hatch_source_links(farm_id, assignment_id)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_bird_hatch_source_links_farm_id_recorded_by_person_id ON bird_hatch_source_links(farm_id, recorded_by_person_id)")
+            db.execSQL("ALTER TABLE health_subjects ADD COLUMN assignment_id TEXT REFERENCES incubation_assignments(assignment_id) ON UPDATE NO ACTION ON DELETE RESTRICT")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_health_subjects_assignment_id ON health_subjects(assignment_id)")
             HatchSchemaContract.install(db)
             db.query("PRAGMA foreign_key_check").use {
                 if (it.moveToFirst()) throw SQLiteException("GFM v5 migration blocked: hatch source-link foreign-key validation failed.")
