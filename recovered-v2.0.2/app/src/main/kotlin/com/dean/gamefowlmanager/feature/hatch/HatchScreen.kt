@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -213,15 +214,15 @@ fun HatchScreen(
     var activeTab by remember { mutableIntStateOf(0) }
     var feedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
-    var identifyTargetAssignmentId by remember { mutableStateOf<String?>(null) }
-    var identifyIdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
-    var idWingBand by remember { mutableStateOf("") }
-    var idCallName by remember { mutableStateOf("") }
-    var idSex by remember { mutableStateOf("UNKNOWN") }
-    var mortalityTargetAssignmentId by remember { mutableStateOf<String?>(null) }
-    var mortalityQty by remember { mutableStateOf("1") }
-    var mortalityNote by remember { mutableStateOf("") }
-    var mortalityIdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
+    var identifyTargetAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
+    var identifyIdempotencyKey by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var idWingBand by rememberSaveable { mutableStateOf("") }
+    var idCallName by rememberSaveable { mutableStateOf("") }
+    var idSex by rememberSaveable { mutableStateOf("UNKNOWN") }
+    var mortalityTargetAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
+    var mortalityQty by rememberSaveable { mutableStateOf("1") }
+    var mortalityNote by rememberSaveable { mutableStateOf("") }
+    var mortalityIdempotencyKey by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
 
     var eggCount by remember { mutableStateOf("") }
     var eggLocation by remember { mutableStateOf("") }
