@@ -68,7 +68,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("MIGRATION_3_4", migration)
         self.assertIn("trg_v3_stock_reversal_cases_validate", database)
         self.assertIn("C-10 · Evidence-backed stock reversal", inventory)
-        self.assertIn("evidenceSha256.matches", repository)
+        self.assertIn("providedEvidenceHash.matches", repository)
         self.assertIn("C10_REVERSAL_INBOUND", repository)
 
 
@@ -79,7 +79,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         entities = (KOTLIN / "data/local/GfmEntities.kt").read_text(encoding="utf-8")
         inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
 
-        self.assertIn('require(command.evidenceReference.startsWith("content://"))', repository)
+        self.assertIn('require(evidenceUri.startsWith("content://"))', repository)
         self.assertIn("C-10 evidence file hash does not match", repository)
         self.assertIn("C10ThreePersonSeparationRequired", repository)
         self.assertIn("requireCurrentSessionActor", repository)
