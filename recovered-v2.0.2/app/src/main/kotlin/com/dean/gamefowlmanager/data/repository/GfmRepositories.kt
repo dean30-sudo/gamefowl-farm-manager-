@@ -869,9 +869,34 @@ class HatchRepository @Inject constructor(
         require(hatched + failed + infertile + unknown > 0) { "At least one outcome count is required." }
         val id = "ho-${UUID.randomUUID()}"
         db.withTransaction {
-            val assignment = hatchDao.getAssignment(farmId, assignmentId) ?: throw IllegalArgumentException("Assignment not found in active farm.")
-            require(hatchDao.cumulativeOutcomeQuantity(farmId, assignmentId) + hatched + failed + infertile + unknown <= assignment.quantitySet) { "Cumulative outcomes cannot exceed quantity_set." }
-            hatchDao.insertOutcome(HatchOutcomeEntity(id, farmId, assignmentId, hatched, failed, infertile, unknown, Instant.now().toString(), note.trim()))
+            val assignment = hatchDao.getAssignment(farmId, assignmentId)
+                ?: throw IllegalArgumentException("Assignment not found in active farm.")
+            val cycle = hatchDao.getCycle(farmId, assignment.cycleId)
+                ?: throw IllegalArgumentException("Incubation cycle not found in active farm.")
+            require(cycle.status != "ABORTED") {
+                "Hatch policy guard: Cannot record an outcome against an ABORTED incubation cycle."
+            }
+            require(note.trim().length >= 3) { "A brief hatch outcome observation is required." }
+            val total = hatched + failed + infertile + unknown
+            require(hatchDao.cumulativeOutcomeQuantity(farmId, assignmentId) + total <= assignment.quantitySet) {
+                "Cumulative outcomes cannot exceed quantity_set."
+            }
+            val now = Instant.now().toString()
+            hatchDao.insertOutcome(
+                HatchOutcomeEntity(id, farmId, assignmentId, hatched, failed, infertile, unknown, now, note.trim())
+            )
+            coreDao.insertAuditLog(
+                AuditLogEntity(
+                    auditId = "aud-${UUID.randomUUID()}",
+                    farmId = farmId,
+                    actorPersonId = actorPersonId,
+                    entityType = "INCUBATION_ASSIGNMENT",
+                    entityId = assignmentId,
+                    action = "RECORD_AGGREGATE_HATCH_OUTCOME",
+                    detailJson = "{\\"hatched\\":$hatched,\\"failed\\":$failed,\\"infertile\\":$infertile,\\"unknown\\":$unknown}",
+                    createdAtUtc = now
+                )
+            )
         }
         return id
     }
