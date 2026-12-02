@@ -16,6 +16,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 import com.dean.gamefowlmanager.data.local.migration.GfmMigrations
+import com.dean.gamefowlmanager.data.local.migration.HatchSchemaContract
 
 @Database(
     entities = [
@@ -47,6 +48,8 @@ import com.dean.gamefowlmanager.data.local.migration.GfmMigrations
         EggCollectionLotEntity::class,
         IncubationAssignmentEntity::class,
         HatchOutcomeEntity::class,
+        HatchChickEventEntity::class,
+        BirdHatchSourceLinkEntity::class,
         IncubationCycleEntity::class,
         CandlingSessionEntity::class,
         HatchBatchEntity::class,
@@ -74,7 +77,7 @@ import com.dean.gamefowlmanager.data.local.migration.GfmMigrations
         V3StockMovementEntity::class,
         V3StockReversalCaseEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class GfmDatabase : RoomDatabase() {
@@ -898,7 +901,7 @@ object DatabaseModule {
             GfmDatabase::class.java,
             "gfm_farm_offline.db"
         )
-            .addMigrations(MIGRATION_1_2, GfmMigrations.MIGRATION_2_3, GfmMigrations.MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, GfmMigrations.MIGRATION_2_3, GfmMigrations.MIGRATION_3_4, GfmMigrations.MIGRATION_4_5)
             .openHelperFactory(ForeignKeyEnforcingOpenHelperFactory())
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {
@@ -906,6 +909,7 @@ object DatabaseModule {
                     db.execSQL("PRAGMA foreign_keys = ON;")
                     GfmSchemaContract.installTriggersViewsAndGuards(db)
                     V3StockSchemaContract.install(db)
+                    HatchSchemaContract.install(db)
                 }
 
                 override fun onCreate(db: SupportSQLiteDatabase) {
