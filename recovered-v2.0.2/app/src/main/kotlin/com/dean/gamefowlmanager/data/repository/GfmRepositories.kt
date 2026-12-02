@@ -1848,6 +1848,57 @@ class V3StockRepository @Inject constructor(
      * Three separate active membership accounts and an owner/manager approval are required.
      * This is account-level separation; the offline app cannot biometrically prove three humans.
      */
+    /**
+     * Explicit feed issue action. Feeding observations never call this method;
+     * the operator must separately confirm the actual quantity issued.
+     */
+    suspend fun issueFeedConsumption(
+        farmId: String,
+        itemId: String,
+        lotId: String,
+        quantity: BigDecimal,
+        actorPersonId: String,
+        feedingReference: String,
+        idempotencyKey: String
+    ): V3StockMovementEntity = db.withTransaction {
+        coreRepository.requireActiveOperator(farmId, actorPersonId, "issueFeedConsumption")
+        require(feedingReference.isNotBlank()) { "Feeding reference is required." }
+        require(idempotencyKey.isNotBlank()) { "Idempotency key is required." }
+        val item = requireNotNull(dao.getActiveItem(farmId, itemId)) { "Active feed item not found." }
+        require(item.categoryCode.equals("FEED", ignoreCase = true)) {
+            "Only inventory items categorized as FEED can be issued through feeding."
+        }
+        val lot = requireNotNull(dao.getLot(farmId, lotId)) { "Feed lot not found." }
+        require(lot.itemId == itemId) { "Selected feed lot belongs to another item." }
+        val movement = recordMovement(
+            V3StockMovementCommand(
+                farmId = farmId,
+                itemId = itemId,
+                lotId = lotId,
+                movementType = "STOCK_ISSUE",
+                quantity = quantity,
+                occurredAtUtc = Instant.now().toString(),
+                recordedByPersonId = actorPersonId,
+                sourceType = "FEEDING",
+                sourceId = feedingReference.trim(),
+                idempotencyKey = idempotencyKey
+            )
+        )
+        coreDao.insertAuditLog(
+            AuditLogEntity(
+                auditId = "aud-${UUID.randomUUID()}",
+                farmId = farmId,
+                actorPersonId = actorPersonId,
+                entityType = "V3_STOCK_MOVEMENT",
+                entityId = movement.movementId,
+                action = "FEED_CONSUMPTION_ISSUED",
+                detailJson = "{\\"itemId\\":\\"$itemId\\",\\"lotId\\":\\"$lotId\\",\\"quantityBaseUnits\\":${movement.quantityDeltaBaseUnits}}",
+                createdAtUtc = movement.occurredAtUtc
+            )
+        )
+        movement
+    }
+
     suspend fun reverseMovement(command: V3StockReversalCommand): V3StockReversalCaseEntity = db.withTransaction {
         val idempotencyKey = command.idempotencyKey.trim()
         val reason = command.reason.trim()
