@@ -1060,7 +1060,7 @@ class HatchRepository @Inject constructor(
         require(cleanBand.length <= 64 && cleanName.length <= 100 && cleanNotes.length <= 1000) {
             "Bird identification details exceed the supported length."
         }
-        val canonicalPayload = listOf(farmId, assignmentId, cleanBand, cleanName, sex, cleanNotes, recordedByPersonId)
+        val canonicalPayload = listOf("INDIVIDUAL_IDENTIFICATION", farmId, assignmentId, cleanBand, cleanName, sex, cleanNotes, recordedByPersonId)
             .joinToString("") { value -> "${value.length}:$value" }
         val payloadHash = MessageDigest.getInstance("SHA-256").digest(
             canonicalPayload.toByteArray(StandardCharsets.UTF_8)
@@ -1160,9 +1160,9 @@ class HatchRepository @Inject constructor(
         coreRepository.requireActiveOperator(farmId, actorPersonId, "recordChickMortality")
         require(count > 0) { "Mortality count must be positive." }
         val cleanNote = note.trim()
-        require(cleanNote.length >= 3) { "A brief mortality observation is required." }
+        require(cleanNote.length in 3..500) { "Mortality observation must be 3 to 500 characters." }
         require(idempotencyKey.isNotBlank() && idempotencyKey.length <= 128) { "A valid mortality idempotency key is required." }
-        val canonicalPayload = listOf(farmId, assignmentId, count.toString(), cleanNote, actorPersonId)
+        val canonicalPayload = listOf("MORTALITY", farmId, assignmentId, count.toString(), cleanNote, actorPersonId)
             .joinToString("") { value -> "${value.length}:$value" }
         val payloadHash = MessageDigest.getInstance("SHA-256").digest(
             canonicalPayload.toByteArray(StandardCharsets.UTF_8)
