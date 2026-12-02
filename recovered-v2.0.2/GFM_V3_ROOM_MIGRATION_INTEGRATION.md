@@ -18,7 +18,9 @@ This branch is a reconstructed successor based on the recovered Room v2 source a
 - SQLite stores quantities as INTEGER / Kotlin Long base units. Existing REAL-valued stock history is retained and is not silently converted.
 - Inventory has a dedicated Integer Ledger v3 tab for item setup, lot setup, receipts, issues, adjustments, balances and movement history.
 - Legacy REAL stock and movement screens remain historical/read-only; legacy stock writes fail closed.
-- Feeding observations remain on legacy tables and do not automatically deduct from the integer ledger. Feed use must be recorded as an explicit v3 issue until a separate feeding integration is implemented.
+- Feeding observations remain on legacy tables and do not automatically deduct from stock.
+- Feed consumption now has a separate explicit action in the Feed Rations UI. The operator selects a v3 item categorized FEED, a lot, quantity and reference, then confirms an append-only STOCK_ISSUE movement with source type FEEDING. The repository checks active operator, item category, lot/item ownership, lot quality/expiry, exact unit scale, available balance and idempotency, and writes an audit log. Repeating the same idempotency key does not duplicate the movement or its audit event.
+- The legacy feeding observation workflow remains observation-only and does not invoke the v3 issue method.
 
 ## C-10 evidence-backed reversal
 
