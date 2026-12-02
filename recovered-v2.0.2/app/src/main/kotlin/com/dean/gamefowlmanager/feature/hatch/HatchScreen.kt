@@ -542,11 +542,11 @@ fun HatchScreen(
 
                     val assignedByLot = remember(state.assignments) {
                         state.assignments.groupBy { it.sourceLotId }
-                            .mapValues { (_, assignments) -> assignments.sumOf { it.quantitySet } }
+                            .mapValues { (_, assignments) -> assignments.sumOf { it.quantitySet.toLong() } }
                     }
                     val lotsWithCapacity = remember(state.eggLots, assignedByLot) {
-                        state.eggLots.map { lot -> lot to (lot.eggCount - (assignedByLot[lot.lotId] ?: 0)) }
-                            .filter { (_, remaining) -> remaining > 0 }
+                        state.eggLots.map { lot -> lot to (lot.eggCount.toLong() - (assignedByLot[lot.lotId] ?: 0L)) }
+                            .filter { (_, remaining) -> remaining > 0L }
                     }
                     val aggregateCycles = remember(state.cycles) { state.cycles.filter { it.status != "ABORTED" } }
                     val chosenLot = selectedAggregateLot?.let { selected -> lotsWithCapacity.firstOrNull { it.first.lotId == selected.lotId } }
@@ -606,7 +606,7 @@ fun HatchScreen(
                                         }
                                     }
                                 },
-                                enabled = requestedAssignmentQuantity > 0 && requestedAssignmentQuantity <= chosenLot.second
+                                enabled = requestedAssignmentQuantity > 0 && requestedAssignmentQuantity.toLong() <= chosenLot.second
                             ) { Text("Save Aggregate Assignment") }
                         } else {
                             Text("Add an egg collection lot with unassigned quantity and start an incubation cycle first.", style = MaterialTheme.typography.bodySmall)
