@@ -25,6 +25,7 @@ import androidx.lifecycle.viewModelScope
 import com.dean.gamefowlmanager.data.local.*
 import com.dean.gamefowlmanager.data.repository.BirdRepository
 import com.dean.gamefowlmanager.data.repository.CoreRepository
+import com.dean.gamefowlmanager.data.repository.HatchRepository
 import com.dean.gamefowlmanager.domain.policy.BirdStatus
 import com.dean.gamefowlmanager.domain.policy.CorrectionCaseState
 import com.dean.gamefowlmanager.ui.components.*
@@ -48,7 +49,8 @@ data class BirdsUiState(
     val breeds: List<BreedEntity> = emptyList(),
     val bloodlines: List<BloodlineEntity> = emptyList(),
     val correctionCases: List<BirdCorrectionCaseEntity> = emptyList(),
-    val staff: List<FarmStaffProjection> = emptyList()
+    val staff: List<FarmStaffProjection> = emptyList(),
+    val hatchSourceLinks: List<BirdHatchSourceLinkEntity> = emptyList()
 )
 
 data class BirdDetailState(
@@ -68,7 +70,8 @@ enum class BirdSortMode(val label: String) {
 class BirdsViewModel @Inject constructor(
     private val sessionManager: FarmSessionManager,
     private val coreRepository: CoreRepository,
-    private val birdRepository: BirdRepository
+    private val birdRepository: BirdRepository,
+    private val hatchRepository: HatchRepository
 ) : ViewModel() {
 
     private val selectedBirdId = MutableStateFlow<String?>(null)
@@ -101,8 +104,9 @@ class BirdsViewModel @Inject constructor(
                 birdRepository.observeBloodlines(farmId),
                 birdRepository.observeCorrectionCases(farmId)
             ) { bloodlines, cases -> bloodlines to cases }
+            val f3 = hatchRepository.observeBirdHatchSourceLinks(farmId)
 
-            combine(f1, f2) { (birds, eff, breeds), (bloodlines, cases) ->
+            combine(f1, f2, f3) { (birds, eff, breeds), (bloodlines, cases), hatchSourceLinks ->
                 BirdsUiState(
                     isLoading = false,
                     hasFarm = true,
@@ -113,7 +117,8 @@ class BirdsViewModel @Inject constructor(
                     breeds = breeds,
                     bloodlines = bloodlines,
                     correctionCases = cases,
-                    staff = staff
+                    staff = staff,
+                    hatchSourceLinks = hatchSourceLinks
                 )
             }
         }
@@ -352,6 +357,7 @@ fun BirdsScreen(
             bloodlines = state.bloodlines,
             effectiveStatus = state.effectiveStatuses[inspectedBird.birdId],
             cases = state.correctionCases.filter { it.birdId == inspectedBird.birdId },
+            hatchSourceLink = state.hatchSourceLinks.firstOrNull { it.birdId == inspectedBird.birdId },
             detailState = detailState,
             onBack = { inspectedBirdId = null },
             onSaveNotes = { lb, pl, cb, nt, cbk -> viewModel.updateBirdNotes(inspectedBird, lb, pl, cb, nt, cbk) },
@@ -553,6 +559,9 @@ fun BirdsScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        state.hatchSourceLinks.firstOrNull { it.birdId == bird.birdId }?.let { source ->
+                            Text("Hatch source · Assignment ${source.assignmentId}", style = MaterialTheme.typography.bodySmall)
+                        }
                         if (unresolved > 0) {
                             GfmStatusText("C-07 Conflict Open ($unresolved pending)", StatusTone.WARNING)
                         }
@@ -571,6 +580,7 @@ private fun BirdDetailView(
     bloodlines: List<BloodlineEntity>,
     effectiveStatus: BirdEffectiveStatusProjection?,
     cases: List<BirdCorrectionCaseEntity>,
+    hatchSourceLink: BirdHatchSourceLinkEntity?,
     detailState: BirdDetailState,
     onBack: () -> Unit,
     onSaveNotes: (String, String, String, String, (String?) -> Unit) -> Unit,
@@ -662,6 +672,9 @@ private fun BirdDetailView(
             Text("Pedigree & Lineage", style = MaterialTheme.typography.titleMedium)
             Text("Sire: ${sire?.let { "${it.wingBand} (${it.callName})" } ?: "Foundation / Unknown"}", style = MaterialTheme.typography.bodyMedium)
             Text("Dam: ${dam?.let { "${it.wingBand} (${it.callName})" } ?: "Foundation / Unknown"}", style = MaterialTheme.typography.bodyMedium)
+            if (hatchSourceLink != null) {
+                Text("Hatch Source Assignment: ${hatchSourceLink.assignmentId}", style = MaterialTheme.typography.bodySmall)
+            }
             OutlinedButton(onClick = { photoLauncher.launch("image/*") }) {
                 Text("Attach Offline Photo (${detailState.attachments.size})")
             }
