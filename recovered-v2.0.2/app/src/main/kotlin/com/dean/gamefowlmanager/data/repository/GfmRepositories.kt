@@ -1039,54 +1039,6 @@ class HatchRepository @Inject constructor(
 
     suspend fun identifyChickAsBird(
         farmId: String,
-        cohortId: String,
-        wingBand: String,
-        callName: String,
-        sex: String,
-        recordedByPersonId: String,
-        notes: String = ""
-    ): String {
-        coreRepository.requireActiveOperator(farmId, recordedByPersonId, "identifyChickAsBird")
-        val cleanBand = wingBand.trim()
-        val cleanName = callName.trim()
-        require(cleanBand.isNotEmpty() && cleanName.isNotEmpty()) {
-            "Wing band and call name are required when identifying a chick."
-        }
-        val now = Instant.now().toString()
-        val birdId = "bird-${UUID.randomUUID()}"
-        val statusEventId = "bse-${UUID.randomUUID()}"
-        val membershipId = "bcm-${UUID.randomUUID()}"
-        val countEventId = "cce-${UUID.randomUUID()}"
-
-        db.withTransaction {
-            val cohort = hatchDao.getCohort(farmId, cohortId)
-                ?: throw IllegalArgumentException("Cohort $cohortId not found in farm $farmId")
-            val remaining = hatchDao.getCohortCount(farmId, cohortId)
-            require(remaining >= 1) { "Cohort ${cohort.cohortLabel} has no remaining unidentified chicks." }
-
-            birdDao.insertBird(
-                BirdEntity(
-                    birdId = birdId,
-                    farmId = farmId,
-                    wingBand = cleanBand,
-                    callName = cleanName,
-                    sex = sex,
-                    notes = notes.trim(),
-                    createdAtUtc = now
-                )
-            )
-            birdDao.insertStatusEvent(
-                BirdStatusEventEntity(
-                    eventId = statusEventId,
-                    farmId = farmId,
-                    birdId = birdId,
-                    status = BirdStatus.ACTIVE.name,
-     /**
-     * Creates a managed Bird from an aggregate hatched count. The Bird is linked
-     * directly to its canonical incubation assignment; parentage is never inferred.
-     */
-    suspend fun identifyChickAsBird(
-        farmId: String,
         assignmentId: String,
         wingBand: String,
         callName: String,
