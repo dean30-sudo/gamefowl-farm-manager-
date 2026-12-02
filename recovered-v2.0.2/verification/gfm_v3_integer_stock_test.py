@@ -233,6 +233,13 @@ class V3StockContractTests(unittest.TestCase):
         with self.assertRaisesRegex(sqlite3.IntegrityError,"does not match the original lot quality"):
             self._insert_c10_case(physical_condition="DAMAGED")
 
+    def test_c10_requires_expired_condition_after_lot_expiry(self):
+        self._prepare_reversal()
+        self.db.execute("UPDATE v3_inventory_lots SET expiry_date='2026-11-30' WHERE lot_id='l'")
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"does not match the original lot quality"):
+            self._insert_c10_case(physical_condition="USABLE")
+        self._insert_c10_case(physical_condition="EXPIRED")
+
     def test_c10_rejects_over_reversal(self):
         self._prepare_reversal()
         with self.assertRaisesRegex(sqlite3.IntegrityError,"exceeds original"):
