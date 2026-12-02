@@ -1226,7 +1226,8 @@ class HealthRepository @Inject constructor(
     private val db: GfmDatabase,
     private val healthDao: HealthDao,
     private val coreDao: CoreDao,
-    private val coreRepository: CoreRepository
+    private val coreRepository: CoreRepository,
+    private val hatchDao: HatchDao
 ) {
     fun observeHealthSubjects(farmId: String) = healthDao.observeHealthSubjects(farmId)
     fun observeHealthCases(farmId: String) = healthDao.observeHealthCases(farmId)
@@ -1239,14 +1240,27 @@ class HealthRepository @Inject constructor(
         farmId: String,
         subjectType: String,
         birdId: String?,
-        cohortId: String?
+        cohortId: String?,
+        assignmentId: String?
     ): String {
-        val existing = if (subjectType == "BIRD") {
-            require(!birdId.isNullOrBlank()) { "Bird ID is required for BIRD health subject." }
-            healthDao.getHealthSubjectByBird(farmId, birdId)
-        } else {
-            require(!cohortId.isNullOrBlank()) { "Cohort ID is required for CHICK_COHORT health subject." }
-            healthDao.getHealthSubjectByCohort(farmId, cohortId)
+        val existing = when (subjectType) {
+            "BIRD" -> {
+                require(!birdId.isNullOrBlank()) { "Bird ID is required for BIRD health subject." }
+                healthDao.getHealthSubjectByBird(farmId, birdId)
+            }
+            "CHICK_COHORT" -> {
+                require(!cohortId.isNullOrBlank()) { "Cohort ID is required for legacy CHICK_COHORT health subject." }
+                healthDao.getHealthSubjectByCohort(farmId, cohortId)
+            }
+            "HATCH_ASSIGNMENT" -> {
+                require(!assignmentId.isNullOrBlank()) { "Incubation assignment ID is required for HATCH_ASSIGNMENT health subject." }
+                requireNotNull(hatchDao.getAssignment(farmId, assignmentId)) { "Incubation assignment not found in active farm." }
+                require(hatchDao.getAssignmentAvailableChicks(farmId, assignmentId) > 0L) {
+                    "No unidentified hatched chicks remain for this health subject."
+                }
+                healthDao.getHealthSubjectByAssignment(farmId, assignmentId)
+            }
+            else -> throw IllegalArgumentException("Unsupported health subject type: $subjectType")
         }
         if (existing != null) return existing.subjectId
 
@@ -1258,6 +1272,7 @@ class HealthRepository @Inject constructor(
                 subjectType = subjectType,
                 birdId = if (subjectType == "BIRD") birdId else null,
                 cohortId = if (subjectType == "CHICK_COHORT") cohortId else null,
+                assignmentId = if (subjectType == "HATCH_ASSIGNMENT") assignmentId else null,
                 createdAtUtc = Instant.now().toString()
             )
         )
@@ -1269,6 +1284,7 @@ class HealthRepository @Inject constructor(
         subjectType: String,
         birdId: String?,
         cohortId: String?,
+        assignmentId: String?,
         title: String,
         severity: String,
         notes: String,
@@ -1281,7 +1297,7 @@ class HealthRepository @Inject constructor(
         val caseId = "hc-${UUID.randomUUID()}"
 
         db.withTransaction {
-            val subjectId = getOrCreateSubject(farmId, subjectType, birdId, cohortId)
+            val subjectId = getOrCreateSubject(farmId, subjectType, birdId, cohortId, assignmentId)
             healthDao.insertHealthCase(
                 HealthCaseEntity(
                     caseId = caseId,
@@ -1413,6 +1429,7 @@ class HealthRepository @Inject constructor(
         subjectType: String,
         birdId: String?,
         cohortId: String?,
+        assignmentId: String?,
         administeredByPersonId: String,
         lotNumber: String,
         nextDueAtUtc: String?
@@ -1427,7 +1444,7 @@ class HealthRepository @Inject constructor(
         val now = Instant.now().toString()
         val vaccId = "vac-${UUID.randomUUID()}"
         db.withTransaction {
-            val subjectId = getOrCreateSubject(farmId, subjectType, birdId, cohortId)
+            val subjectId = getOrCreateSubject(farmId, subjectType, birdId, cohortId, assignmentId)
             healthDao.insertVaccinationRecord(
                 VaccinationRecordEntity(
                     vaccinationId = vaccId,
