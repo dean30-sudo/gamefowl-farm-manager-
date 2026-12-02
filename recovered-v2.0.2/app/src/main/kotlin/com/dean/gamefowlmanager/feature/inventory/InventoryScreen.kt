@@ -931,20 +931,20 @@ fun InventoryScreen(
                                 it.isActive == 1 && it.personId != state.activePersonId &&
                                     it.role in setOf(FarmRole.FARM_OWNER.name, FarmRole.MANAGER.name)
                             }
-                            val selectedApproverId = c10Approver?.takeIf { selected -> approvers.any { it.personId == selected.personId } }?.personId ?: approvers.firstOrNull()?.personId
+                            val selectedApproverId = c10Approver?.takeIf { selected -> approvers.any { it.personId == selected.personId } }?.personId
                             val verifiers = state.staff.filter {
                                 it.isActive == 1 && it.personId != state.activePersonId &&
                                     it.personId != selectedApproverId
                             }
                             if (approvers.isNotEmpty()) {
-                                val selectedApprover = c10Approver?.takeIf { a -> approvers.any { it.personId == a.personId } } ?: approvers.first()
+                                val selectedApprover = c10Approver?.takeIf { a -> approvers.any { it.personId == a.personId } }
                                 GfmDropdownSelector(label = "Independent Owner / Manager approver *",
                                     options = approvers, selected = selectedApprover,
                                     optionLabel = { "${it.fullName} · ${it.role}" },
                                     onSelected = { c10Approver = it })
                             } else Text("No separate active FARM_OWNER or MANAGER account is available.")
                             if (verifiers.isNotEmpty()) {
-                                val selectedVerifier = c10Verifier?.takeIf { v -> verifiers.any { it.personId == v.personId } } ?: verifiers.first()
+                                val selectedVerifier = c10Verifier?.takeIf { v -> verifiers.any { it.personId == v.personId } }
                                 GfmDropdownSelector(label = "Third-person physical verifier *",
                                     options = verifiers, selected = selectedVerifier,
                                     optionLabel = { "${it.fullName} · ${it.role}" },
@@ -963,8 +963,8 @@ fun InventoryScreen(
                                 label = { Text("Reason for reversal *") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                             Button(
                                 onClick = {
-                                    val approver = c10Approver?.takeIf { a -> approvers.any { it.personId == a.personId } } ?: approvers.firstOrNull()
-                                    val verifier = c10Verifier?.takeIf { v -> verifiers.any { it.personId == v.personId } } ?: verifiers.firstOrNull()
+                                    val approver = c10Approver?.takeIf { a -> approvers.any { it.personId == a.personId } }
+                                    val verifier = c10Verifier?.takeIf { v -> verifiers.any { it.personId == v.personId } }
                                     if (approver == null || verifier == null || approver.personId == verifier.personId) {
                                         feedback = "Choose three distinct active account identities." to true
                                     } else {
