@@ -511,6 +511,7 @@ data class HatchOutcomeEntity(
     indices = [
         Index(value = ["farm_id", "assignment_id", "occurred_at_utc"]),
         Index(value = ["farm_id", "bird_id"]),
+        Index(value = ["farm_id", "recorded_by_person_id"]),
         Index(value = ["farm_id", "idempotency_key"], unique = true)
     ],
     foreignKeys = [
@@ -543,7 +544,8 @@ data class HatchChickEventEntity(
     indices = [
         Index(value = ["farm_id", "bird_id"], unique = true),
         Index(value = ["farm_id", "idempotency_key"], unique = true),
-        Index(value = ["farm_id", "assignment_id"])
+        Index(value = ["farm_id", "assignment_id"]),
+        Index(value = ["farm_id", "recorded_by_person_id"])
     ],
     foreignKeys = [
         ForeignKey(entity = BirdEntity::class, parentColumns = ["farm_id", "bird_id"], childColumns = ["farm_id", "bird_id"], onDelete = ForeignKey.RESTRICT),
