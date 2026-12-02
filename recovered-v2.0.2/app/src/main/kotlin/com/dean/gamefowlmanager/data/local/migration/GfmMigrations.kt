@@ -30,6 +30,8 @@ object HatchSchemaContract {
             BEGIN
                 SELECT CASE
                     WHEN NEW.event_type NOT IN ('MORTALITY', 'INDIVIDUAL_IDENTIFICATION') THEN RAISE(ABORT, 'Invalid post-hatch event type')
+                    WHEN LENGTH(TRIM(NEW.idempotency_key))=0 THEN RAISE(ABORT, 'Post-hatch event requires an idempotency key')
+                    WHEN LENGTH(NEW.payload_hash)!=64 OR NEW.payload_hash GLOB '*[^0-9a-f]*' THEN RAISE(ABORT, 'Post-hatch event requires a SHA-256 payload hash')
                     WHEN NEW.delta_count >= 0 THEN RAISE(ABORT, 'Post-hatch events must reduce available chicks')
                     WHEN NEW.event_type = 'MORTALITY' AND NEW.bird_id IS NOT NULL THEN RAISE(ABORT, 'Mortality event cannot identify a bird')
                     WHEN NEW.event_type = 'INDIVIDUAL_IDENTIFICATION' AND NEW.bird_id IS NULL THEN RAISE(ABORT, 'Bird identification event requires a bird')
@@ -38,8 +40,11 @@ object HatchSchemaContract {
                         + COALESCE((SELECT SUM(he.delta_count) FROM hatch_chick_events he WHERE he.farm_id=NEW.farm_id AND he.assignment_id=NEW.assignment_id),0)
                     ) THEN RAISE(ABORT, 'Post-hatch event exceeds available hatched chicks')
                     WHEN NEW.event_type = 'INDIVIDUAL_IDENTIFICATION' AND NOT EXISTS (
-                        SELECT 1 FROM bird_hatch_source_links l WHERE l.farm_id=NEW.farm_id AND l.assignment_id=NEW.assignment_id AND l.bird_id=NEW.bird_id
-                    ) THEN RAISE(ABORT, 'Bird identification requires its assignment source link')
+                        SELECT 1 FROM bird_hatch_source_links l
+                        WHERE l.farm_id=NEW.farm_id AND l.assignment_id=NEW.assignment_id
+                          AND l.bird_id=NEW.bird_id AND l.idempotency_key=NEW.idempotency_key
+                          AND l.payload_hash=NEW.payload_hash
+                    ) THEN RAISE(ABORT, 'Bird identification requires its matching assignment source link')
                 END;
             END
         """.trimIndent())
@@ -314,6 +319,7 @@ object GfmMigrations {
                 CREATE TABLE IF NOT EXISTS hatch_chick_events (
                     event_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, assignment_id TEXT NOT NULL,
                     event_type TEXT NOT NULL, delta_count INTEGER NOT NULL, bird_id TEXT,
+                    idempotency_key TEXT NOT NULL, payload_hash TEXT NOT NULL,
                     occurred_at_utc TEXT NOT NULL, recorded_by_person_id TEXT NOT NULL, note TEXT NOT NULL,
                     FOREIGN KEY(farm_id, assignment_id) REFERENCES incubation_assignments(farm_id, assignment_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
                     FOREIGN KEY(farm_id, bird_id) REFERENCES birds(farm_id, bird_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
@@ -322,6 +328,7 @@ object GfmMigrations {
             """.trimIndent())
             db.execSQL("CREATE INDEX IF NOT EXISTS index_hatch_chick_events_farm_id_assignment_id_occurred_at_utc ON hatch_chick_events(farm_id, assignment_id, occurred_at_utc)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_hatch_chick_events_farm_id_bird_id ON hatch_chick_events(farm_id, bird_id)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_hatch_chick_events_farm_id_idempotency_key ON hatch_chick_events(farm_id, idempotency_key)")
             db.execSQL("""
                 CREATE TABLE IF NOT EXISTS bird_hatch_source_links (
                     link_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, bird_id TEXT NOT NULL,
