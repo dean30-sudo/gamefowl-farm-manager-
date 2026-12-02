@@ -54,6 +54,7 @@ The integer-ledger C-10 workflow is now implemented; the legacy REAL reversal pa
 - The link has a unique farm-scoped idempotency key and SHA-256 payload hash. Same-key/same-payload replay returns the original Bird; same-key/different-payload replay is rejected.
 - Only individually selected chicks create Bird rows. Pairing or egg collection context does not automatically create ParentageAssertion rows.
 - Birds roster/detail displays each Bird's direct hatch-assignment provenance. Home Dashboard and Reports derive hatch rate from aggregate assignment quantities/outcomes and derive unidentified chicks from aggregate hatched counts plus append-only post-hatch deltas. They no longer read legacy hatch-batch/cohort totals.
+- Health cases and vaccinations can target a live `HATCH_ASSIGNMENT` group while unidentified chicks remain. `health_subjects.assignment_id` is added in v5, with XOR validation and a unique assignment index; historical `CHICK_COHORT` health subjects remain readable.
 - The v4 legacy hatch batch/cohort tables and historical links remain in place to avoid data loss. Database triggers block new inserts, updates and deletes in those legacy tables. They are not the active Hatch source of truth.
 
 ## Verification
