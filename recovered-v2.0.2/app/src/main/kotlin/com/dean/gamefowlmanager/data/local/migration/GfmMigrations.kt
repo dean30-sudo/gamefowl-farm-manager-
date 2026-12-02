@@ -33,6 +33,13 @@ object HatchSchemaContract {
                     WHEN LENGTH(TRIM(NEW.idempotency_key))=0 THEN RAISE(ABORT, 'Post-hatch event requires an idempotency key')
                     WHEN LENGTH(NEW.payload_hash)!=64 OR NEW.payload_hash GLOB '*[^0-9a-f]*' THEN RAISE(ABORT, 'Post-hatch event requires a SHA-256 payload hash')
                     WHEN NEW.delta_count >= 0 THEN RAISE(ABORT, 'Post-hatch events must reduce available chicks')
+                    WHEN NOT EXISTS (SELECT 1 FROM farm_person_links p WHERE p.farm_id=NEW.farm_id AND p.person_id=NEW.recorded_by_person_id AND p.is_active=1)
+                        THEN RAISE(ABORT, 'Post-hatch event requires an active farm member')
+                    WHEN EXISTS (
+                        SELECT 1 FROM incubation_assignments a
+                        JOIN incubation_cycles c ON c.farm_id=a.farm_id AND c.cycle_id=a.cycle_id
+                        WHERE a.farm_id=NEW.farm_id AND a.assignment_id=NEW.assignment_id AND c.status='ABORTED'
+                    ) THEN RAISE(ABORT, 'Cannot record post-hatch events against an ABORTED cycle')
                     WHEN NEW.event_type = 'MORTALITY' AND NEW.bird_id IS NOT NULL THEN RAISE(ABORT, 'Mortality event cannot identify a bird')
                     WHEN NEW.event_type = 'INDIVIDUAL_IDENTIFICATION' AND NEW.bird_id IS NULL THEN RAISE(ABORT, 'Bird identification event requires a bird')
                     WHEN -NEW.delta_count > (
@@ -57,6 +64,13 @@ object HatchSchemaContract {
                 SELECT CASE
                     WHEN LENGTH(TRIM(NEW.idempotency_key))=0 THEN RAISE(ABORT, 'Bird source link requires an idempotency key')
                     WHEN LENGTH(NEW.payload_hash)!=64 OR NEW.payload_hash GLOB '*[^0-9a-f]*' THEN RAISE(ABORT, 'Bird source link requires a SHA-256 payload hash')
+                    WHEN NOT EXISTS (SELECT 1 FROM farm_person_links p WHERE p.farm_id=NEW.farm_id AND p.person_id=NEW.recorded_by_person_id AND p.is_active=1)
+                        THEN RAISE(ABORT, 'Bird source link requires an active farm member')
+                    WHEN EXISTS (
+                        SELECT 1 FROM incubation_assignments a
+                        JOIN incubation_cycles c ON c.farm_id=a.farm_id AND c.cycle_id=a.cycle_id
+                        WHERE a.farm_id=NEW.farm_id AND a.assignment_id=NEW.assignment_id AND c.status='ABORTED'
+                    ) THEN RAISE(ABORT, 'Cannot link a Bird to an ABORTED incubation cycle')
                     WHEN NOT EXISTS (SELECT 1 FROM hatch_outcomes ho WHERE ho.farm_id=NEW.farm_id AND ho.assignment_id=NEW.assignment_id AND ho.hatched_count>0)
                         THEN RAISE(ABORT, 'Bird source link requires a recorded hatched outcome')
                     WHEN (
