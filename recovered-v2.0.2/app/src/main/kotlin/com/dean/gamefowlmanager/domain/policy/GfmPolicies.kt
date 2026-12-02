@@ -177,6 +177,11 @@ object GfmBusinessRules {
         return (chicksHatched.toDouble() / eggsSet.toDouble()) * 100.0
     }
 
+    fun calculateHatchRatePercent(chicksHatched: Long, eggsSet: Long): Double {
+        if (eggsSet <= 0L) return 0.0
+        return (chicksHatched.toDouble() / eggsSet.toDouble()) * 100.0
+    }
+
     fun calculateFertilityRatePercent(fertileCount: Int, infertileCount: Int, earlyDeadCount: Int): Double {
         val total = fertileCount + infertileCount + earlyDeadCount
         if (total <= 0) return 0.0
