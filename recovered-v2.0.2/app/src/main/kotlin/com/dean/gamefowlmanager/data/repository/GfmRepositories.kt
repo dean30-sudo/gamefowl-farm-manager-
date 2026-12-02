@@ -1870,6 +1870,7 @@ class V3StockRepository @Inject constructor(
         }
         val lot = requireNotNull(dao.getLot(farmId, lotId)) { "Feed lot not found." }
         require(lot.itemId == itemId) { "Selected feed lot belongs to another item." }
+        val priorMovement = dao.getByIdempotencyKey(farmId, idempotencyKey)
         val movement = recordMovement(
             V3StockMovementCommand(
                 farmId = farmId,
@@ -1884,7 +1885,7 @@ class V3StockRepository @Inject constructor(
                 idempotencyKey = idempotencyKey
             )
         )
-        coreDao.insertAuditLog(
+        if (priorMovement == null) coreDao.insertAuditLog(
             AuditLogEntity(
                 auditId = "aud-${UUID.randomUUID()}",
                 farmId = farmId,
