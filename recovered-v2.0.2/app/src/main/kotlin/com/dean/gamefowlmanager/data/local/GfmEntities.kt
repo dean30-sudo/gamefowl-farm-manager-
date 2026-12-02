@@ -682,7 +682,7 @@ data class BirdCohortMembershipEntity(
         Index(value = ["farm_id", "subject_id"], unique = true),
         Index(value = ["farm_id", "bird_id"]),
         Index(value = ["farm_id", "cohort_id"]),
-        Index(value = ["assignment_id"])
+        Index(value = ["assignment_id"], unique = true)
     ],
     foreignKeys = [
         ForeignKey(entity = FarmEntity::class, parentColumns = ["farm_id"], childColumns = ["farm_id"], onDelete = ForeignKey.RESTRICT),
