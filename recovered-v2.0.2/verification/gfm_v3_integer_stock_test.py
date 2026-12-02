@@ -158,13 +158,14 @@ class V3StockContractTests(unittest.TestCase):
                          attachment_mime="image/jpeg", case_mime="image/jpeg",
                          inspected_at="2026-12-01T00:00:00Z", evidence_reference="content://evidence/photo-1",
                          reason="correction after physical inspection",
-                         movement_payload_hash="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"):
+                         movement_payload_hash="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                         physical_condition="USABLE"):
         self.db.execute("INSERT INTO attachments VALUES(?,?,?,?,?,?,?,?)",
             ("att-c10","f","STOCK_REVERSAL","c10-1",evidence_reference,"a"*64,attachment_mime,"2026-12-01T00:00:01Z"))
         self.db.execute("""INSERT INTO v3_stock_reversal_cases VALUES(
-            'c10-1','f','m2','c10m-1',?,'i','l',?,?,'USABLE','PHYSICAL_COUNT',
+            'c10-1','f','m2','c10m-1',?,'i','l',?,?,?,'PHYSICAL_COUNT',
             ?,?,?,?,?,?,?,?,'c10-key','2026-12-01T00:00:01Z')""",
-            (movement_payload_hash, reversed_qty, physical_count, inspected_at, evidence_reference,
+            (movement_payload_hash, reversed_qty, physical_count, physical_condition, inspected_at, evidence_reference,
              "a"*64, case_mime, actor, approver, verifier, reason))
 
     def test_c10_reversal_requires_three_separate_accounts_and_reconciles(self):
@@ -225,6 +226,11 @@ class V3StockContractTests(unittest.TestCase):
         self._prepare_reversal()
         with self.assertRaisesRegex(sqlite3.IntegrityError,"does not reconcile"):
             self._insert_c10_case(physical_count=999)
+
+    def test_c10_rejects_mixed_quality_in_same_lot(self):
+        self._prepare_reversal()
+        with self.assertRaisesRegex(sqlite3.IntegrityError,"does not match the original lot quality"):
+            self._insert_c10_case(physical_condition="DAMAGED")
 
     def test_c10_rejects_over_reversal(self):
         self._prepare_reversal()
