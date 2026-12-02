@@ -119,4 +119,4 @@ jobs:
             recovered-v2.0.2/app/schemas/com.dean.gamefowlmanager.data.local.GfmDatabase/4.json
           if-no-files-found: error
 
-# Re-run validation against the current PR head after C-10 lot-quality safeguards.
+# Re-run validation against the current PR head after C-10 lot-quality and expiry safeguards.
