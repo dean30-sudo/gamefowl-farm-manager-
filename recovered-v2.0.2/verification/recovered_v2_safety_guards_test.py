@@ -35,6 +35,17 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
             source,
         )
 
+    def test_feature_sessions_never_fall_back_to_another_operator(self):
+        for path in SESSION_FILES[:-1]:
+            with self.subTest(path=str(path.relative_to(ROOT))):
+                source = path.read_text(encoding="utf-8")
+                self.assertNotIn("?: staff.firstOrNull { it.isActive == 1 }?.personId", source)
+                self.assertNotIn("?: staff.firstOrNull { it.role == FarmRole.FARM_OWNER.name", source)
+                self.assertNotIn("members.firstOrNull { it.role == FarmRole.FARM_OWNER.name", source)
+        session_manager = (KOTLIN / "data/local/FarmSessionManager.kt").read_text(encoding="utf-8")
+        self.assertIn("fun setSession(farmId: String, personId: String?)", session_manager)
+        self.assertIn("if (personId == null) remove(KEY_PERSON_ID)", session_manager)
+
     def test_reports_do_not_switch_to_an_arbitrary_farm(self):
         source = SESSION_FILES[-1].read_text(encoding="utf-8")
         self.assertNotIn(
