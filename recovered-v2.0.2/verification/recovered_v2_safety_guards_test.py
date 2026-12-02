@@ -57,7 +57,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("hatchDao.getCohort(farmId, cohortId)", method)
         self.assertIn("current + deltaCount >= 0", method)
         self.assertIn("coreDao.insertAuditLog(", method)
-        self.assertIn("cohortLabel", method)
+        self.assertIn('detailJson = "{\\"deltaCount\\":$deltaCount}"', method)
 
     def test_reports_do_not_switch_to_an_arbitrary_farm(self):
         source = SESSION_FILES[-1].read_text(encoding="utf-8")
