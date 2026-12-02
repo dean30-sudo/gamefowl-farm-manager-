@@ -389,7 +389,7 @@ fun HomeScreen(
                 bars = listOf(
                     "Registered Birds" to state.birdCount,
                     "Pairings" to state.pairingCount,
-                    "Cohort Chicks" to state.chickCohortCount,
+                    "Unidentified Chicks" to state.unidentifiedChickCount.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                     "Open Health" to state.openHealthCaseCount,
                     "Inventory SKUs" to state.inventoryItemCount,
                 )
