@@ -230,6 +230,20 @@ class GfmV3MigrationInstrumentedTest {
             assertTrue(orphan?.message.orEmpty().contains("matching evidence-backed"))
 
             migrated.execSQL("""INSERT INTO attachments VALUES(
+                'att-case-invalid','f','STOCK_REVERSAL','case-invalid','content://test/stock-count-invalid',
+                'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+                'image/jpeg','2026-12-01T00:00:01Z')""")
+            val mixedQuality = runCatching {
+                migrated.execSQL("""INSERT INTO v3_stock_reversal_cases VALUES(
+                    'case-invalid','f','issue','inbound-invalid','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','i','l',400,1000,'DAMAGED','PHYSICAL_COUNT',
+                    '2026-12-01T00:00:00Z','content://test/stock-count-invalid',
+                    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','image/jpeg',
+                    'actor','owner','verifier','Physical count confirms damaged return cannot be mixed.',
+                    'c10-invalid-key','2026-12-01T00:00:01Z')""")
+            }.exceptionOrNull()
+            assertTrue(mixedQuality?.message.orEmpty().contains("does not match the original lot quality"))
+
+            migrated.execSQL("""INSERT INTO attachments VALUES(
                 'att-case-1','f','STOCK_REVERSAL','case-1','content://test/stock-count-1',
                 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
                 'image/jpeg','2026-12-01T00:00:01Z')""")
