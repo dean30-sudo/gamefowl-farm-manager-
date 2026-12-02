@@ -270,7 +270,7 @@ fun HealthScreen(
     var showCaseForm by remember { mutableStateOf(false) }
     var subjectType by remember { mutableStateOf("BIRD") }
     var selectedBird by remember { mutableStateOf<BirdEntity?>(null) }
-    var selectedCohort by remember { mutableStateOf<CohortCurrentCountProjection?>(null) }
+    var selectedAssignment by remember { mutableStateOf<IncubationAssignmentEntity?>(null) }
     var caseTitle by remember { mutableStateOf("") }
     var caseSeverity by remember { mutableStateOf("MODERATE") }
     var caseNotes by remember { mutableStateOf("") }
@@ -285,7 +285,7 @@ fun HealthScreen(
     var vacProgram by remember { mutableStateOf<VaccinationProgramEntity?>(null) }
     var vacSubjectType by remember { mutableStateOf("BIRD") }
     var vacBird by remember { mutableStateOf<BirdEntity?>(null) }
-    var vacCohort by remember { mutableStateOf<CohortCurrentCountProjection?>(null) }
+    var vacAssignment by remember { mutableStateOf<IncubationAssignmentEntity?>(null) }
     var vacLot by remember { mutableStateOf("") }
     var vacNextDue by remember { mutableStateOf("") }
 
@@ -304,7 +304,16 @@ fun HealthScreen(
     }
 
     val birdById = remember(state.birds) { state.birds.associateBy { it.birdId } }
-    val cohortById = remember(state.cohorts) { state.cohorts.associateBy { it.cohortId } }
+    val cohortById = remember { emptyMap<String, CohortCurrentCountProjection>() }
+    val eligibleChickAssignments = remember(state.assignments, state.outcomes, state.chickEvents) {
+        val outcomesByAssignment = state.outcomes.groupBy { it.assignmentId }
+        val eventsByAssignment = state.chickEvents.groupBy { it.assignmentId }
+        state.assignments.mapNotNull { assignment ->
+            val hatched = outcomesByAssignment[assignment.assignmentId].orEmpty().sumOf { it.hatchedCount.toLong() }
+            val remaining = hatched + eventsByAssignment[assignment.assignmentId].orEmpty().sumOf { it.deltaCount.toLong() }
+            if (remaining > 0L) assignment to remaining else null
+        }
+    }
     val subjectById = remember(state.subjects) { state.subjects.associateBy { it.subjectId } }
     val programById = remember(state.programs) { state.programs.associateBy { it.programId } }
     val todayIso = remember { LocalDate.now().toString() }
@@ -316,6 +325,7 @@ fun HealthScreen(
                 val b = sub.birdId?.let { birdById[it] }
                 if (b != null) "Bird ${b.wingBand} (${b.callName})" else "Bird ${sub.birdId}"
             }
+            "HATCH_ASSIGNMENT" -> "Unidentified Chicks · Assignment ${sub.assignmentId?.take(8)}"
             else -> {
                 val c = sub.cohortId?.let { cohortById[it] }
                 if (c != null) "Cohort ${c.cohortLabel}" else "Cohort ${sub.cohortId}"
@@ -347,7 +357,7 @@ fun HealthScreen(
     ) {
         GfmSectionHeader(
             title = "Health & Vaccination",
-            subtitle = "XOR Bird / ChickCohort subjects. CLOSED & VOIDED cases cannot reopen.",
+            subtitle = "Bird and active Hatch Assignment subjects. CLOSED & VOIDED cases cannot reopen.",
             action = {
                 if (activeTab == 0) {
                     Button(onClick = { showCaseForm = !showCaseForm }) {
@@ -376,11 +386,11 @@ fun HealthScreen(
                 GfmCard(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     Text("Open New Health Case (XOR Subject)", style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
-                        listOf("BIRD", "CHICK_COHORT").forEach { type ->
+                        listOf("BIRD", "HATCH_ASSIGNMENT").forEach { type ->
                             FilterChip(
                                 selected = subjectType == type,
                                 onClick = { subjectType = type },
-                                label = { Text(if (type == "BIRD") "Individual Bird" else "Chick Cohort") }
+                                label = { Text(if (type == "BIRD") "Individual Bird" else "Unidentified Chicks") }
                             )
                         }
                     }
@@ -402,19 +412,19 @@ fun HealthScreen(
                             )
                         }
                     } else {
-                        if (state.cohorts.isEmpty()) {
+                        if (eligibleChickAssignments.isEmpty()) {
                             GfmBanner(
-                                title = "No Chick Cohorts",
-                                message = "Record a hatch batch first or switch subject type to Individual Bird.",
+                                title = "No Unidentified Hatched Chicks",
+                                message = "Record aggregate hatch outcomes first. Only chicks still unidentified on an active farm assignment can receive group health records.",
                                 tone = StatusTone.WARNING
                             )
                         } else {
                             GfmDropdownSelector(
-                                label = "Select Chick Cohort *",
-                                options = state.cohorts,
-                                selected = selectedCohort ?: state.cohorts.firstOrNull(),
-                                optionLabel = { "${it.cohortLabel} (${it.currentCount} remaining)" },
-                                onSelected = { selectedCohort = it }
+                                label = "Select Hatch Assignment *",
+                                options = eligibleChickAssignments,
+                                selected = eligibleChickAssignments.firstOrNull { it.first.assignmentId == selectedAssignment?.assignmentId } ?: eligibleChickAssignments.firstOrNull(),
+                                optionLabel = { "${it.first.assignmentId.take(8)} · ${it.second} unidentified chicks" },
+                                onSelected = { selectedAssignment = it.first }
                             )
                         }
                     }
@@ -439,16 +449,17 @@ fun HealthScreen(
                     )
 
                     val resolvedBirdId = if (subjectType == "BIRD") (selectedBird ?: state.birds.firstOrNull())?.birdId else null
-                    val resolvedCohortId = if (subjectType == "CHICK_COHORT") (selectedCohort ?: state.cohorts.firstOrNull())?.cohortId else null
+                    val resolvedAssignmentId = if (subjectType == "HATCH_ASSIGNMENT") (eligibleChickAssignments.firstOrNull { it.first.assignmentId == selectedAssignment?.assignmentId } ?: eligibleChickAssignments.firstOrNull())?.first?.assignmentId else null
                     val canSubmit = caseTitle.isNotBlank() &&
-                        ((subjectType == "BIRD" && resolvedBirdId != null) || (subjectType == "CHICK_COHORT" && resolvedCohortId != null))
+                        ((subjectType == "BIRD" && resolvedBirdId != null) || (subjectType == "HATCH_ASSIGNMENT" && resolvedAssignmentId != null))
 
                     Button(
                         onClick = {
                             viewModel.openHealthCase(
                                 subjectType = subjectType,
                                 birdId = resolvedBirdId,
-                                cohortId = resolvedCohortId,
+                                cohortId = null,
+                                assignmentId = resolvedAssignmentId,
                                 title = caseTitle,
                                 severity = caseSeverity,
                                 notes = caseNotes
@@ -719,11 +730,11 @@ fun HealthScreen(
                             onSelected = { vacProgram = it }
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
-                            listOf("BIRD", "CHICK_COHORT").forEach { t ->
+                            listOf("BIRD", "HATCH_ASSIGNMENT").forEach { t ->
                                 FilterChip(
                                     selected = vacSubjectType == t,
                                     onClick = { vacSubjectType = t },
-                                    label = { Text(if (t == "BIRD") "Individual Bird" else "Chick Cohort") }
+                                    label = { Text(if (t == "BIRD") "Individual Bird" else "Unidentified Chicks") }
                                 )
                             }
                         }
@@ -740,16 +751,16 @@ fun HealthScreen(
                                 Text("No registered birds found.", style = MaterialTheme.typography.bodyMedium)
                             }
                         } else {
-                            if (state.cohorts.isNotEmpty()) {
+                            if (eligibleChickAssignments.isNotEmpty()) {
                                 GfmDropdownSelector(
-                                    label = "Select Chick Cohort *",
-                                    options = state.cohorts,
-                                    selected = vacCohort ?: state.cohorts.firstOrNull(),
-                                    optionLabel = { "${it.cohortLabel} (${it.currentCount} chicks)" },
-                                    onSelected = { vacCohort = it }
+                                    label = "Select Hatch Assignment *",
+                                    options = eligibleChickAssignments,
+                                    selected = eligibleChickAssignments.firstOrNull { it.first.assignmentId == vacAssignment?.assignmentId } ?: eligibleChickAssignments.firstOrNull(),
+                                    optionLabel = { "${it.first.assignmentId.take(8)} · ${it.second} unidentified chicks" },
+                                    onSelected = { vacAssignment = it.first }
                                 )
                             } else {
-                                Text("No chick cohorts found.", style = MaterialTheme.typography.bodyMedium)
+                                Text("No unidentified hatched chicks available.", style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
@@ -767,14 +778,15 @@ fun HealthScreen(
                             )
                         }
                         val targetBirdId = if (vacSubjectType == "BIRD") (vacBird ?: state.birds.firstOrNull())?.birdId else null
-                        val targetCohortId = if (vacSubjectType == "CHICK_COHORT") (vacCohort ?: state.cohorts.firstOrNull())?.cohortId else null
+                        val targetAssignmentId = if (vacSubjectType == "HATCH_ASSIGNMENT") (eligibleChickAssignments.firstOrNull { it.first.assignmentId == vacAssignment?.assignmentId } ?: eligibleChickAssignments.firstOrNull())?.first?.assignmentId else null
                         Button(
                             onClick = {
                                 viewModel.recordVaccination(
                                     programId = activeProgram.programId,
                                     subjectType = vacSubjectType,
                                     birdId = targetBirdId,
-                                    cohortId = targetCohortId,
+                                    cohortId = null,
+                                    assignmentId = targetAssignmentId,
                                     lotNumber = vacLot,
                                     nextDueUtc = vacNextDue.takeIf { it.isNotBlank() }
                                 ) { err ->
@@ -784,7 +796,7 @@ fun HealthScreen(
                                     }
                                 }
                             },
-                            enabled = (vacSubjectType == "BIRD" && targetBirdId != null) || (vacSubjectType == "CHICK_COHORT" && targetCohortId != null)
+                            enabled = (vacSubjectType == "BIRD" && targetBirdId != null) || (vacSubjectType == "HATCH_ASSIGNMENT" && targetAssignmentId != null)
                         ) { Text("Record Vaccination") }
                     }
                 }
