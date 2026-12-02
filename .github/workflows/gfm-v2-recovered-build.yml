@@ -62,7 +62,32 @@ jobs:
           emulator-boot-timeout: 1200
           emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none"
           disable-animations: true
-          script: cd recovered-v2.0.2 && ./gradlew --no-daemon connectedDebugAndroidTest
+          script: |
+            adb wait-for-device
+            echo "Waiting for Android boot and Package Manager service..."
+            READY=0
+            for attempt in $(seq 1 120); do
+              BOOT_COMPLETED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+              PACKAGE_SERVICE="$(adb shell service check package 2>&1 || true)"
+              if [ "$BOOT_COMPLETED" = "1" ] && echo "$PACKAGE_SERVICE" | grep -q "found"; then
+                if adb shell cmd package list packages >/dev/null 2>&1; then
+                  READY=1
+                  echo "Android Package Manager is ready after $attempt checks."
+                  break
+                fi
+              fi
+              sleep 5
+            done
+            if [ "$READY" -ne 1 ]; then
+              echo "Android emulator failed readiness checks."
+              adb devices -l
+              adb shell getprop sys.boot_completed || true
+              adb shell service check package || true
+              adb logcat -d -t 1500 || true
+              exit 1
+            fi
+            cd recovered-v2.0.2
+            ./gradlew --no-daemon connectedDebugAndroidTest
 
   android-build:
     runs-on: ubuntu-latest
