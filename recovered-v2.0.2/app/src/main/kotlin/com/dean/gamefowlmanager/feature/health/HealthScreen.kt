@@ -109,15 +109,28 @@ class HealthViewModel @Inject constructor(
                 birdRepository.observeBirds(farmId)
             ) { cases, subjects, birds -> Triple(cases, subjects, birds) }
 
-            val base2 = combine(
+            val hatchFlow = combine(
                 hatchRepository.observeAssignments(farmId),
                 hatchRepository.observeOutcomes(farmId),
                 hatchRepository.observeHatchChickEvents(farmId),
-                hatchRepository.observeCohorts(farmId),
+                hatchRepository.observeCohorts(farmId)
+            ) { assignments, outcomes, chickEvents, legacyCohorts ->
+                listOf(assignments, outcomes, chickEvents, legacyCohorts)
+            }
+            val vaccinationFlow = combine(
                 healthRepository.observeVaccinationPrograms(farmId),
                 healthRepository.observeVaccinationRecords(farmId)
-            ) { assignments, outcomes, chickEvents, legacyCohorts, programs, vaccinations ->
-                HealthHatchSnapshot(assignments, outcomes, chickEvents, legacyCohorts, programs, vaccinations)
+            ) { programs, vaccinations -> programs to vaccinations }
+            val base2 = combine(hatchFlow, vaccinationFlow) { hatch, vaccination ->
+                @Suppress("UNCHECKED_CAST")
+                HealthHatchSnapshot(
+                    hatch[0] as List<IncubationAssignmentEntity>,
+                    hatch[1] as List<HatchOutcomeEntity>,
+                    hatch[2] as List<HatchChickEventEntity>,
+                    hatch[3] as List<ChickCohortEntity>,
+                    vaccination.first,
+                    vaccination.second
+                )
             }
 
             combine(base1, base2, selectedCaseDetails) { (cases, subjects, birds), hatch, (selCaseId, obs, trt) ->
