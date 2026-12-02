@@ -28,8 +28,8 @@ data class HomeUiState(
     val pairingCount: Int = 0,
     val activePairingCount: Int = 0,
     val activeIncubationCount: Int = 0,
-    val completedBatchCount: Int = 0,
-    val chickCohortCount: Int = 0,
+    val completedAssignmentCount: Int = 0,
+    val unidentifiedChickCount: Long = 0L,
     val hatchRatePercent: Double = 0.0,
     val candlingFertilityPercent: Double = 0.0,
     val openHealthCaseCount: Int = 0,
@@ -94,10 +94,11 @@ class HomeViewModel @Inject constructor(
                 breedingRepository.observePairings(farmId),
                 hatchRepository.observeIncubationCycles(farmId),
                 hatchRepository.observeCandlingSessions(farmId),
-                hatchRepository.observeHatchBatches(farmId),
-                hatchRepository.observeCohortCounts(farmId)
-            ) { pairings, cycles, candling, batches, cohorts ->
-                HatchBreedingSnapshot(pairings, cycles, candling, batches, cohorts)
+                hatchRepository.observeAssignments(farmId),
+                hatchRepository.observeOutcomes(farmId),
+                hatchRepository.observeHatchChickEvents(farmId)
+            ) { pairings, cycles, candling, assignments, outcomes, chickEvents ->
+                HatchBreedingSnapshot(pairings, cycles, candling, assignments, outcomes, chickEvents)
             }
 
             val careAndSupplyFlow = combine(
@@ -110,8 +111,15 @@ class HomeViewModel @Inject constructor(
             }
 
             combine(birdFlow, hatchBreedingFlow, careAndSupplyFlow) { (birds, birdStatuses), ops, care ->
-                val totalEggsSet = ops.batches.sumOf { it.eggsSet }
-                val totalHatched = ops.batches.sumOf { it.chicksHatched }
+                val totalEggsSet = ops.assignments.sumOf { it.quantitySet.toLong() }
+                val totalHatched = ops.outcomes.sumOf { it.hatchedCount.toLong() }
+                val unidentifiedChicks = totalHatched + ops.chickEvents.sumOf { it.deltaCount.toLong() }
+                val classifiedByAssignment = ops.outcomes.groupBy { it.assignmentId }
+                val completedAssignments = ops.assignments.count { assignment ->
+                    classifiedByAssignment[assignment.assignmentId].orEmpty().sumOf {
+                        it.hatchedCount.toLong() + it.failedCount.toLong() + it.infertileCount.toLong() + it.unknownCount.toLong()
+                    } >= assignment.quantitySet.toLong()
+                }
                 val totalFertile = ops.candling.sumOf { it.fertileCount }
                 val totalInfertile = ops.candling.sumOf { it.infertileCount }
                 val totalEarlyDead = ops.candling.sumOf { it.earlyDeadCount }
@@ -133,8 +141,8 @@ class HomeViewModel @Inject constructor(
                     pairingCount = ops.pairings.size,
                     activePairingCount = ops.pairings.count { it.status == "IN_PROGRESS" || it.status == "PLANNED" },
                     activeIncubationCount = ops.cycles.count { it.status == "ACTIVE" || it.status == "LOCKDOWN" },
-                    completedBatchCount = ops.batches.size,
-                    chickCohortCount = ops.cohorts.sumOf { it.currentCount },
+                    completedAssignmentCount = completedAssignments,
+                    unidentifiedChickCount = unidentifiedChicks,
                     hatchRatePercent = GfmBusinessRules.calculateHatchRatePercent(totalHatched, totalEggsSet),
                     candlingFertilityPercent = GfmBusinessRules.calculateFertilityRatePercent(
                         totalFertile,
@@ -204,8 +212,9 @@ class HomeViewModel @Inject constructor(
         val pairings: List<PairingEntity>,
         val cycles: List<IncubationCycleEntity>,
         val candling: List<CandlingSessionEntity>,
-        val batches: List<HatchBatchEntity>,
-        val cohorts: List<CohortCurrentCountProjection>
+        val assignments: List<IncubationAssignmentEntity>,
+        val outcomes: List<HatchOutcomeEntity>,
+        val chickEvents: List<HatchChickEventEntity>
     )
 
     private data class CareSupplySnapshot(
