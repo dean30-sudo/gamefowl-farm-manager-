@@ -876,7 +876,7 @@ class HatchRepository @Inject constructor(
             require(cycle.status != "ABORTED") {
                 "Hatch policy guard: Cannot record an outcome against an ABORTED incubation cycle."
             }
-            require(note.trim().length >= 3) { "A brief hatch outcome observation is required." }
+            require(note.trim().length <= 500) { "Hatch outcome note is too long." }
             val total = listOf(hatched, failed, infertile, unknown).sumOf { it.toLong() }
             val alreadyRecorded = hatchDao.cumulativeOutcomeQuantity(farmId, assignmentId).toLong()
             require(alreadyRecorded + total <= assignment.quantitySet.toLong()) {
