@@ -300,6 +300,32 @@ class InventoryViewModel @Inject constructor(
         }
     }
 
+    fun issueFeedConsumption(
+        itemId: String, lotId: String, quantity: String, reference: String,
+        idempotencyKey: String, onResult: (String?) -> Unit
+    ) {
+        val state = uiState.value
+        val farmId = state.farmId ?: return onResult("No active farm")
+        val actorId = state.activePersonId ?: return onResult("No active operator")
+        val amount = runCatching { BigDecimal(quantity.trim()) }.getOrElse {
+            return onResult("Enter a valid feed quantity")
+        }
+        viewModelScope.launch {
+            runCatching {
+                v3StockRepository.issueFeedConsumption(
+                    farmId = farmId,
+                    itemId = itemId,
+                    lotId = lotId,
+                    quantity = amount,
+                    actorPersonId = actorId,
+                    feedingReference = reference,
+                    idempotencyKey = idempotencyKey
+                )
+            }.onSuccess { onResult(null) }
+                .onFailure { onResult(it.message ?: "Feed stock issue rejected") }
+        }
+    }
+
     fun createFormulation(name: String, targetStage: String, ingredients: String, onResult: (String?) -> Unit) {
         val state = uiState.value
         val farmId = state.farmId ?: return onResult("No active farm")
@@ -371,6 +397,11 @@ fun InventoryScreen(
     var feedFormulation by remember { mutableStateOf<FeedFormulationEntity?>(null) }
     var feedLot by remember { mutableStateOf<LotBalanceProjection?>(null) }
     var feedQty by remember { mutableStateOf("") }
+    var v3FeedItem by remember { mutableStateOf<V3InventoryItemEntity?>(null) }
+    var v3FeedLot by remember { mutableStateOf<V3InventoryLotEntity?>(null) }
+    var v3FeedIssueQty by remember { mutableStateOf("") }
+    var v3FeedReference by remember { mutableStateOf("") }
+    var v3FeedIssueKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
     var isSubmitting by remember { mutableStateOf(false) }
     var movIdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
 
@@ -839,6 +870,94 @@ fun InventoryScreen(
                                 },
                                 enabled = !isSubmitting && (feedQty.toDoubleOrNull() ?: 0.0) > 0.0
                             ) { Text("Record Feeding Observation") }
+                        }
+                    }
+
+                    GfmCard {
+                        Text("Explicit Feed Stock Issue · Integer Ledger", style = MaterialTheme.typography.titleMedium)
+                        GfmBanner(
+                            title = "Separate confirmation required",
+                            message = "Saving a feeding observation does not change stock. Use this separate action only after feed has actually been issued. It posts an append-only STOCK_ISSUE movement to the integer ledger.",
+                            tone = StatusTone.WARNING
+                        )
+                        val feedItems = state.v3Items.filter { it.categoryCode.equals("FEED", ignoreCase = true) }
+                        val chosenFeedItem = v3FeedItem?.takeIf { selected -> feedItems.any { it.itemId == selected.itemId } }
+                            ?: feedItems.firstOrNull()
+                        val feedLots = chosenFeedItem?.let { item -> state.v3Lots.filter { it.itemId == item.itemId } }.orEmpty()
+                        val chosenFeedLot = v3FeedLot?.takeIf { selected -> feedLots.any { it.lotId == selected.lotId } }
+                            ?: feedLots.firstOrNull()
+                        if (chosenFeedItem == null) {
+                            Text("Create an Integer Ledger item with category FEED first (Integer Ledger v3 tab).")
+                        } else {
+                            GfmDropdownSelector(
+                                label = "Feed Item *",
+                                options = feedItems,
+                                selected = chosenFeedItem,
+                                optionLabel = { "${it.name} · ${it.baseUnitCode}" },
+                                onSelected = { v3FeedItem = it; v3FeedLot = null }
+                            )
+                            if (feedLots.isEmpty()) {
+                                Text("Create a lot for this feed item in Integer Ledger v3 before issuing stock.")
+                            } else {
+                                GfmDropdownSelector(
+                                    label = "Feed Lot *",
+                                    options = feedLots,
+                                    selected = chosenFeedLot,
+                                    optionLabel = { lot ->
+                                        val balance = v3LotBalanceBase[lot.lotId] ?: 0L
+                                        val item = feedItems.first { it.itemId == lot.itemId }
+                                        val quantity = V3StockUnits.fromBaseUnits(balance, item.unitScale).stripTrailingZeros().toPlainString()
+                                        "${lot.lotCode} · ${quantity} ${item.baseUnitCode} · ${lot.qualityState}"
+                                    },
+                                    onSelected = { v3FeedLot = it }
+                                )
+                                val selectedBalance = v3LotBalanceBase[chosenFeedLot?.lotId] ?: 0L
+                                val available = V3StockUnits.fromBaseUnits(selectedBalance, chosenFeedItem.unitScale)
+                                Text("Available: ${available.stripTrailingZeros().toPlainString()} ${chosenFeedItem.baseUnitCode}")
+                                OutlinedTextField(
+                                    value = v3FeedIssueQty,
+                                    onValueChange = { v3FeedIssueQty = it },
+                                    label = { Text("Actual quantity issued * (${chosenFeedItem.baseUnitCode})") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = v3FeedReference,
+                                    onValueChange = { v3FeedReference = it },
+                                    label = { Text("Feeding reference / note *") },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(
+                                    onClick = {
+                                        val amount = v3FeedIssueQty.toBigDecimalOrNull()
+                                        if (amount == null || amount.signum() <= 0) {
+                                            feedback = "Enter a positive feed issue quantity." to true
+                                        } else if (v3FeedReference.isBlank()) {
+                                            feedback = "Enter a feeding reference before issuing stock." to true
+                                        } else {
+                                            isSubmitting = true
+                                            viewModel.issueFeedConsumption(
+                                                chosenFeedItem.itemId,
+                                                requireNotNull(chosenFeedLot).lotId,
+                                                v3FeedIssueQty,
+                                                v3FeedReference,
+                                                v3FeedIssueKey
+                                            ) { err ->
+                                                isSubmitting = false
+                                                if (err != null) feedback = err to true else {
+                                                    feedback = "Feed consumption posted to integer stock ledger." to false
+                                                    v3FeedIssueQty = ""
+                                                    v3FeedReference = ""
+                                                    v3FeedIssueKey = UUID.randomUUID().toString()
+                                                }
+                                            }
+                                        }
+                                    },
+                                    enabled = !isSubmitting && chosenFeedLot != null &&
+                                        (v3FeedIssueQty.toBigDecimalOrNull()?.signum() ?: 0) > 0 &&
+                                        v3FeedReference.isNotBlank()
+                                ) { Text("Confirm Actual Feed Issue") }
+                            }
                         }
                     }
 
