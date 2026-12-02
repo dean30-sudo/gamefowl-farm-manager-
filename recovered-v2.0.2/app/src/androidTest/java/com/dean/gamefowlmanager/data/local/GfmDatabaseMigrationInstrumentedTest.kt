@@ -35,6 +35,11 @@ class GfmDatabaseMigrationInstrumentedTest {
             }
             assertTrue(objects.contains("incubation_assignments"))
             assertTrue(objects.contains("hatch_outcomes"))
+            assertTrue(objects.contains("hatch_chick_events"))
+            assertTrue(objects.contains("bird_hatch_source_links"))
+            assertTrue(objects.contains("trg_hatch_chick_events_insert_guard"))
+            assertTrue(objects.contains("trg_bird_hatch_source_links_insert_guard"))
+            assertTrue(objects.contains("trg_hatch_batches_legacy_insert_block"))
             assertTrue(objects.contains("trg_c07_create_successor_after_approval"))
             assertTrue(objects.contains("trg_c10_v3_reversal_fail_closed"))
             assertTrue(objects.contains("trg_c10_v3_inbound_fail_closed"))
