@@ -95,6 +95,10 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("C-10 Stock Reversal — Disabled", inventory)  # legacy REAL reversal path remains disabled
         self.assertIn("suspend fun reverseMovement(command: V3StockReversalCommand)", repository)
         self.assertIn("C-10 physical count must equal current lot ledger balance", repository)
+        self.assertIn('requireActiveMembership(command.farmId, command.verifierPersonId', repository)
+        self.assertNotIn('?: approvers.firstOrNull()', inventory)
+        self.assertNotIn('?: approvers.first()', inventory)
+        self.assertNotIn('?: verifiers.first()', inventory)
         self.assertIn("V3StockReversalCaseEntity::class", database)
         self.assertIn("MIGRATION_3_4", migration)
         self.assertIn("trg_v3_stock_reversal_cases_validate", database)
