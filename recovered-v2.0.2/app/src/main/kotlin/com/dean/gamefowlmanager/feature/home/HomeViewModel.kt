@@ -90,15 +90,18 @@ class HomeViewModel @Inject constructor(
                 birdRepository.observeBirdEffectiveStatuses(farmId)
             ) { birds, birdStatuses -> birds to birdStatuses }
 
+            val hatchSourceFlow = combine(
+                hatchRepository.observeAssignments(farmId),
+                hatchRepository.observeOutcomes(farmId),
+                hatchRepository.observeHatchChickEvents(farmId)
+            ) { assignments, outcomes, chickEvents -> Triple(assignments, outcomes, chickEvents) }
             val hatchBreedingFlow = combine(
                 breedingRepository.observePairings(farmId),
                 hatchRepository.observeIncubationCycles(farmId),
                 hatchRepository.observeCandlingSessions(farmId),
-                hatchRepository.observeAssignments(farmId),
-                hatchRepository.observeOutcomes(farmId),
-                hatchRepository.observeHatchChickEvents(farmId)
-            ) { pairings, cycles, candling, assignments, outcomes, chickEvents ->
-                HatchBreedingSnapshot(pairings, cycles, candling, assignments, outcomes, chickEvents)
+                hatchSourceFlow
+            ) { pairings, cycles, candling, hatchSource ->
+                HatchBreedingSnapshot(pairings, cycles, candling, hatchSource.first, hatchSource.second, hatchSource.third)
             }
 
             val careAndSupplyFlow = combine(
