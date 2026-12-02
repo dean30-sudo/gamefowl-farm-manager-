@@ -118,9 +118,10 @@ class GfmDatabaseMigrationInstrumentedTest {
             assertEquals(1, db.query("SELECT batch_id FROM hatch_batches WHERE batch_id='old-batch'").use { it.count })
             assertEquals(1, db.query("SELECT cohort_id FROM chick_cohorts WHERE cohort_id='old-cohort'").use { it.count })
             db.execSQL("INSERT INTO farms(farm_id) VALUES('f')")
-            db.execSQL("INSERT INTO farm_person_links(farm_id,person_id) VALUES('f','p')")
+            db.execSQL("INSERT INTO farm_person_links(farm_id,person_id,is_active) VALUES('f','p',1)")
             db.execSQL("INSERT INTO birds(bird_id,farm_id) VALUES('b','f')")
-            db.execSQL("INSERT INTO incubation_assignments(assignment_id,farm_id) VALUES('a','f')")
+            db.execSQL("INSERT INTO incubation_cycles(cycle_id,farm_id,status) VALUES('cy','f','COMPLETED')")
+            db.execSQL("INSERT INTO incubation_assignments(assignment_id,farm_id,cycle_id) VALUES('a','f','cy')")
             db.execSQL("INSERT INTO hatch_outcomes(outcome_id,farm_id,assignment_id,hatched_count) VALUES('o','f','a',3)")
             db.execSQL("""INSERT INTO bird_hatch_source_links(
                 link_id,farm_id,bird_id,assignment_id,idempotency_key,payload_hash,recorded_by_person_id,linked_at_utc
@@ -163,9 +164,10 @@ class GfmDatabaseMigrationInstrumentedTest {
             }
             override fun onCreate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE farms(farm_id TEXT NOT NULL PRIMARY KEY)")
-                db.execSQL("CREATE TABLE farm_person_links(farm_id TEXT NOT NULL,person_id TEXT NOT NULL,PRIMARY KEY(farm_id,person_id),FOREIGN KEY(farm_id) REFERENCES farms(farm_id))")
+                db.execSQL("CREATE TABLE farm_person_links(farm_id TEXT NOT NULL,person_id TEXT NOT NULL,is_active INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(farm_id,person_id),FOREIGN KEY(farm_id) REFERENCES farms(farm_id))")
                 db.execSQL("CREATE TABLE birds(bird_id TEXT NOT NULL PRIMARY KEY,farm_id TEXT NOT NULL,UNIQUE(farm_id,bird_id),FOREIGN KEY(farm_id) REFERENCES farms(farm_id))")
-                db.execSQL("CREATE TABLE incubation_assignments(assignment_id TEXT NOT NULL PRIMARY KEY,farm_id TEXT NOT NULL,UNIQUE(farm_id,assignment_id),FOREIGN KEY(farm_id) REFERENCES farms(farm_id))")
+                db.execSQL("CREATE TABLE incubation_cycles(cycle_id TEXT NOT NULL PRIMARY KEY,farm_id TEXT NOT NULL,status TEXT NOT NULL,UNIQUE(farm_id,cycle_id),FOREIGN KEY(farm_id) REFERENCES farms(farm_id))")
+                db.execSQL("CREATE TABLE incubation_assignments(assignment_id TEXT NOT NULL PRIMARY KEY,farm_id TEXT NOT NULL,cycle_id TEXT NOT NULL,UNIQUE(farm_id,assignment_id),FOREIGN KEY(farm_id,cycle_id) REFERENCES incubation_cycles(farm_id,cycle_id))")
                 db.execSQL("CREATE TABLE hatch_outcomes(outcome_id TEXT NOT NULL PRIMARY KEY,farm_id TEXT NOT NULL,assignment_id TEXT NOT NULL,hatched_count INTEGER NOT NULL)")
                 db.execSQL("CREATE TABLE hatch_batches(batch_id TEXT NOT NULL PRIMARY KEY)")
                 db.execSQL("CREATE TABLE chick_cohorts(cohort_id TEXT NOT NULL PRIMARY KEY)")
