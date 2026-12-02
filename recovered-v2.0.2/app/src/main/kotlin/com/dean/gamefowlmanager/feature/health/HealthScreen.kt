@@ -36,6 +36,7 @@ private data class HealthHatchSnapshot(
     val assignments: List<IncubationAssignmentEntity>,
     val outcomes: List<HatchOutcomeEntity>,
     val chickEvents: List<HatchChickEventEntity>,
+    val legacyCohorts: List<ChickCohortEntity>,
     val programs: List<VaccinationProgramEntity>,
     val vaccinations: List<VaccinationRecordEntity>
 )
@@ -51,6 +52,7 @@ data class HealthUiState(
     val assignments: List<IncubationAssignmentEntity> = emptyList(),
     val outcomes: List<HatchOutcomeEntity> = emptyList(),
     val chickEvents: List<HatchChickEventEntity> = emptyList(),
+    val legacyCohorts: List<ChickCohortEntity> = emptyList(),
     val programs: List<VaccinationProgramEntity> = emptyList(),
     val vaccinations: List<VaccinationRecordEntity> = emptyList(),
     val selectedCaseId: String? = null,
@@ -111,10 +113,11 @@ class HealthViewModel @Inject constructor(
                 hatchRepository.observeAssignments(farmId),
                 hatchRepository.observeOutcomes(farmId),
                 hatchRepository.observeHatchChickEvents(farmId),
+                hatchRepository.observeCohorts(farmId),
                 healthRepository.observeVaccinationPrograms(farmId),
                 healthRepository.observeVaccinationRecords(farmId)
-            ) { assignments, outcomes, chickEvents, programs, vaccinations ->
-                HealthHatchSnapshot(assignments, outcomes, chickEvents, programs, vaccinations)
+            ) { assignments, outcomes, chickEvents, legacyCohorts, programs, vaccinations ->
+                HealthHatchSnapshot(assignments, outcomes, chickEvents, legacyCohorts, programs, vaccinations)
             }
 
             combine(base1, base2, selectedCaseDetails) { (cases, subjects, birds), hatch, (selCaseId, obs, trt) ->
@@ -129,6 +132,7 @@ class HealthViewModel @Inject constructor(
                     assignments = hatch.assignments,
                     outcomes = hatch.outcomes,
                     chickEvents = hatch.chickEvents,
+                    legacyCohorts = hatch.legacyCohorts,
                     programs = hatch.programs,
                     vaccinations = hatch.vaccinations,
                     selectedCaseId = selCaseId,
@@ -304,7 +308,7 @@ fun HealthScreen(
     }
 
     val birdById = remember(state.birds) { state.birds.associateBy { it.birdId } }
-    val cohortById = remember { emptyMap<String, CohortCurrentCountProjection>() }
+    val cohortById = remember(state.legacyCohorts) { state.legacyCohorts.associateBy { it.cohortId } }
     val eligibleChickAssignments = remember(state.assignments, state.outcomes, state.chickEvents) {
         val outcomesByAssignment = state.outcomes.groupBy { it.assignmentId }
         val eventsByAssignment = state.chickEvents.groupBy { it.assignmentId }
