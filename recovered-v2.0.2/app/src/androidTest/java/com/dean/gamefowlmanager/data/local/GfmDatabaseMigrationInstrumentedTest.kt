@@ -122,8 +122,8 @@ class GfmDatabaseMigrationInstrumentedTest {
                 link_id,farm_id,bird_id,assignment_id,idempotency_key,payload_hash,recorded_by_person_id,linked_at_utc
             ) VALUES('l','f','b','a','key-1','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','p','t1')""")
             db.execSQL("""INSERT INTO hatch_chick_events(
-                event_id,farm_id,assignment_id,event_type,delta_count,bird_id,occurred_at_utc,recorded_by_person_id,note
-            ) VALUES('e1','f','a','INDIVIDUAL_IDENTIFICATION',-1,'b','t2','p','identified')""")
+                event_id,farm_id,assignment_id,event_type,delta_count,bird_id,idempotency_key,payload_hash,occurred_at_utc,recorded_by_person_id,note
+            ) VALUES('e1','f','a','INDIVIDUAL_IDENTIFICATION',-1,'b','key-1','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','t2','p','identified')""")
             val remaining = db.query("""SELECT
                 COALESCE((SELECT SUM(hatched_count) FROM hatch_outcomes WHERE farm_id='f' AND assignment_id='a'),0)
                 + COALESCE((SELECT SUM(delta_count) FROM hatch_chick_events WHERE farm_id='f' AND assignment_id='a'),0)""").use {
@@ -133,8 +133,8 @@ class GfmDatabaseMigrationInstrumentedTest {
 
             val overMortality = runCatching {
                 db.execSQL("""INSERT INTO hatch_chick_events(
-                    event_id,farm_id,assignment_id,event_type,delta_count,bird_id,occurred_at_utc,recorded_by_person_id,note
-                ) VALUES('e2','f','a','MORTALITY',-3,NULL,'t3','p','too many')""")
+                    event_id,farm_id,assignment_id,event_type,delta_count,bird_id,idempotency_key,payload_hash,occurred_at_utc,recorded_by_person_id,note
+                ) VALUES('e2','f','a','MORTALITY',-3,NULL,'key-2','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','t3','p','too many')""")
             }.exceptionOrNull()
             assertTrue(overMortality?.message.orEmpty().contains("exceeds available"))
 
