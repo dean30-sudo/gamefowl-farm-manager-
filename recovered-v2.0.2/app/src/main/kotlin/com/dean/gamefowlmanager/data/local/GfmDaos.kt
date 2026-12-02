@@ -306,6 +306,9 @@ interface HatchDao {
     @Query("SELECT * FROM hatch_chick_events WHERE farm_id = :farmId ORDER BY occurred_at_utc DESC")
     fun observeHatchChickEvents(farmId: String): Flow<List<HatchChickEventEntity>>
 
+    @Query("SELECT * FROM hatch_chick_events WHERE farm_id=:farmId AND idempotency_key=:key LIMIT 1")
+    suspend fun getHatchChickEventByIdempotencyKey(farmId: String, key: String): HatchChickEventEntity?
+
     @Query("""
         SELECT COALESCE((SELECT SUM(hatched_count) FROM hatch_outcomes WHERE farm_id=:farmId AND assignment_id=:assignmentId),0)
              + COALESCE((SELECT SUM(delta_count) FROM hatch_chick_events WHERE farm_id=:farmId AND assignment_id=:assignmentId),0)
