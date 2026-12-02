@@ -2,6 +2,12 @@ name: GFM recovered v2 safety verification
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - "feature/gfm-v3-room-migration-integration"
+    paths:
+      - "recovered-v2.0.2/**"
+      - ".github/workflows/gfm-v2-recovered-build.yml"
   pull_request:
     paths:
       - "recovered-v2.0.2/**"
