@@ -73,8 +73,6 @@ class HomeViewModel @Inject constructor(
         } else {
             coreRepository.observeStaffMembers(farm.farmId).map { staff ->
                 val resolvedPerson = staff.find { it.personId == personId && it.isActive == 1 }?.personId
-                    ?: staff.firstOrNull { it.role == FarmRole.FARM_OWNER.name && it.isActive == 1 }?.personId
-                    ?: staff.firstOrNull { it.isActive == 1 }?.personId
                 ResolvedFarmContext(farms, farm, resolvedPerson, staff)
             }
         }
