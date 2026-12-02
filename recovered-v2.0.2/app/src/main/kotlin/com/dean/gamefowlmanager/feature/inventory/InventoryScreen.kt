@@ -918,6 +918,11 @@ fun InventoryScreen(
                                         onClick = { c10Condition = condition }, label = { Text(condition) })
                                 }
                             }
+                            Text(
+                                "Returned stock must match the original lot quality; if the lot expiry date is before inspection, select EXPIRED. Different conditions must not be mixed in one lot.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
                                 listOf("PHYSICAL_COUNT", "WEIGH_SCALE", "SEALED_PACKAGE_COUNT", "OTHER").forEach { method ->
                                     FilterChip(selected = c10InspectionMethod == method,
