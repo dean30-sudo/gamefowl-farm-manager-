@@ -79,9 +79,7 @@ class InventoryViewModel @Inject constructor(
     }.flatMapLatest { (farmId, personId) ->
         if (farmId == null) flowOf(null to null)
         else coreRepository.observeStaffMembers(farmId).map { staff ->
-            farmId to (staff.find { it.personId == personId && it.isActive == 1 }?.personId
-                ?: staff.firstOrNull { it.isActive == 1 }?.personId
-            )
+            farmId to staff.find { it.personId == personId && it.isActive == 1 }?.personId
         }
     }
 
