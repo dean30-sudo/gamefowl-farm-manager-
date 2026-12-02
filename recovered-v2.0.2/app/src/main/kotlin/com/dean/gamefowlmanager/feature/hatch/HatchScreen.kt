@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -20,14 +19,12 @@ import com.dean.gamefowlmanager.data.local.*
 import com.dean.gamefowlmanager.data.repository.BreedingRepository
 import com.dean.gamefowlmanager.data.repository.CoreRepository
 import com.dean.gamefowlmanager.data.repository.HatchRepository
-import com.dean.gamefowlmanager.domain.policy.GfmBusinessRules
 import com.dean.gamefowlmanager.ui.components.*
 import com.dean.gamefowlmanager.ui.theme.GfmSpacing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 
@@ -179,35 +176,6 @@ class HatchViewModel @Inject constructor(
             runCatching { hatchRepository.recordCandlingSession(farmId, cycleId, fertile, infertile, earlyDead, notes, actorId) }
                 .onSuccess { onResult(null) }
                 .onFailure { onResult(it.message ?: "Candling log failed") }
-        }
-    }
-
-    fun recordHatchBatch(
-        cycleId: String,
-        eggsSet: Int,
-        chicksHatched: Int,
-        unhatched: Int,
-        cohortLabel: String,
-        idempotencyKey: String? = null,
-        onResult: (String?) -> Unit
-    ) {
-        val state = uiState.value
-        val farmId = state.farmId ?: return onResult("No active farm")
-        val actorId = state.activePersonId ?: return onResult("No active operator")
-        viewModelScope.launch {
-            runCatching {
-                hatchRepository.recordHatchBatchWithCohort(
-                    farmId = farmId,
-                    cycleId = cycleId,
-                    eggsSet = eggsSet,
-                    chicksHatched = chicksHatched,
-                    unhatchedCount = unhatched,
-                    cohortLabel = cohortLabel,
-                    actorPersonId = actorId,
-                    idempotencyKey = idempotencyKey
-                )
-            }.onSuccess { onResult(null) }
-                .onFailure { onResult(it.message ?: "Hatch batch failed") }
         }
     }
 
