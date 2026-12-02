@@ -776,6 +776,16 @@ object V3StockSchemaContract {
                         ) THEN RAISE(ABORT, 'C-10 evidence attachment metadata is missing or does not match')
                         WHEN NEW.physical_condition NOT IN ('USABLE','DAMAGED','QUARANTINED','EXPIRED')
                             THEN RAISE(ABORT, 'C-10 physical condition is invalid')
+                        WHEN NEW.physical_condition != COALESCE((
+                            SELECT CASE
+                                WHEN l.expiry_date IS NOT NULL AND l.expiry_date < substr(NEW.inspected_at_utc,1,10)
+                                    THEN 'EXPIRED'
+                                ELSE l.quality_state
+                            END
+                            FROM v3_inventory_lots l
+                            WHERE l.farm_id=NEW.farm_id AND l.lot_id=NEW.lot_id
+                        ), '')
+                            THEN RAISE(ABORT, 'C-10 returned stock condition does not match the original lot quality')
                         WHEN NOT EXISTS (
                             SELECT 1 FROM v3_stock_movements m
                             WHERE m.farm_id=NEW.farm_id AND m.movement_id=NEW.original_movement_id
