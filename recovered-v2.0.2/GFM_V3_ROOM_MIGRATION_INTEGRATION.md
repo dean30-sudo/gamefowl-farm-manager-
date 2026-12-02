@@ -1,9 +1,9 @@
-# GFM Room v2 → v4 migration and integer stock ledger — isolated reconstruction
+# GFM Room v2 → v5 migration, integer stock ledger and canonical hatch linkage — isolated reconstruction
 
 **Base:** `fix/gfm-v2.0.2-active-session-context`  
 **Branch:** `feature/gfm-v3-room-migration-integration`  
 **App version:** 2.0.2  
-**Room schema:** v4  
+**Room schema:** v5  
 **Status:** implementation committed on an isolated draft PR; current-head CI and emulator validation pending.
 
 ## Provenance and safety boundary
@@ -41,9 +41,19 @@ The integer-ledger C-10 workflow is now implemented; the legacy REAL reversal pa
 
 - v2 → v3 adds the integer stock item, lot and movement tables without converting legacy REAL values.
 - v3 → v4 adds the evidence-backed C-10 reversal case table, indexes, validation/append-only triggers and paired-movement trigger.
+- v4 → v5 adds assignment-scoped post-hatch events and immutable Bird-to-incubation-assignment source links. Legacy `hatch_batches`, `chick_cohorts`, their count events and membership rows are preserved in place as read-only historical data; new writes are blocked.
 - Guard installation runs on fresh database creation, migration and database reopen.
 - Migration checks foreign-key integrity and fails closed on invalid state.
-- The Room v4 schema JSON is configured as an Android test asset and the CI artifact path targets 4.json.
+- The Room v5 schema JSON is configured as an Android test asset and the CI artifact path targets 5.json.
+
+## Canonical Hatch → Chick → Bird flow (Room v5)
+
+- Canonical source chain is `egg_collection_lots → incubation_assignments → hatch_outcomes`. No new `hatch_batches` rows are created.
+- Positive hatched quantities come only from append-only `hatch_outcomes.hatched_count`. Post-hatch mortality and individual identification are separate negative append-only `hatch_chick_events` rows scoped to the same assignment.
+- A user-created Bird is linked by `bird_hatch_source_links` to its exact incubation assignment. The transaction creates the Bird, initial status event, source link, identification count event and audit event atomically.
+- The link has a unique farm-scoped idempotency key and SHA-256 payload hash. Same-key/same-payload replay returns the original Bird; same-key/different-payload replay is rejected.
+- Only individually selected chicks create Bird rows. Pairing or egg collection context does not automatically create ParentageAssertion rows.
+- The v4 legacy hatch batch/cohort tables and historical links remain in place to avoid data loss. Database triggers block new inserts, updates and deletes in those legacy tables. They are not the active Hatch source of truth.
 
 ## Verification
 
@@ -53,15 +63,15 @@ Prior run #46584654237 checked an earlier commit: source safety guards passed an
 
 Current C-10 contract tests cover valid reversal, distinct accounts, owner/manager approval, quantity cap, physical-count reconciliation, evidence MIME mismatch, attachment immutability, orphan movement rejection and exact paired-movement payload binding. Room instrumentation covers v3→v4 migration, valid C-10 case creation, orphan rejection, attachment immutability and foreign-key integrity.
 
-**Latest status:** workflow run #46590263126 for the current C-10 validation updates is queued. No passing current-head CI, generated Room v4 schema review or emulator migration result is claimed until the corresponding run completes.
+**Latest status:** Room v5 hatch integration is committed on the feature branch. No CI run, generated Room v5 schema review, Gradle build or emulator migration result is yet verified for the latest head.
 
 ## Outstanding acceptance gates
 
 - Current-head source/SQLite test suite passes.
-- Current-head Android build and KSP-generated Room v4 schema are reviewed.
-- Room v3→v4 migration instrumentation and emulator assertions pass.
+- Current-head Android build and KSP-generated Room v5 schema are reviewed.
+- Room v3→v4 and v4→v5 migration instrumentation and emulator assertions pass.
 - Manual device validation covers evidence selection, persisted permission, hash re-check, role separation, physical count, audit trail and evidence opening.
 - A real farm physical count and witnessed C-10 sign-off are completed by authorized people.
-- Feeding-to-integer-ledger integration, legacy REAL data reconciliation, backup/restore, Burmese localization, accessibility, release signing and full product acceptance remain separate gates.
+- Feeding-to-integer-ledger integration requires current-head CI/device verification; legacy REAL data reconciliation, backup/restore, Burmese localization, accessibility, release signing and full product acceptance remain separate gates.
 
 Do not merge this draft PR or mark the product release-ready until the applicable acceptance gates are verified.
