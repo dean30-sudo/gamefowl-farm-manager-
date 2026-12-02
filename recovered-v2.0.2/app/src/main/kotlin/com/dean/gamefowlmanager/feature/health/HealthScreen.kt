@@ -32,6 +32,14 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
+private data class HealthHatchSnapshot(
+    val assignments: List<IncubationAssignmentEntity>,
+    val outcomes: List<HatchOutcomeEntity>,
+    val chickEvents: List<HatchChickEventEntity>,
+    val programs: List<VaccinationProgramEntity>,
+    val vaccinations: List<VaccinationRecordEntity>
+)
+
 data class HealthUiState(
     val isLoading: Boolean = false,
     val hasFarm: Boolean = false,
@@ -40,7 +48,9 @@ data class HealthUiState(
     val cases: List<HealthCaseEntity> = emptyList(),
     val subjects: List<HealthSubjectEntity> = emptyList(),
     val birds: List<BirdEntity> = emptyList(),
-    val cohorts: List<CohortCurrentCountProjection> = emptyList(),
+    val assignments: List<IncubationAssignmentEntity> = emptyList(),
+    val outcomes: List<HatchOutcomeEntity> = emptyList(),
+    val chickEvents: List<HatchChickEventEntity> = emptyList(),
     val programs: List<VaccinationProgramEntity> = emptyList(),
     val vaccinations: List<VaccinationRecordEntity> = emptyList(),
     val selectedCaseId: String? = null,
@@ -98,12 +108,16 @@ class HealthViewModel @Inject constructor(
             ) { cases, subjects, birds -> Triple(cases, subjects, birds) }
 
             val base2 = combine(
-                hatchRepository.observeCohortCounts(farmId),
+                hatchRepository.observeAssignments(farmId),
+                hatchRepository.observeOutcomes(farmId),
+                hatchRepository.observeHatchChickEvents(farmId),
                 healthRepository.observeVaccinationPrograms(farmId),
                 healthRepository.observeVaccinationRecords(farmId)
-            ) { cohorts, programs, vaccinations -> Triple(cohorts, programs, vaccinations) }
+            ) { assignments, outcomes, chickEvents, programs, vaccinations ->
+                HealthHatchSnapshot(assignments, outcomes, chickEvents, programs, vaccinations)
+            }
 
-            combine(base1, base2, selectedCaseDetails) { (cases, subjects, birds), (cohorts, programs, vaccinations), (selCaseId, obs, trt) ->
+            combine(base1, base2, selectedCaseDetails) { (cases, subjects, birds), hatch, (selCaseId, obs, trt) ->
                 HealthUiState(
                     isLoading = false,
                     hasFarm = true,
@@ -112,9 +126,11 @@ class HealthViewModel @Inject constructor(
                     cases = cases,
                     subjects = subjects,
                     birds = birds,
-                    cohorts = cohorts,
-                    programs = programs,
-                    vaccinations = vaccinations,
+                    assignments = hatch.assignments,
+                    outcomes = hatch.outcomes,
+                    chickEvents = hatch.chickEvents,
+                    programs = hatch.programs,
+                    vaccinations = hatch.vaccinations,
                     selectedCaseId = selCaseId,
                     observations = obs,
                     treatments = trt
@@ -131,6 +147,7 @@ class HealthViewModel @Inject constructor(
         subjectType: String,
         birdId: String?,
         cohortId: String?,
+        assignmentId: String?,
         title: String,
         severity: String,
         notes: String,
@@ -146,6 +163,7 @@ class HealthViewModel @Inject constructor(
                     subjectType = subjectType,
                     birdId = birdId,
                     cohortId = cohortId,
+                    assignmentId = assignmentId,
                     title = title,
                     severity = severity,
                     notes = notes,
@@ -212,6 +230,7 @@ class HealthViewModel @Inject constructor(
         subjectType: String,
         birdId: String?,
         cohortId: String?,
+        assignmentId: String?,
         lotNumber: String,
         nextDueUtc: String?,
         onResult: (String?) -> Unit
@@ -227,6 +246,7 @@ class HealthViewModel @Inject constructor(
                     subjectType = subjectType,
                     birdId = birdId,
                     cohortId = cohortId,
+                    assignmentId = assignmentId,
                     administeredByPersonId = actorId,
                     lotNumber = lotNumber,
                     nextDueAtUtc = nextDueUtc
