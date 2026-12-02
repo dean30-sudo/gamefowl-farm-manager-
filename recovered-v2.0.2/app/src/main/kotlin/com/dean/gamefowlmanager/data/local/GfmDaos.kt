@@ -300,6 +300,27 @@ interface HatchDao {
     @Query("SELECT COALESCE(SUM(hatched_count + failed_count + infertile_count + unknown_count), 0) FROM hatch_outcomes WHERE farm_id = :farmId AND assignment_id = :assignmentId")
     suspend fun cumulativeOutcomeQuantity(farmId: String, assignmentId: String): Int
 
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertHatchChickEvent(event: HatchChickEventEntity)
+
+    @Query("SELECT * FROM hatch_chick_events WHERE farm_id = :farmId ORDER BY occurred_at_utc DESC")
+    fun observeHatchChickEvents(farmId: String): Flow<List<HatchChickEventEntity>>
+
+    @Query("""
+        SELECT COALESCE((SELECT SUM(hatched_count) FROM hatch_outcomes WHERE farm_id=:farmId AND assignment_id=:assignmentId),0)
+             + COALESCE((SELECT SUM(delta_count) FROM hatch_chick_events WHERE farm_id=:farmId AND assignment_id=:assignmentId),0)
+    """)
+    suspend fun getAssignmentAvailableChicks(farmId: String, assignmentId: String): Long
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertBirdHatchSourceLink(link: BirdHatchSourceLinkEntity)
+
+    @Query("SELECT * FROM bird_hatch_source_links WHERE farm_id=:farmId ORDER BY linked_at_utc DESC")
+    fun observeBirdHatchSourceLinks(farmId: String): Flow<List<BirdHatchSourceLinkEntity>>
+
+    @Query("SELECT * FROM bird_hatch_source_links WHERE farm_id=:farmId AND idempotency_key=:key LIMIT 1")
+    suspend fun getBirdHatchSourceLinkByIdempotencyKey(farmId: String, key: String): BirdHatchSourceLinkEntity?
+
     @Query("SELECT * FROM incubation_cycles WHERE farm_id = :farmId ORDER BY started_at_utc DESC")
     fun observeIncubationCycles(farmId: String): Flow<List<IncubationCycleEntity>>
 
