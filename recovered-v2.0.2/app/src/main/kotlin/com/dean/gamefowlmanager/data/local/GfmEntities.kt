@@ -510,7 +510,8 @@ data class HatchOutcomeEntity(
     tableName = "hatch_chick_events",
     indices = [
         Index(value = ["farm_id", "assignment_id", "occurred_at_utc"]),
-        Index(value = ["farm_id", "bird_id"])
+        Index(value = ["farm_id", "bird_id"]),
+        Index(value = ["farm_id", "idempotency_key"], unique = true)
     ],
     foreignKeys = [
         ForeignKey(entity = IncubationAssignmentEntity::class, parentColumns = ["farm_id", "assignment_id"], childColumns = ["farm_id", "assignment_id"], onDelete = ForeignKey.RESTRICT),
@@ -525,6 +526,8 @@ data class HatchChickEventEntity(
     @ColumnInfo(name = "event_type") val eventType: String,
     @ColumnInfo(name = "delta_count") val deltaCount: Int,
     @ColumnInfo(name = "bird_id") val birdId: String? = null,
+    @ColumnInfo(name = "idempotency_key") val idempotencyKey: String,
+    @ColumnInfo(name = "payload_hash") val payloadHash: String,
     @ColumnInfo(name = "occurred_at_utc") val occurredAtUtc: String,
     @ColumnInfo(name = "recorded_by_person_id") val recordedByPersonId: String,
     val note: String
