@@ -53,6 +53,15 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
             source,
         )
 
+    def test_all_repository_writes_require_the_selected_session_actor(self):
+        repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
+        gate_start = repository.index("internal suspend fun requireActiveOperator(")
+        gate_end = repository.index("\n    internal suspend fun runIdempotent(", gate_start)
+        gate = repository[gate_start:gate_end]
+        self.assertIn("val activeSession = sessionManager.session.value", gate)
+        self.assertIn("activeSession.farmId == farmId && activeSession.personId == personId", gate)
+        self.assertIn("must be performed by the explicitly selected active farm operator", gate)
+
     def test_c10_reversal_is_fail_closed_at_all_layers(self):
         policy = (KOTLIN / "domain/policy/GfmPolicies.kt").read_text(encoding="utf-8")
         repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
