@@ -52,6 +52,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         end = repository.index("\n    fun observeCohorts(", start)
         method = repository[start:end]
         self.assertIn('cycle.status != "ABORTED"', method)
+        self.assertIn("any { it > 0 }", method)
         self.assertIn("brief hatch outcome observation is required", method)
         self.assertIn("sumOf { it.toLong() }", method)
         self.assertIn("alreadyRecorded + total <= assignment.quantitySet.toLong()", method)
