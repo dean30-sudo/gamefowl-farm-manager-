@@ -32,6 +32,13 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
+private data class HealthHatchSourceSnapshot(
+    val assignments: List<IncubationAssignmentEntity>,
+    val outcomes: List<HatchOutcomeEntity>,
+    val chickEvents: List<HatchChickEventEntity>,
+    val legacyCohorts: List<ChickCohortEntity>
+)
+
 private data class HealthHatchSnapshot(
     val assignments: List<IncubationAssignmentEntity>,
     val outcomes: List<HatchOutcomeEntity>,
@@ -115,19 +122,18 @@ class HealthViewModel @Inject constructor(
                 hatchRepository.observeHatchChickEvents(farmId),
                 hatchRepository.observeCohorts(farmId)
             ) { assignments, outcomes, chickEvents, legacyCohorts ->
-                listOf(assignments, outcomes, chickEvents, legacyCohorts)
+                HealthHatchSourceSnapshot(assignments, outcomes, chickEvents, legacyCohorts)
             }
             val vaccinationFlow = combine(
                 healthRepository.observeVaccinationPrograms(farmId),
                 healthRepository.observeVaccinationRecords(farmId)
             ) { programs, vaccinations -> programs to vaccinations }
             val base2 = combine(hatchFlow, vaccinationFlow) { hatch, vaccination ->
-                @Suppress("UNCHECKED_CAST")
                 HealthHatchSnapshot(
-                    hatch[0] as List<IncubationAssignmentEntity>,
-                    hatch[1] as List<HatchOutcomeEntity>,
-                    hatch[2] as List<HatchChickEventEntity>,
-                    hatch[3] as List<ChickCohortEntity>,
+                    hatch.assignments,
+                    hatch.outcomes,
+                    hatch.chickEvents,
+                    hatch.legacyCohorts,
                     vaccination.first,
                     vaccination.second
                 )
