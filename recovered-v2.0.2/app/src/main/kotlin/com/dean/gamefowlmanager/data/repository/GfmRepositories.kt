@@ -878,7 +878,7 @@ class HatchRepository @Inject constructor(
             }
             require(note.trim().length <= 500) { "Hatch outcome note is too long." }
             val total = listOf(hatched, failed, infertile, unknown).sumOf { it.toLong() }
-            val alreadyRecorded = hatchDao.cumulativeOutcomeQuantity(farmId, assignmentId).toLong()
+            val alreadyRecorded = hatchDao.cumulativeOutcomeQuantity(farmId, assignmentId)
             require(alreadyRecorded + total <= assignment.quantitySet.toLong()) {
                 "Cumulative outcomes cannot exceed quantity_set."
             }
