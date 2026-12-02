@@ -1103,7 +1103,7 @@ class HatchRepository @Inject constructor(
                     entityType = "CHICK_COHORT",
                     entityId = cohortId,
                     action = eventType,
-                    detailJson = "{\"deltaCount\":$deltaCount,\"cohortLabel\":\"${cohort.cohortLabel}\",\"note\":\"${note.trim().replace("\\", "\\\\").replace("\"", "\\\"")}\"}",
+                    detailJson = "{\\"deltaCount\\":$deltaCount}",
                     createdAtUtc = now
                 )
             )
