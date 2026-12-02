@@ -711,11 +711,10 @@ fun InventoryScreen(
                         message = "New stock movements must be recorded in the v3 Integer Ledger tab. Existing REAL-valued movements remain available below for historical review.",
                         tone = StatusTone.WARNING
                     )
-                    // C-10 reversal remains disabled until distinct human identities and durable physical verification can be enforced.
                     GfmCard {
-                        Text("C-10 Stock Reversal — Disabled", style = MaterialTheme.typography.titleMedium)
+                        Text("Legacy REAL Stock Reversal — Disabled", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Stock reversals are disabled. Different staff IDs do not prove three different people, and this app cannot independently verify a physical check. No reversal movement can be recorded until a verifiable separation-of-duties process is implemented.",
+                            "The historical REAL-valued reversal path is read-only. For eligible integer-ledger movements, use the evidence-backed C-10 workflow in the Integer Ledger tab. Three distinct accounts are required, but an in-person witnessed check is still necessary to establish distinct human identities.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -866,7 +865,7 @@ fun InventoryScreen(
                 ) {
                     GfmBanner(
                         title = "Canonical integer-base-unit ledger",
-                        message = "New stock entries on this tab are stored as signed 64-bit integer base units. Legacy REAL stock remains available for historical review only. C-10 reversal is intentionally disabled.",
+                        message = "New stock entries use signed 64-bit integer base units. Legacy REAL stock is historical and read-only. Evidence-backed C-10 reversal is available below for eligible lot-linked outbound movements; witnessed physical verification remains mandatory.",
                         tone = StatusTone.NOMINAL
                     )
 
