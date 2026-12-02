@@ -21,7 +21,7 @@ class GfmDatabaseMigrationInstrumentedTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun freshRoomDatabaseCreatesV3Scope() {
+    fun freshRoomDatabaseCreatesV5Scope() {
         val name = "gfm_fresh_${UUID.randomUUID()}.db"
         val database = Room.databaseBuilder(context, GfmDatabase::class.java, name).build()
         try {
@@ -106,6 +106,8 @@ class GfmDatabaseMigrationInstrumentedTest {
         val helper = hatchV4Helper()
         try {
             val db = helper.writableDatabase
+            db.execSQL("INSERT INTO hatch_batches(batch_id) VALUES('old-batch')")
+            db.execSQL("INSERT INTO chick_cohorts(cohort_id) VALUES('old-cohort')")
             db.beginTransaction()
             try {
                 GfmMigrations.MIGRATION_4_5.migrate(db)
@@ -113,6 +115,8 @@ class GfmDatabaseMigrationInstrumentedTest {
             } finally {
                 db.endTransaction()
             }
+            assertEquals(1, db.query("SELECT batch_id FROM hatch_batches WHERE batch_id='old-batch'").use { it.count })
+            assertEquals(1, db.query("SELECT cohort_id FROM chick_cohorts WHERE cohort_id='old-cohort'").use { it.count })
             db.execSQL("INSERT INTO farms(farm_id) VALUES('f')")
             db.execSQL("INSERT INTO farm_person_links(farm_id,person_id) VALUES('f','p')")
             db.execSQL("INSERT INTO birds(bird_id,farm_id) VALUES('b','f')")
