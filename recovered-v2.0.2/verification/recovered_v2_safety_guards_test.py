@@ -113,6 +113,8 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn('require(evidenceUri.startsWith("content://"))', repository)
         self.assertIn("C-10 evidence file hash does not match", repository)
         self.assertIn("C10ThreePersonSeparationRequired", repository)
+        self.assertIn("requireActiveMembership(command.farmId, command.verifierPersonId", repository)
+        self.assertIn("internal suspend fun requireActiveMembership(", repository)
         self.assertIn("requireCurrentSessionActor", repository)
         self.assertIn("current active farm/operator session", repository)
         self.assertIn("C10UnauthorizedApprover", repository)
