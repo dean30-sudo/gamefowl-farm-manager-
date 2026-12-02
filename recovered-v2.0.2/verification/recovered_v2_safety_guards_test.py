@@ -243,6 +243,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("val MIGRATION_4_5", migration)
         self.assertIn("REFERENCES incubation_assignments", migration)
         self.assertIn("Legacy hatch ledger is read-only", migration)
+        self.assertIn("ALTER TABLE health_subjects ADD COLUMN assignment_id", migration)
         self.assertIn("is append-only", migration)
         self.assertIn("prior.payloadHash == payloadHash", repository)
         self.assertIn("idempotency_key", entities)
@@ -250,6 +251,23 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("Legacy hatch_batch creation is disabled", repository)
         self.assertIn("observeBirdHatchSourceLinks(farmId)", birds_ui)
         self.assertIn("Hatch Source Assignment", birds_ui)
+
+    def test_health_and_vaccination_support_assignment_scoped_chicks(self):
+        entities = (KOTLIN / "data/local/GfmEntities.kt").read_text(encoding="utf-8")
+        daos = (KOTLIN / "data/local/GfmDaos.kt").read_text(encoding="utf-8")
+        repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
+        health_ui = (KOTLIN / "feature/health/HealthScreen.kt").read_text(encoding="utf-8")
+        migration = (KOTLIN / "data/local/migration/GfmMigrations.kt").read_text(encoding="utf-8")
+        database = (KOTLIN / "data/local/GfmDatabase.kt").read_text(encoding="utf-8")
+        self.assertIn('ColumnInfo(name = "assignment_id") val assignmentId', entities)
+        self.assertIn("getHealthSubjectByAssignment", daos)
+        self.assertIn('"HATCH_ASSIGNMENT"', repository)
+        self.assertIn("getAssignmentAvailableChicks(farmId, assignmentId)", repository)
+        self.assertIn('"HATCH_ASSIGNMENT"', health_ui)
+        self.assertIn("eligibleChickAssignments", health_ui)
+        self.assertNotIn("state.cohorts", health_ui)
+        self.assertIn("ALTER TABLE health_subjects ADD COLUMN assignment_id", migration)
+        self.assertIn("trg_health_subjects_assignment_availability", database)
 
     def test_home_and_reports_use_canonical_assignment_hatch_metrics(self):
         home = (KOTLIN / "feature/home/HomeViewModel.kt").read_text(encoding="utf-8")
