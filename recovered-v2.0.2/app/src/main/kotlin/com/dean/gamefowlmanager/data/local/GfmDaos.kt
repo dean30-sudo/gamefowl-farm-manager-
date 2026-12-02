@@ -298,7 +298,7 @@ interface HatchDao {
     fun observeOutcomes(farmId: String): Flow<List<HatchOutcomeEntity>>
 
     @Query("SELECT COALESCE(SUM(hatched_count + failed_count + infertile_count + unknown_count), 0) FROM hatch_outcomes WHERE farm_id = :farmId AND assignment_id = :assignmentId")
-    suspend fun cumulativeOutcomeQuantity(farmId: String, assignmentId: String): Int
+    suspend fun cumulativeOutcomeQuantity(farmId: String, assignmentId: String): Long
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertHatchChickEvent(event: HatchChickEventEntity)
