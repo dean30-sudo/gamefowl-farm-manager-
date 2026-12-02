@@ -6,6 +6,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.dean.gamefowlmanager.data.local.migration.GfmMigrations
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -93,6 +94,81 @@ class GfmDatabaseMigrationInstrumentedTest {
         } finally {
             helper.close()
         }
+    }
+
+    @Test
+    fun v4ToV5LinksBirdsToAggregateAssignmentsAndBlocksLegacyWrites() {
+        val helper = hatchV4Helper()
+        try {
+            val db = helper.writableDatabase
+            db.beginTransaction()
+            try {
+                GfmMigrations.MIGRATION_4_5.migrate(db)
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            db.execSQL("INSERT INTO farms(farm_id) VALUES('f')")
+            db.execSQL("INSERT INTO farm_person_links(farm_id,person_id) VALUES('f','p')")
+            db.execSQL("INSERT INTO birds(bird_id,farm_id) VALUES('b','f')")
+            db.execSQL("INSERT INTO incubation_assignments(assignment_id,farm_id) VALUES('a','f')")
+            db.execSQL("INSERT INTO hatch_outcomes(outcome_id,farm_id,assignment_id,hatched_count) VALUES('o','f','a',3)")
+            db.execSQL("""INSERT INTO bird_hatch_source_links(
+                link_id,farm_id,bird_id,assignment_id,idempotency_key,payload_hash,recorded_by_person_id,linked_at_utc
+            ) VALUES('l','f','b','a','key-1','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','p','t1')""")
+            db.execSQL("""INSERT INTO hatch_chick_events(
+                event_id,farm_id,assignment_id,event_type,delta_count,bird_id,occurred_at_utc,recorded_by_person_id,note
+            ) VALUES('e1','f','a','INDIVIDUAL_IDENTIFICATION',-1,'b','t2','p','identified')""")
+            val remaining = db.query("""SELECT
+                COALESCE((SELECT SUM(hatched_count) FROM hatch_outcomes WHERE farm_id='f' AND assignment_id='a'),0)
+                + COALESCE((SELECT SUM(delta_count) FROM hatch_chick_events WHERE farm_id='f' AND assignment_id='a'),0)""").use {
+                it.moveToFirst(); it.getLong(0)
+            }
+            assertEquals(2L, remaining)
+
+            val overMortality = runCatching {
+                db.execSQL("""INSERT INTO hatch_chick_events(
+                    event_id,farm_id,assignment_id,event_type,delta_count,bird_id,occurred_at_utc,recorded_by_person_id,note
+                ) VALUES('e2','f','a','MORTALITY',-3,NULL,'t3','p','too many')""")
+            }.exceptionOrNull()
+            assertTrue(overMortality?.message.orEmpty().contains("exceeds available"))
+
+            val immutable = runCatching {
+                db.execSQL("UPDATE hatch_chick_events SET note='changed' WHERE event_id='e1'")
+            }.exceptionOrNull()
+            assertTrue(immutable?.message.orEmpty().contains("append-only"))
+
+            val legacyWrite = runCatching { db.execSQL("INSERT INTO hatch_batches(batch_id) VALUES('legacy-new')") }.exceptionOrNull()
+            assertTrue(legacyWrite?.message.orEmpty().contains("read-only"))
+            assertEquals(0, db.query("PRAGMA foreign_key_check").use { it.count })
+        } finally {
+            helper.close()
+        }
+    }
+
+    private fun hatchV4Helper(): SupportSQLiteOpenHelper {
+        val name = "gfm_hatch_v4_${UUID.randomUUID()}.db"
+        val callback = object : SupportSQLiteOpenHelper.Callback(4) {
+            override fun onConfigure(db: SupportSQLiteDatabase) {
+                db.setForeignKeyConstraintsEnabled(true)
+            }
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE farms(farm_id TEXT NOT NULL PRIMARY KEY)")
+                db.execSQL("CREATE TABLE farm_person_links(farm_id TEXT NOT NULL,person_id TEXT NOT NULL,PRIMARY KEY(farm_id,person_id),FOREIGN KEY(farm_id) REFERENCES farms(farm_id))")
+                db.execSQL("CREATE TABLE birds(bird_id TEXT NOT NULL PRIMARY KEY,farm_id TEXT NOT NULL,UNIQUE(farm_id,bird_id),FOREIGN KEY(farm_id) REFERENCES farms(farm_id))")
+                db.execSQL("CREATE TABLE incubation_assignments(assignment_id TEXT NOT NULL PRIMARY KEY,farm_id TEXT NOT NULL,UNIQUE(farm_id,assignment_id),FOREIGN KEY(farm_id) REFERENCES farms(farm_id))")
+                db.execSQL("CREATE TABLE hatch_outcomes(outcome_id TEXT NOT NULL PRIMARY KEY,farm_id TEXT NOT NULL,assignment_id TEXT NOT NULL,hatched_count INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE hatch_batches(batch_id TEXT NOT NULL PRIMARY KEY)")
+                db.execSQL("CREATE TABLE chick_cohorts(cohort_id TEXT NOT NULL PRIMARY KEY)")
+                db.execSQL("CREATE TABLE chick_cohort_count_events(event_id TEXT NOT NULL PRIMARY KEY)")
+                db.execSQL("CREATE TABLE bird_cohort_memberships(membership_id TEXT NOT NULL PRIMARY KEY)")
+            }
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                error("Unexpected helper upgrade $oldVersion -> $newVersion")
+            }
+        }
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context).name(name).callback(callback).build()
+        return FrameworkSQLiteOpenHelperFactory().create(configuration)
     }
 
     private fun runMigrationExpectingBlock(db: SupportSQLiteDatabase): SQLiteException {
