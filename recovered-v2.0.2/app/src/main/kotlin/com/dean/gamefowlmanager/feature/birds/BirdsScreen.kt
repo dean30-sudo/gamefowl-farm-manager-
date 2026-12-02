@@ -83,7 +83,6 @@ class BirdsViewModel @Inject constructor(
         if (farmId == null) flowOf(Triple<String?, String?, List<FarmStaffProjection>>(null, null, emptyList()))
         else coreRepository.observeStaffMembers(farmId).map { staff ->
             val resolvedPerson = staff.find { it.personId == personId && it.isActive == 1 }?.personId
-                ?: staff.firstOrNull { it.isActive == 1 }?.personId
             Triple(farmId, resolvedPerson, staff)
         }
     }
