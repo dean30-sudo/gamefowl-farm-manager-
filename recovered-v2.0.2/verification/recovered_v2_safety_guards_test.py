@@ -235,6 +235,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         database = (KOTLIN / "data/local/GfmDatabase.kt").read_text(encoding="utf-8")
         migration = (KOTLIN / "data/local/migration/GfmMigrations.kt").read_text(encoding="utf-8")
         repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
+        birds_ui = (KOTLIN / "feature/birds/BirdsScreen.kt").read_text(encoding="utf-8")
         self.assertIn('tableName = "bird_hatch_source_links"', entities)
         self.assertIn('tableName = "hatch_chick_events"', entities)
         self.assertIn("version = 5", database)
@@ -247,6 +248,8 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("idempotency_key", entities)
         self.assertIn("getAssignmentAvailableChicks", repository)
         self.assertIn("Legacy hatch_batch creation is disabled", repository)
+        self.assertIn("observeBirdHatchSourceLinks(farmId)", birds_ui)
+        self.assertIn("Hatch Source Assignment", birds_ui)
 
     def test_home_and_reports_use_canonical_assignment_hatch_metrics(self):
         home = (KOTLIN / "feature/home/HomeViewModel.kt").read_text(encoding="utf-8")
