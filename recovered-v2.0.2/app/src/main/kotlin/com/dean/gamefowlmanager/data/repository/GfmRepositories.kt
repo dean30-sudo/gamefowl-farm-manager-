@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+import org.json.JSONObject
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.math.MathContext
@@ -1055,10 +1056,14 @@ class HatchRepository @Inject constructor(
             "Wing band and call name are required when identifying a chick."
         }
         require(sex in setOf("MALE", "FEMALE", "UNKNOWN")) { "Sex must be MALE, FEMALE or UNKNOWN." }
-        require(idempotencyKey.isNotBlank()) { "An identification idempotency key is required." }
+        require(idempotencyKey.isNotBlank() && idempotencyKey.length <= 128) { "A valid identification idempotency key is required." }
+        require(cleanBand.length <= 64 && cleanName.length <= 100 && cleanNotes.length <= 1000) {
+            "Bird identification details exceed the supported length."
+        }
+        val canonicalPayload = listOf(farmId, assignmentId, cleanBand, cleanName, sex, cleanNotes, recordedByPersonId)
+            .joinToString("") { value -> "${value.length}:$value" }
         val payloadHash = MessageDigest.getInstance("SHA-256").digest(
-            listOf(farmId, assignmentId, cleanBand, cleanName, sex, cleanNotes, recordedByPersonId)
-                .joinToString("|").toByteArray(StandardCharsets.UTF_8)
+            canonicalPayload.toByteArray(StandardCharsets.UTF_8)
         ).joinToString("") { "%02x".format(it) }
 
         return db.withTransaction {
@@ -1134,7 +1139,7 @@ class HatchRepository @Inject constructor(
                     entityType = "INCUBATION_ASSIGNMENT",
                     entityId = assignmentId,
                     action = "IDENTIFY_HATCHED_CHICK_AS_BIRD",
-                    detailJson = "{\\"birdId\\":\\"$birdId\\",\\"wingBand\\":\\"$cleanBand\\"}",
+                    detailJson = JSONObject().put("birdId", birdId).put("wingBand", cleanBand).toString(),
                     createdAtUtc = now
                 )
             )
