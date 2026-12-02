@@ -79,8 +79,8 @@ class ReportsViewModel @Inject constructor(
                 Triple(cases, items, audits)
             }
             combine(f1, f2) { a, b ->
-                val birdStatuses = a.first
-                val pairings = a.second
+                val birdStatuses = a.birds
+                val pairings = a.pairings
                 val assignments = a.assignments
                 val outcomes = a.outcomes
                 val chickEvents = a.chickEvents
