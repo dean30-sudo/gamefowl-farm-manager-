@@ -877,8 +877,9 @@ class HatchRepository @Inject constructor(
                 "Hatch policy guard: Cannot record an outcome against an ABORTED incubation cycle."
             }
             require(note.trim().length >= 3) { "A brief hatch outcome observation is required." }
-            val total = hatched + failed + infertile + unknown
-            require(hatchDao.cumulativeOutcomeQuantity(farmId, assignmentId) + total <= assignment.quantitySet) {
+            val total = listOf(hatched, failed, infertile, unknown).sumOf { it.toLong() }
+            val alreadyRecorded = hatchDao.cumulativeOutcomeQuantity(farmId, assignmentId).toLong()
+            require(alreadyRecorded + total <= assignment.quantitySet.toLong()) {
                 "Cumulative outcomes cannot exceed quantity_set."
             }
             val now = Instant.now().toString()
