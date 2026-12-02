@@ -15,6 +15,57 @@ import com.dean.gamefowlmanager.data.local.V3StockSchemaContract
  * C-10 stock reversals remain fail-closed until independent human verification
  * can be enforced rather than inferred from distinct IDs.
  */
+
+/** Canonical post-hatch ledger guards; legacy hatch tables remain preserved and read-only. */
+object HatchSchemaContract {
+    fun install(db: SupportSQLiteDatabase) {
+        listOf("hatch_batches", "chick_cohorts", "chick_cohort_count_events", "bird_cohort_memberships").forEach { table ->
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS trg_${table}_legacy_insert_block BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'Legacy hatch ledger is read-only; use aggregate assignment outcomes'); END")
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS trg_${table}_legacy_update_block BEFORE UPDATE ON ${table} BEGIN SELECT RAISE(ABORT, 'Legacy hatch ledger is read-only'); END")
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS trg_${table}_legacy_delete_block BEFORE DELETE ON ${table} BEGIN SELECT RAISE(ABORT, 'Legacy hatch ledger is preserved and read-only'); END")
+        }
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_hatch_chick_events_insert_guard
+            BEFORE INSERT ON hatch_chick_events
+            BEGIN
+                SELECT CASE
+                    WHEN NEW.event_type NOT IN ('MORTALITY', 'INDIVIDUAL_IDENTIFICATION') THEN RAISE(ABORT, 'Invalid post-hatch event type')
+                    WHEN NEW.delta_count >= 0 THEN RAISE(ABORT, 'Post-hatch events must reduce available chicks')
+                    WHEN NEW.event_type = 'MORTALITY' AND NEW.bird_id IS NOT NULL THEN RAISE(ABORT, 'Mortality event cannot identify a bird')
+                    WHEN NEW.event_type = 'INDIVIDUAL_IDENTIFICATION' AND NEW.bird_id IS NULL THEN RAISE(ABORT, 'Bird identification event requires a bird')
+                    WHEN -NEW.delta_count > (
+                        COALESCE((SELECT SUM(ho.hatched_count) FROM hatch_outcomes ho WHERE ho.farm_id=NEW.farm_id AND ho.assignment_id=NEW.assignment_id),0)
+                        + COALESCE((SELECT SUM(he.delta_count) FROM hatch_chick_events he WHERE he.farm_id=NEW.farm_id AND he.assignment_id=NEW.assignment_id),0)
+                    ) THEN RAISE(ABORT, 'Post-hatch event exceeds available hatched chicks')
+                    WHEN NEW.event_type = 'INDIVIDUAL_IDENTIFICATION' AND NOT EXISTS (
+                        SELECT 1 FROM bird_hatch_source_links l WHERE l.farm_id=NEW.farm_id AND l.assignment_id=NEW.assignment_id AND l.bird_id=NEW.bird_id
+                    ) THEN RAISE(ABORT, 'Bird identification requires its assignment source link')
+                END;
+            END
+        """.trimIndent())
+        db.execSQL("CREATE TRIGGER IF NOT EXISTS trg_hatch_chick_events_append_only_update BEFORE UPDATE ON hatch_chick_events BEGIN SELECT RAISE(ABORT, 'hatch_chick_events is append-only'); END")
+        db.execSQL("CREATE TRIGGER IF NOT EXISTS trg_hatch_chick_events_append_only_delete BEFORE DELETE ON hatch_chick_events BEGIN SELECT RAISE(ABORT, 'hatch_chick_events is append-only'); END")
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_bird_hatch_source_links_insert_guard
+            BEFORE INSERT ON bird_hatch_source_links
+            BEGIN
+                SELECT CASE
+                    WHEN LENGTH(TRIM(NEW.idempotency_key))=0 THEN RAISE(ABORT, 'Bird source link requires an idempotency key')
+                    WHEN LENGTH(NEW.payload_hash)!=64 OR NEW.payload_hash GLOB '*[^0-9a-f]*' THEN RAISE(ABORT, 'Bird source link requires a SHA-256 payload hash')
+                    WHEN NOT EXISTS (SELECT 1 FROM hatch_outcomes ho WHERE ho.farm_id=NEW.farm_id AND ho.assignment_id=NEW.assignment_id AND ho.hatched_count>0)
+                        THEN RAISE(ABORT, 'Bird source link requires a recorded hatched outcome')
+                    WHEN (
+                        COALESCE((SELECT SUM(ho.hatched_count) FROM hatch_outcomes ho WHERE ho.farm_id=NEW.farm_id AND ho.assignment_id=NEW.assignment_id),0)
+                        + COALESCE((SELECT SUM(he.delta_count) FROM hatch_chick_events he WHERE he.farm_id=NEW.farm_id AND he.assignment_id=NEW.assignment_id),0)
+                    ) < 1 THEN RAISE(ABORT, 'No unidentified hatched chick remains')
+                END;
+            END
+        """.trimIndent())
+        db.execSQL("CREATE TRIGGER IF NOT EXISTS trg_bird_hatch_source_links_append_only_update BEFORE UPDATE ON bird_hatch_source_links BEGIN SELECT RAISE(ABORT, 'bird_hatch_source_links is append-only'); END")
+        db.execSQL("CREATE TRIGGER IF NOT EXISTS trg_bird_hatch_source_links_append_only_delete BEFORE DELETE ON bird_hatch_source_links BEGIN SELECT RAISE(ABORT, 'bird_hatch_source_links is append-only'); END")
+    }
+}
+
 object GfmMigrations {
     val MIGRATION_2_3 = object : Migration(2, 3) {
         override fun migrate(db: SupportSQLiteDatabase) {
@@ -255,5 +306,41 @@ object GfmMigrations {
             }
         }
     }
+
+    /** v4 -> v5: assignment-linked chick events and explicit Bird source links. */
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS hatch_chick_events (
+                    event_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, assignment_id TEXT NOT NULL,
+                    event_type TEXT NOT NULL, delta_count INTEGER NOT NULL, bird_id TEXT,
+                    occurred_at_utc TEXT NOT NULL, recorded_by_person_id TEXT NOT NULL, note TEXT NOT NULL,
+                    FOREIGN KEY(farm_id, assignment_id) REFERENCES incubation_assignments(farm_id, assignment_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(farm_id, bird_id) REFERENCES birds(farm_id, bird_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(farm_id, recorded_by_person_id) REFERENCES farm_person_links(farm_id, person_id) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+            """.trimIndent())
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_hatch_chick_events_farm_id_assignment_id_occurred_at_utc ON hatch_chick_events(farm_id, assignment_id, occurred_at_utc)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_hatch_chick_events_farm_id_bird_id ON hatch_chick_events(farm_id, bird_id)")
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS bird_hatch_source_links (
+                    link_id TEXT NOT NULL PRIMARY KEY, farm_id TEXT NOT NULL, bird_id TEXT NOT NULL,
+                    assignment_id TEXT NOT NULL, idempotency_key TEXT NOT NULL, payload_hash TEXT NOT NULL,
+                    recorded_by_person_id TEXT NOT NULL, linked_at_utc TEXT NOT NULL,
+                    FOREIGN KEY(farm_id, bird_id) REFERENCES birds(farm_id, bird_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(farm_id, assignment_id) REFERENCES incubation_assignments(farm_id, assignment_id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(farm_id, recorded_by_person_id) REFERENCES farm_person_links(farm_id, person_id) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+            """.trimIndent())
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_bird_hatch_source_links_farm_id_bird_id ON bird_hatch_source_links(farm_id, bird_id)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_bird_hatch_source_links_farm_id_idempotency_key ON bird_hatch_source_links(farm_id, idempotency_key)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_bird_hatch_source_links_farm_id_assignment_id ON bird_hatch_source_links(farm_id, assignment_id)")
+            HatchSchemaContract.install(db)
+            db.query("PRAGMA foreign_key_check").use {
+                if (it.moveToFirst()) throw SQLiteException("GFM v5 migration blocked: hatch source-link foreign-key validation failed.")
+            }
+        }
+    }
+
 
 }
