@@ -286,7 +286,7 @@ interface HatchDao {
     fun observeAssignments(farmId: String): Flow<List<IncubationAssignmentEntity>>
 
     @Query("SELECT COALESCE(SUM(quantity_set), 0) FROM incubation_assignments WHERE farm_id = :farmId AND source_lot_id = :lotId")
-    suspend fun assignedQuantityForLot(farmId: String, lotId: String): Int
+    suspend fun assignedQuantityForLot(farmId: String, lotId: String): Long
 
     @Query("SELECT * FROM incubation_assignments WHERE farm_id = :farmId AND assignment_id = :assignmentId LIMIT 1")
     suspend fun getAssignment(farmId: String, assignmentId: String): IncubationAssignmentEntity?
