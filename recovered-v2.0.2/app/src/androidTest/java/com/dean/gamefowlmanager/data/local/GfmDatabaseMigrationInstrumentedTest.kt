@@ -143,6 +143,17 @@ class GfmDatabaseMigrationInstrumentedTest {
             }.exceptionOrNull()
             assertTrue(overMortality?.message.orEmpty().contains("exceeds available"))
 
+            db.execSQL("INSERT INTO birds(bird_id,farm_id) VALUES('b2','f')")
+            db.execSQL("INSERT INTO incubation_cycles(cycle_id,farm_id,status) VALUES('cy-aborted','f','ABORTED')")
+            db.execSQL("INSERT INTO incubation_assignments(assignment_id,farm_id,cycle_id) VALUES('a-aborted','f','cy-aborted')")
+            db.execSQL("INSERT INTO hatch_outcomes(outcome_id,farm_id,assignment_id,hatched_count) VALUES('o-aborted','f','a-aborted',1)")
+            val abortedSource = runCatching {
+                db.execSQL("""INSERT INTO bird_hatch_source_links(
+                    link_id,farm_id,bird_id,assignment_id,idempotency_key,payload_hash,recorded_by_person_id,linked_at_utc
+                ) VALUES('l-aborted','f','b2','a-aborted','key-aborted','cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc','p','t4')""")
+            }.exceptionOrNull()
+            assertTrue(abortedSource?.message.orEmpty().contains("ABORTED"))
+
             val immutable = runCatching {
                 db.execSQL("UPDATE hatch_chick_events SET note='changed' WHERE event_id='e1'")
             }.exceptionOrNull()
