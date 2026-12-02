@@ -1017,130 +1017,26 @@ class HatchRepository @Inject constructor(
      * Atomically records a HatchBatch, creates a ChickCohort, and appends the
      * INITIAL_HATCH ChickCohortCountEventEntity inside a single transaction.
      */
+    /** Legacy writer disabled in schema v5; historical rows remain preserved and read-only. */
+    @Deprecated("Use aggregate incubation assignment and outcome workflow")
     suspend fun recordHatchBatchWithCohort(
-        farmId: String,
-        cycleId: String,
-        eggsSet: Int,
-        chicksHatched: Int,
-        unhatchedCount: Int,
-        cohortLabel: String,
-        actorPersonId: String,
+        farmId: String, cycleId: String, eggsSet: Int, chicksHatched: Int,
+        unhatchedCount: Int, cohortLabel: String, actorPersonId: String,
         idempotencyKey: String? = null
     ): String {
         coreRepository.requireActiveOperator(farmId, actorPersonId, "recordHatchBatchWithCohort")
-        GfmBusinessRules.validateHatchCounts(eggsSet, chicksHatched, unhatchedCount)
-        val cleanLabel = cohortLabel.trim()
-        require(cleanLabel.isNotEmpty()) { "Cohort label is required." }
-        val cycle = hatchDao.getCycle(farmId, cycleId)
-            ?: throw IllegalArgumentException("Incubation cycle $cycleId not found")
-        require(cycle.status != "ABORTED") {
-            "Hatch policy guard: Cannot record a hatch batch on an ABORTED cycle."
-        }
-
-        return coreRepository.runIdempotent(farmId, idempotencyKey, "RECORD_HATCH_BATCH") {
-            val now = Instant.now().toString()
-            val batchId = "hb-${UUID.randomUUID()}"
-            val cohortId = "coh-${UUID.randomUUID()}"
-            db.withTransaction {
-                hatchDao.insertHatchBatch(
-                    HatchBatchEntity(
-                        batchId = batchId,
-                        farmId = farmId,
-                        cycleId = cycleId,
-                        hatchedAtUtc = now,
-                        eggsSet = eggsSet,
-                        chicksHatched = chicksHatched,
-                        unhatchedCount = unhatchedCount
-                    )
-                )
-                hatchDao.insertCohort(
-                    ChickCohortEntity(
-                        cohortId = cohortId,
-                        farmId = farmId,
-                        batchId = batchId,
-                        cohortLabel = cleanLabel,
-                        createdAtUtc = now
-                    )
-                )
-                hatchDao.insertCohortCountEvent(
-                    ChickCohortCountEventEntity(
-                        eventId = "cce-${UUID.randomUUID()}",
-                        farmId = farmId,
-                        cohortId = cohortId,
-                        eventType = "INITIAL_HATCH",
-                        deltaCount = chicksHatched,
-                        occurredAtUtc = now,
-                        note = "Initial hatch batch ($eggsSet eggs set)"
-                    )
-                )
-                coreDao.insertActivityLog(
-                    ActivityLogEntity(
-                        activityId = "act-${UUID.randomUUID()}",
-                        farmId = farmId,
-                        actorPersonId = actorPersonId,
-                        moduleName = "HATCH",
-                        summary = "Recorded hatch '$cleanLabel': $chicksHatched/$eggsSet chicks",
-                        occurredAtUtc = now
-                    )
-                )
-            }
-            cohortId
-        }
+        throw IllegalStateException("Legacy hatch_batch creation is disabled. Record outcomes against an incubation assignment.")
     }
 
+    @Deprecated("Use assignment-scoped chick mortality")
     suspend fun recordCohortCountDelta(
-        farmId: String,
-        cohortId: String,
-        eventType: String,
-        deltaCount: Int,
-        note: String,
-        actorPersonId: String
+        farmId: String, cohortId: String, eventType: String, deltaCount: Int,
+        note: String, actorPersonId: String
     ) {
         coreRepository.requireActiveOperator(farmId, actorPersonId, "recordCohortCountDelta")
-        require(eventType == "MORTALITY") {
-            "Only mortality may be recorded through the cohort count adjustment workflow."
-        }
-        require(deltaCount < 0) { "Mortality must reduce the cohort count by a positive number." }
-        require(note.trim().length >= 3) { "A brief mortality observation is required." }
-        val now = Instant.now().toString()
-        db.withTransaction {
-            val cohort = hatchDao.getCohort(farmId, cohortId)
-                ?: throw IllegalArgumentException("Cohort $cohortId not found in active farm.")
-            val current = hatchDao.getCohortCount(farmId, cohortId)
-            require(current + deltaCount >= 0) {
-                "Cohort count cannot drop below zero (current: $current, delta: $deltaCount)."
-            }
-            hatchDao.insertCohortCountEvent(
-                ChickCohortCountEventEntity(
-                    eventId = "cce-${UUID.randomUUID()}",
-                    farmId = farmId,
-                    cohortId = cohortId,
-                    eventType = eventType,
-                    deltaCount = deltaCount,
-                    occurredAtUtc = now,
-                    note = note.trim()
-                )
-            )
-            coreDao.insertAuditLog(
-                AuditLogEntity(
-                    auditId = "aud-${UUID.randomUUID()}",
-                    farmId = farmId,
-                    actorPersonId = actorPersonId,
-                    entityType = "CHICK_COHORT",
-                    entityId = cohortId,
-                    action = eventType,
-                    detailJson = "{\\"deltaCount\\":$deltaCount}",
-                    createdAtUtc = now
-                )
-            )
-        }
+        throw IllegalStateException("Legacy chick cohort writes are disabled. Use the canonical incubation assignment.")
     }
 
-    /**
-     * Atomically promotes one chick from a cohort into an identified Bird record,
-     * creates its initial ACTIVE status event, records cohort membership,
-     * and appends a -1 INDIVIDUAL_IDENTIFICATION count ledger event.
-     */
     suspend fun identifyChickAsBird(
         farmId: String,
         cohortId: String,
@@ -1185,28 +1081,96 @@ class HatchRepository @Inject constructor(
                     farmId = farmId,
                     birdId = birdId,
                     status = BirdStatus.ACTIVE.name,
-                    effectiveAtUtc = now,
-                    recordedByPersonId = recordedByPersonId,
-                    reason = "Identified from cohort ${cohort.cohortLabel}"
+     /**
+     * Creates a managed Bird from an aggregate hatched count. The Bird is linked
+     * directly to its canonical incubation assignment; parentage is never inferred.
+     */
+    suspend fun identifyChickAsBird(
+        farmId: String,
+        assignmentId: String,
+        wingBand: String,
+        callName: String,
+        sex: String,
+        recordedByPersonId: String,
+        idempotencyKey: String,
+        notes: String = ""
+    ): String {
+        coreRepository.requireActiveOperator(farmId, recordedByPersonId, "identifyChickAsBird")
+        val cleanBand = wingBand.trim()
+        val cleanName = callName.trim()
+        val cleanNotes = notes.trim()
+        require(cleanBand.isNotEmpty() && cleanName.isNotEmpty()) {
+            "Wing band and call name are required when identifying a chick."
+        }
+        require(sex in setOf("MALE", "FEMALE", "UNKNOWN")) { "Sex must be MALE, FEMALE or UNKNOWN." }
+        require(idempotencyKey.isNotBlank()) { "An identification idempotency key is required." }
+        val payloadHash = MessageDigest.getInstance("SHA-256").digest(
+            listOf(farmId, assignmentId, cleanBand, cleanName, sex, cleanNotes, recordedByPersonId)
+                .joinToString("|").toByteArray(StandardCharsets.UTF_8)
+        ).joinToString("") { "%02x".format(it) }
+
+        return db.withTransaction {
+            hatchDao.getBirdHatchSourceLinkByIdempotencyKey(farmId, idempotencyKey.trim())?.let { prior ->
+                require(prior.payloadHash == payloadHash) {
+                    "Identification idempotency key was already used with different Bird details."
+                }
+                return@withTransaction prior.birdId
+            }
+            val assignment = hatchDao.getAssignment(farmId, assignmentId)
+                ?: throw IllegalArgumentException("Incubation assignment not found in active farm.")
+            val cycle = hatchDao.getCycle(farmId, assignment.cycleId)
+                ?: throw IllegalArgumentException("Incubation cycle not found in active farm.")
+            require(cycle.status != "ABORTED") { "Cannot identify chicks from an ABORTED incubation cycle." }
+            require(hatchDao.getAssignmentAvailableChicks(farmId, assignmentId) > 0L) {
+                "No unidentified hatched chicks remain for this assignment."
+            }
+
+            val now = Instant.now().toString()
+            val birdId = "bird-${UUID.randomUUID()}"
+            birdDao.insertBird(
+                BirdEntity(
+                    birdId = birdId,
+                    farmId = farmId,
+                    wingBand = cleanBand,
+                    callName = cleanName,
+                    sex = sex,
+                    notes = cleanNotes,
+                    createdAtUtc = now
                 )
             )
-            hatchDao.insertBirdCohortMembership(
-                BirdCohortMembershipEntity(
-                    membershipId = membershipId,
+            birdDao.insertStatusEvent(
+                BirdStatusEventEntity(
+                    eventId = "bse-${UUID.randomUUID()}",
                     farmId = farmId,
                     birdId = birdId,
-                    cohortId = cohortId,
-                    identifiedAtUtc = now
+                    status = BirdStatus.ACTIVE.name,
+                    effectiveAtUtc = now,
+                    recordedByPersonId = recordedByPersonId,
+                    reason = "Individually identified from incubation assignment $assignmentId"
                 )
             )
-            hatchDao.insertCohortCountEvent(
-                ChickCohortCountEventEntity(
-                    eventId = countEventId,
+            hatchDao.insertBirdHatchSourceLink(
+                BirdHatchSourceLinkEntity(
+                    linkId = "bhsl-${UUID.randomUUID()}",
                     farmId = farmId,
-                    cohortId = cohortId,
+                    birdId = birdId,
+                    assignmentId = assignmentId,
+                    idempotencyKey = idempotencyKey.trim(),
+                    payloadHash = payloadHash,
+                    recordedByPersonId = recordedByPersonId,
+                    linkedAtUtc = now
+                )
+            )
+            hatchDao.insertHatchChickEvent(
+                HatchChickEventEntity(
+                    eventId = "hce-${UUID.randomUUID()}",
+                    farmId = farmId,
+                    assignmentId = assignmentId,
                     eventType = "INDIVIDUAL_IDENTIFICATION",
                     deltaCount = -1,
+                    birdId = birdId,
                     occurredAtUtc = now,
+                    recordedByPersonId = recordedByPersonId,
                     note = "Identified $cleanBand ($cleanName)"
                 )
             )
@@ -1215,16 +1179,72 @@ class HatchRepository @Inject constructor(
                     auditId = "aud-${UUID.randomUUID()}",
                     farmId = farmId,
                     actorPersonId = recordedByPersonId,
-                    entityType = "CHICK_COHORT",
-                    entityId = cohortId,
-                    action = "IDENTIFY_CHICK",
-                    detailJson = "{\"birdId\":\"$birdId\",\"wingBand\":\"$cleanBand\"}",
+                    entityType = "INCUBATION_ASSIGNMENT",
+                    entityId = assignmentId,
+                    action = "IDENTIFY_HATCHED_CHICK_AS_BIRD",
+                    detailJson = "{\\"birdId\\":\\"$birdId\\",\\"wingBand\\":\\"$cleanBand\\"}",
+                    createdAtUtc = now
+                )
+            )
+            birdId
+        }
+    }
+
+    suspend fun recordChickMortality(
+        farmId: String,
+        assignmentId: String,
+        count: Int,
+        note: String,
+        actorPersonId: String
+    ) {
+        coreRepository.requireActiveOperator(farmId, actorPersonId, "recordChickMortality")
+        require(count > 0) { "Mortality count must be positive." }
+        val cleanNote = note.trim()
+        require(cleanNote.length >= 3) { "A brief mortality observation is required." }
+        db.withTransaction {
+            val assignment = hatchDao.getAssignment(farmId, assignmentId)
+                ?: throw IllegalArgumentException("Incubation assignment not found in active farm.")
+            val cycle = hatchDao.getCycle(farmId, assignment.cycleId)
+                ?: throw IllegalArgumentException("Incubation cycle not found in active farm.")
+            require(cycle.status != "ABORTED") { "Cannot record chick mortality against an ABORTED cycle." }
+            require(count.toLong() <= hatchDao.getAssignmentAvailableChicks(farmId, assignmentId)) {
+                "Mortality count exceeds unidentified hatched chicks remaining."
+            }
+            val now = Instant.now().toString()
+            hatchDao.insertHatchChickEvent(
+                HatchChickEventEntity(
+                    eventId = "hce-${UUID.randomUUID()}",
+                    farmId = farmId,
+                    assignmentId = assignmentId,
+                    eventType = "MORTALITY",
+                    deltaCount = -count,
+                    birdId = null,
+                    occurredAtUtc = now,
+                    recordedByPersonId = actorPersonId,
+                    note = cleanNote
+                )
+            )
+            coreDao.insertAuditLog(
+                AuditLogEntity(
+                    auditId = "aud-${UUID.randomUUID()}",
+                    farmId = farmId,
+                    actorPersonId = actorPersonId,
+                    entityType = "INCUBATION_ASSIGNMENT",
+                    entityId = assignmentId,
+                    action = "RECORD_CHICK_MORTALITY",
+                    detailJson = "{\\"count\\":$count}",
                     createdAtUtc = now
                 )
             )
         }
-        return birdId
     }
+
+    fun observeHatchChickEvents(farmId: String) = hatchDao.observeHatchChickEvents(farmId)
+    fun observeBirdHatchSourceLinks(farmId: String) = hatchDao.observeBirdHatchSourceLinks(farmId)
+    suspend fun getAssignmentAvailableChicks(farmId: String, assignmentId: String) =
+        hatchDao.getAssignmentAvailableChicks(farmId, assignmentId)
+
+
 }
 
 @Singleton
