@@ -46,6 +46,17 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("fun setSession(farmId: String, personId: String?)", session_manager)
         self.assertIn("if (personId == null) remove(KEY_PERSON_ID)", session_manager)
 
+    def test_aggregate_hatch_outcomes_reject_aborted_cycles_and_are_audited(self):
+        repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
+        start = repository.index("suspend fun recordAggregateOutcome(")
+        end = repository.index("\n    fun observeCohorts(", start)
+        method = repository[start:end]
+        self.assertIn('cycle.status != "ABORTED"', method)
+        self.assertIn("brief hatch outcome observation is required", method)
+        self.assertIn("cumulativeOutcomeQuantity(farmId, assignmentId) + total <= assignment.quantitySet", method)
+        self.assertIn('action = "RECORD_AGGREGATE_HATCH_OUTCOME"', method)
+        self.assertIn('entityType = "INCUBATION_ASSIGNMENT"', method)
+
     def test_hatch_mortality_is_a_validated_append_only_cohort_event(self):
         repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
         start = repository.index("suspend fun recordCohortCountDelta(")
