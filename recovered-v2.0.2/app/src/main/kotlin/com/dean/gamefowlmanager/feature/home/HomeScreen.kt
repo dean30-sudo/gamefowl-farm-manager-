@@ -376,7 +376,7 @@ fun HomeScreen(
         }
 
         // 9. Empty State vs Module Record Distribution Chart
-        if (state.birdCount == 0 && state.pairingCount == 0 && state.chickCohortCount == 0 && state.inventoryItemCount == 0) {
+        if (state.birdCount == 0 && state.pairingCount == 0 && state.unidentifiedChickCount == 0 && state.inventoryItemCount == 0) {
             GfmEmptyState(
                 title = "No Farm Records Recorded Yet",
                 message = "Statistics remain at zero until you record birds, pairings, hatches, health cases, or stock.",
