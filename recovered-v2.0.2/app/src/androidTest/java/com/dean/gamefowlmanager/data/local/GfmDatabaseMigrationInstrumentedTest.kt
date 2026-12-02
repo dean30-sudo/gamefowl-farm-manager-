@@ -118,6 +118,10 @@ class GfmDatabaseMigrationInstrumentedTest {
             }
             assertEquals(1, db.query("SELECT batch_id FROM hatch_batches WHERE batch_id='old-batch'").use { it.count })
             assertEquals(1, db.query("SELECT cohort_id FROM chick_cohorts WHERE cohort_id='old-cohort'").use { it.count })
+            val healthColumns = db.query("PRAGMA table_info(health_subjects)").use { cursor ->
+                buildSet { while (cursor.moveToNext()) add(cursor.getString(cursor.getColumnIndexOrThrow("name"))) }
+            }
+            assertTrue(healthColumns.contains("assignment_id"))
             db.execSQL("INSERT INTO farms(farm_id) VALUES('f')")
             db.execSQL("INSERT INTO farm_person_links(farm_id,person_id,is_active) VALUES('f','p',1)")
             db.execSQL("INSERT INTO birds(bird_id,farm_id) VALUES('b','f')")
