@@ -53,7 +53,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         method = repository[start:end]
         self.assertIn('cycle.status != "ABORTED"', method)
         self.assertIn("any { it > 0 }", method)
-        self.assertIn("brief hatch outcome observation is required", method)
+        self.assertIn("Hatch outcome note is too long", method)
         self.assertIn("sumOf { it.toLong() }", method)
         self.assertIn("alreadyRecorded + total <= assignment.quantitySet.toLong()", method)
         self.assertIn('action = "RECORD_AGGREGATE_HATCH_OUTCOME"', method)
@@ -83,18 +83,19 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("Confirm Actual Feed Issue", inventory_ui)
         self.assertIn("issueFeedConsumption(", inventory_ui)
 
-    def test_hatch_mortality_is_a_validated_append_only_cohort_event(self):
+    def test_hatch_mortality_is_assignment_scoped_append_only_and_capacity_guarded(self):
         repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
-        start = repository.index("suspend fun recordCohortCountDelta(")
-        end = repository.index("\n    /**", start)
+        start = repository.index("suspend fun recordChickMortality(")
+        end = repository.index("\n    fun observeHatchChickEvents(", start)
         method = repository[start:end]
-        self.assertIn('eventType == "MORTALITY"', method)
-        self.assertIn("require(deltaCount < 0)", method)
-        self.assertIn("require(note.trim().length >= 3)", method)
-        self.assertIn("hatchDao.getCohort(farmId, cohortId)", method)
-        self.assertIn("current + deltaCount >= 0", method)
+        self.assertIn("require(count > 0)", method)
+        self.assertIn("getAssignmentAvailableChicks(farmId, assignmentId)", method)
+        self.assertIn('eventType = "MORTALITY"', method)
+        self.assertIn("deltaCount = -count", method)
         self.assertIn("coreDao.insertAuditLog(", method)
-        self.assertIn('detailJson = "{\\"deltaCount\\":$deltaCount}"', method)
+        migration = (KOTLIN / "data/local/migration/GfmMigrations.kt").read_text(encoding="utf-8")
+        self.assertIn("Post-hatch event exceeds available hatched chicks", migration)
+        self.assertIn("hatch_chick_events is append-only", migration)
 
     def test_reports_do_not_switch_to_an_arbitrary_farm(self):
         source = SESSION_FILES[-1].read_text(encoding="utf-8")
