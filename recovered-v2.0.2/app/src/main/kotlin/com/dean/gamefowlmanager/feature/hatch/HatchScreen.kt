@@ -179,13 +179,13 @@ class HatchViewModel @Inject constructor(
         }
     }
 
-    fun recordMortality(assignmentId: String, count: Int, note: String, onResult: (String?) -> Unit) {
+    fun recordMortality(assignmentId: String, count: Int, note: String, idempotencyKey: String, onResult: (String?) -> Unit) {
         val state = uiState.value
         val farmId = state.farmId ?: return onResult("No active farm")
         val actorId = state.activePersonId ?: return onResult("No active operator")
         viewModelScope.launch {
             runCatching {
-                hatchRepository.recordChickMortality(farmId, assignmentId, count, note, actorId)
+                hatchRepository.recordChickMortality(farmId, assignmentId, count, note, actorId, idempotencyKey)
             }.onSuccess { onResult(null) }
                 .onFailure { onResult(it.message ?: "Mortality log failed") }
         }
@@ -221,6 +221,7 @@ fun HatchScreen(
     var mortalityTargetAssignmentId by remember { mutableStateOf<String?>(null) }
     var mortalityQty by remember { mutableStateOf("1") }
     var mortalityNote by remember { mutableStateOf("") }
+    var mortalityIdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
 
     var eggCount by remember { mutableStateOf("") }
     var eggLocation by remember { mutableStateOf("") }
@@ -367,10 +368,11 @@ fun HatchScreen(
                                     OutlinedTextField(value = mortalityNote, onValueChange = { mortalityNote = it }, label = { Text("Observation / Reason *") }, modifier = Modifier.fillMaxWidth())
                                     Button(onClick = {
                                         val qty = mortalityQty.toIntOrNull() ?: 0
-                                        viewModel.recordMortality(assignment.assignmentId, qty, mortalityNote) { err ->
+                                        viewModel.recordMortality(assignment.assignmentId, qty, mortalityNote, mortalityIdempotencyKey) { err ->
                                             if (err != null) feedback = err to true else {
                                                 feedback = "Recorded assignment-linked chick mortality." to false
                                                 mortalityNote = ""; mortalityTargetAssignmentId = null
+                                                mortalityIdempotencyKey = UUID.randomUUID().toString()
                                             }
                                         }
                                     }, enabled = (mortalityQty.toIntOrNull() ?: 0) > 0 && mortalityNote.isNotBlank()) { Text("Save Mortality Event") }
