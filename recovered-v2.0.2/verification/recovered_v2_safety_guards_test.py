@@ -59,6 +59,30 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn('action = "RECORD_AGGREGATE_HATCH_OUTCOME"', method)
         self.assertIn('entityType = "INCUBATION_ASSIGNMENT"', method)
 
+    def test_feeding_observation_does_not_deduct_stock_and_explicit_issue_uses_v3_ledger(self):
+        repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
+        observation_start = repository.index("fun recordFeeding(")
+        observation_end = repository.index("\n    }", observation_start)
+        observation = repository[observation_start:observation_end]
+        self.assertIn("insertFeedingRecord(", observation)
+        self.assertNotIn("recordMovement(", observation)
+        self.assertNotIn("issueFeedConsumption(", observation)
+
+        issue_start = repository.index("suspend fun issueFeedConsumption(")
+        issue_end = repository.index("\n    suspend fun reverseMovement(", issue_start)
+        issue = repository[issue_start:issue_end]
+        self.assertIn('categoryCode.equals("FEED"', issue)
+        self.assertIn('movementType = "STOCK_ISSUE"', issue)
+        self.assertIn('sourceType = "FEEDING"', issue)
+        self.assertIn("idempotencyKey", issue)
+        self.assertIn("FEED_CONSUMPTION_ISSUED", issue)
+        self.assertIn("priorMovement == null", issue)
+
+        inventory_ui = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
+        self.assertIn("Explicit Feed Stock Issue", inventory_ui)
+        self.assertIn("Confirm Actual Feed Issue", inventory_ui)
+        self.assertIn("issueFeedConsumption(", inventory_ui)
+
     def test_hatch_mortality_is_a_validated_append_only_cohort_event(self):
         repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
         start = repository.index("suspend fun recordCohortCountDelta(")
