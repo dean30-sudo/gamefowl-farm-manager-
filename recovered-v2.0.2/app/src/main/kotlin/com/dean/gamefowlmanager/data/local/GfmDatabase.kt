@@ -497,22 +497,24 @@ object GfmSchemaContract {
             CREATE TRIGGER IF NOT EXISTS trg_health_subjects_xor_insert
             BEFORE INSERT ON health_subjects
             WHEN NOT (
-                (NEW.subject_type = 'BIRD' AND NEW.bird_id IS NOT NULL AND NEW.cohort_id IS NULL) OR
-                (NEW.subject_type = 'CHICK_COHORT' AND NEW.cohort_id IS NOT NULL AND NEW.bird_id IS NULL)
+                (NEW.subject_type = 'BIRD' AND NEW.bird_id IS NOT NULL AND NEW.cohort_id IS NULL AND NEW.assignment_id IS NULL) OR
+                (NEW.subject_type = 'CHICK_COHORT' AND NEW.cohort_id IS NOT NULL AND NEW.bird_id IS NULL AND NEW.assignment_id IS NULL) OR
+                (NEW.subject_type = 'HATCH_ASSIGNMENT' AND NEW.assignment_id IS NOT NULL AND NEW.bird_id IS NULL AND NEW.cohort_id IS NULL)
             )
             BEGIN
-                SELECT RAISE(ABORT, 'Health subject XOR violation: BIRD requires bird_id only; CHICK_COHORT requires cohort_id only');
+                SELECT RAISE(ABORT, 'Health subject XOR violation: choose exactly one Bird, legacy cohort or hatch assignment');
             END;
             """.trimIndent(),
             """
             CREATE TRIGGER IF NOT EXISTS trg_health_subjects_xor_update
             BEFORE UPDATE ON health_subjects
             WHEN NOT (
-                (NEW.subject_type = 'BIRD' AND NEW.bird_id IS NOT NULL AND NEW.cohort_id IS NULL) OR
-                (NEW.subject_type = 'CHICK_COHORT' AND NEW.cohort_id IS NOT NULL AND NEW.bird_id IS NULL)
+                (NEW.subject_type = 'BIRD' AND NEW.bird_id IS NOT NULL AND NEW.cohort_id IS NULL AND NEW.assignment_id IS NULL) OR
+                (NEW.subject_type = 'CHICK_COHORT' AND NEW.cohort_id IS NOT NULL AND NEW.bird_id IS NULL AND NEW.assignment_id IS NULL) OR
+                (NEW.subject_type = 'HATCH_ASSIGNMENT' AND NEW.assignment_id IS NOT NULL AND NEW.bird_id IS NULL AND NEW.cohort_id IS NULL)
             )
             BEGIN
-                SELECT RAISE(ABORT, 'Health subject XOR violation: BIRD requires bird_id only; CHICK_COHORT requires cohort_id only');
+                SELECT RAISE(ABORT, 'Health subject XOR violation: choose exactly one Bird, legacy cohort or hatch assignment');
             END;
             """.trimIndent(),
             """
@@ -521,6 +523,22 @@ object GfmSchemaContract {
             WHEN OLD.status IN ('CLOSED', 'VOIDED') AND NEW.status != OLD.status
             BEGIN
                 SELECT RAISE(ABORT, 'Health policy guard: CLOSED and VOIDED cases cannot be reopened');
+            END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_health_subjects_assignment_availability
+            BEFORE INSERT ON health_subjects
+            WHEN NEW.subject_type = 'HATCH_ASSIGNMENT' AND NOT EXISTS (
+                SELECT 1
+                FROM incubation_assignments a
+                WHERE a.assignment_id = NEW.assignment_id AND a.farm_id = NEW.farm_id
+                  AND COALESCE((SELECT SUM(ho.hatched_count) FROM hatch_outcomes ho
+                                WHERE ho.farm_id = NEW.farm_id AND ho.assignment_id = NEW.assignment_id), 0)
+                    + COALESCE((SELECT SUM(he.delta_count) FROM hatch_chick_events he
+                                WHERE he.farm_id = NEW.farm_id AND he.assignment_id = NEW.assignment_id), 0) > 0
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'HATCH_ASSIGNMENT health subject requires unidentified hatched chicks');
             END;
             """.trimIndent(),
 
