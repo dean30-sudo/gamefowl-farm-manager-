@@ -46,6 +46,15 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("fun setSession(farmId: String, personId: String?)", session_manager)
         self.assertIn("if (personId == null) remove(KEY_PERSON_ID)", session_manager)
 
+    def test_hatch_egg_assignment_requires_active_cycle(self):
+        repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
+        start = repository.index("suspend fun assignEggLot(")
+        end = repository.index("\n    suspend fun recordAggregateOutcome(", start)
+        method = repository[start:end]
+        self.assertIn('cycle.status == "ACTIVE"', method)
+        self.assertIn("Egg lots can only be assigned to an ACTIVE incubation cycle.", method)
+        self.assertNotIn("require(hatchDao.getCycle(farmId, cycleId) != null)", method)
+
     def test_aggregate_hatch_outcomes_reject_aborted_cycles_and_are_audited(self):
         repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
         start = repository.index("suspend fun recordAggregateOutcome(")
