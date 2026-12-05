@@ -33,6 +33,13 @@ object HatchSchemaContract {
                     WHEN LENGTH(TRIM(NEW.idempotency_key))=0 THEN RAISE(ABORT, 'Post-hatch event requires an idempotency key')
                     WHEN LENGTH(NEW.payload_hash)!=64 OR NEW.payload_hash GLOB '*[^0-9a-f]*' THEN RAISE(ABORT, 'Post-hatch event requires a SHA-256 payload hash')
                     WHEN NEW.delta_count >= 0 THEN RAISE(ABORT, 'Post-hatch events must reduce available chicks')
+                    WHEN LENGTH(TRIM(NEW.note)) < 3 OR LENGTH(NEW.note) > 500 THEN RAISE(ABORT, 'Post-hatch event note must be 3 to 500 characters')
+                    WHEN NEW.event_type = 'INDIVIDUAL_IDENTIFICATION' AND NEW.delta_count != -1 THEN RAISE(ABORT, 'Individual identification consumes exactly one chick')
+                    WHEN NEW.event_type = 'INDIVIDUAL_IDENTIFICATION' AND EXISTS (
+                        SELECT 1 FROM hatch_chick_events prior
+                        WHERE prior.farm_id=NEW.farm_id AND prior.bird_id=NEW.bird_id
+                          AND prior.event_type='INDIVIDUAL_IDENTIFICATION'
+                    ) THEN RAISE(ABORT, 'Bird already has an immutable hatch identification event')
                     WHEN NOT EXISTS (SELECT 1 FROM farm_person_links p WHERE p.farm_id=NEW.farm_id AND p.person_id=NEW.recorded_by_person_id AND p.is_active=1)
                         THEN RAISE(ABORT, 'Post-hatch event requires an active farm member')
                     WHEN EXISTS (
@@ -64,6 +71,8 @@ object HatchSchemaContract {
                 SELECT CASE
                     WHEN LENGTH(TRIM(NEW.idempotency_key))=0 THEN RAISE(ABORT, 'Bird source link requires an idempotency key')
                     WHEN LENGTH(NEW.payload_hash)!=64 OR NEW.payload_hash GLOB '*[^0-9a-f]*' THEN RAISE(ABORT, 'Bird source link requires a SHA-256 payload hash')
+                    WHEN EXISTS (SELECT 1 FROM hatch_chick_events prior WHERE prior.farm_id=NEW.farm_id AND prior.idempotency_key=NEW.idempotency_key)
+                        THEN RAISE(ABORT, 'Bird source idempotency key was already used by a chick event')
                     WHEN NOT EXISTS (SELECT 1 FROM farm_person_links p WHERE p.farm_id=NEW.farm_id AND p.person_id=NEW.recorded_by_person_id AND p.is_active=1)
                         THEN RAISE(ABORT, 'Bird source link requires an active farm member')
                     WHEN EXISTS (
