@@ -257,7 +257,8 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("trg_bird_hatch_source_links_insert_guard", migration)
         self.assertIn("trg_hatch_chick_events_append_only_update", migration)
         self.assertIn("trg_bird_hatch_source_links_append_only_delete", migration)
-        on_create = database.split("override fun onCreate(db: SupportSQLiteDatabase)", 1)[1].split("}", 1)[0]
+        database_provider = database.split("fun provideGfmDatabase", 1)[1]
+        on_create = database_provider.split("override fun onCreate(db: SupportSQLiteDatabase)", 1)[1].split("}", 1)[0]
         self.assertIn("HatchSchemaContract.install(db)", on_create)
         hatch_ui = (KOTLIN / "feature/hatch/HatchScreen.kt").read_text(encoding="utf-8")
         self.assertIn("recordChickMortality", hatch_ui)
