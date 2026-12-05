@@ -1,47 +1,75 @@
 # GFM AI Studio Handoff Status
 
-Last updated: 2026-11-30
-Development branch: `integration/gfm-v3-database`
+**Last updated:** 2026-12-05  
+**Status:** <strong>READY FOR CONTROLLED AI STUDIO CONTINUATION — NOT RELEASE READY</strong>
 
-## Purpose
-Track readiness for importing the repository into Google AI Studio without uploading a ZIP.
+## Objective
 
-## Current decision
-Preferred transfer: Google AI Studio Build mode -> Add files (+) -> Import from GitHub -> select the GFM repository and approved development branch. Verify the imported commit SHA before allowing code edits.
+Continue the GFM Android app to a verified release candidate in Google AI Studio without ZIP upload, preserving the recovered source and default branch.
 
-Google's current Build Mode documentation describes GitHub repository import, native Android generation using Kotlin/Jetpack Compose, and GitHub sync/export capabilities. Account/UI availability must still be confirmed in the actual user session.
+## Repository and source identity
 
-## Repository facts
 - Repository: `dean30-sudo/gamefowl-farm-manager-`
-- Working branch: `integration/gfm-v3-database`
-- Baseline branch must remain untouched.
-- Default branch must not be overwritten as part of this handoff.
-- Initial database slice commit: `bd2d098e46c59d11f89c61e3e75bd07ac5fbe867`
-- AI Studio handoff documentation was added in subsequent commits. Confirm the latest branch head from GitHub immediately before import.
+- Development branch: `feature/gfm-v3-room-migration-integration`
+- Draft PR: https://github.com/dean30-sudo/gamefowl-farm-manager-/pull/3
+- Active Android project root: `recovered-v2.0.2/`
+- Code checkpoint with the feed idempotency fix and source guard: `29508f0c0a9799453e59cec44c731de69b494145`
+- Latest branch head immediately before this status update: `493d0af14b34fcd611783999add500a2207f601e`. This status-file commit advances the branch again; import the live branch head from GitHub and report its exact SHA.
+- PR #3 remains open, Draft and unmerged. Default branch is unchanged.
 
-## Handoff files
-- `AI_STUDIO_START_HERE.md`
-- `AI_STUDIO_IMPLEMENTATION_CONTRACT.md`
-- `AI_STUDIO_NO_ZIP_TRANSFER.md`
-- `AI_STUDIO_MASTER_PROMPT.md`
-- `AI_STUDIO_PHASE_PROMPTS.md`
-- `AI_STUDIO_HANDOFF_STATUS.md`
+**Important project-root distinction:** The repository-root `app/`, `core/`, `data/`, `domain/` and `feature/` directories are an earlier architecture scaffold. The active Android Gradle project is `recovered-v2.0.2/`. AI Studio must run Gradle from that directory and must not silently merge the scaffold into the app.
 
-## Readiness gate
-The repository is **not yet ready for implementation handoff** because the application source is incomplete. These are outstanding:
-- canonical complete Room v2 entities/DAOs/repositories integrated into the branch;
-- Room v3 database provider/version/migration chain and exported schema;
-- real Room migration tests;
-- full domain/use-case/repository integration;
-- complete feature screens wired to real persistence;
-- complete localization audit;
-- working backup/restore;
-- build/test/device evidence.
+## Handoff documents
 
-The handoff documents are ready for review, but this is not the same as a complete source package.
+1. `AI_STUDIO_START_HERE.md`
+2. `AI_STUDIO_FINAL_COMPLETION_PROMPT.md` — controlling completion task
+3. `AI_STUDIO_IMPLEMENTATION_CONTRACT.md`
+4. `AI_STUDIO_NO_ZIP_TRANSFER.md`
+5. `AI_STUDIO_MASTER_PROMPT.md`
+6. `AI_STUDIO_PHASE_PROMPTS.md`
+7. `AI_STUDIO_HANDOFF_STATUS.md`
 
-## Import verification procedure
-After import, verify repository, branch, and SHA. Ask the agent to perform Phase 0 only, with no edits. Compare its file inventory against this repository. Do not start implementation until discrepancies are resolved.
+The current source status and acceptance gates are also documented in:
+- `recovered-v2.0.2/README.md`
+- `recovered-v2.0.2/PROJECT_HANDOVER.md`
+- `recovered-v2.0.2/GFM_V3_ROOM_MIGRATION_INTEGRATION.md`
 
-## Source transfer fallback
-If GitHub import is not available in the user's AI Studio account, do not attempt to paste the entire project into one prompt. Use the manifest/checksum-controlled staged transfer described in `AI_STUDIO_NO_ZIP_TRANSFER.md`. This is a fallback, not an equivalent substitute for Git import on a large project.
+## Preferred transfer route
+
+Use Google AI Studio Build mode's GitHub import if available in the user's account:
+1. Import repository `dean30-sudo/gamefowl-farm-manager-`.
+2. Select branch `feature/gfm-v3-room-migration-integration`.
+3. Verify and report the live imported commit SHA.
+4. Read `AI_STUDIO_START_HERE.md` and `AI_STUDIO_FINAL_COMPLETION_PROMPT.md`.
+5. Work in `recovered-v2.0.2/` and keep changes on a reviewable branch/diff.
+
+UI availability varies by account and rollout. If GitHub import is unavailable, use the staged file transfer described in `AI_STUDIO_NO_ZIP_TRANSFER.md`; preserve paths and checksums and transfer the actual active source tree, not the repository-root scaffold.
+
+## Current source progress
+
+- Recovered GFM v2.0.2 source is the baseline.
+- Feature branch is a reconstructed successor, Room schema version 5.
+- Migration chain 1→2→3→4→5 is registered.
+- Integer stock ledger, explicit feed issue, aggregate Hatch→Bird provenance, C-07 database-owned successor logic and operator/session checks are present.
+- Feed stock issue retry logic was fixed to return the original movement for an identical semantic payload and reject mismatched reuse of an idempotency key.
+- Burmese/English locale resources and locale configuration exist; complete parity/runtime accessibility is not proven.
+
+## Verification evidence and limitations
+
+- Uploaded v2.0.2 baseline: generator ran successfully; Python SQLite contract suite passed 14/14 in the current session. This does not prove current Room v5 branch build or migrations.
+- Current feature-branch CI: latest observed runs fail before runner assignment (runner ID 0, no steps, no downloadable logs). Root cause is not proven and no current-head test/build pass is claimed.
+- Only Room schema snapshot `2.json` is tracked in the active app tree. Generate, inspect and commit the target/intermediate snapshots.
+- Full populated Room v2→v5 migration, v1→v5 migration, rollback and device runtime validation remain outstanding.
+- Current feature-branch Gradle build and APK are NOT VERIFIED in this session.
+
+## Release/security gates
+
+- **C-10:** Evidence-backed reversal code exists, but local account IDs do not prove distinct humans or independent re-authentication. Keep posting disabled until the owner-approved identity/credential/separation model is implemented at UI, repository and database layers.
+- **Backup/Restore:** Not complete. Approved cryptographic library/KDF/parameters, passphrase-loss policy, staged validation, attachments, pre-restore snapshot, atomic activation, rollback and runtime tests remain outstanding.
+- **Product UX:** Verify separate Feeding and Settings routes, all approved workflows, Burmese/English parity, accessibility, error/empty/loading states and device screenshots.
+- **Release:** Debug APK is not release-signed. No release key is to be generated or exposed; signing remains owner-controlled.
+
+## AI Studio execution instruction
+
+After verifying import identity, proceed with `AI_STUDIO_FINAL_COMPLETION_PROMPT.md`. Do not stop after an audit-only report. Complete all non-gated work, keep gated features safely disabled, run tests/build/device validation, and return a reviewable branch/diff with exact evidence. Do not merge, publish or deploy.
+
