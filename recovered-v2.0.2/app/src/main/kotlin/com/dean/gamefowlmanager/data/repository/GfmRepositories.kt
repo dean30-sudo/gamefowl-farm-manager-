@@ -856,7 +856,11 @@ class HatchRepository @Inject constructor(
         val id = "ias-${UUID.randomUUID()}"
         db.withTransaction {
             val lot = hatchDao.getEggLot(farmId, sourceLotId) ?: throw IllegalArgumentException("Egg lot not found in active farm.")
-            require(hatchDao.getCycle(farmId, cycleId) != null) { "Incubation cycle not found in active farm." }
+            val cycle = hatchDao.getCycle(farmId, cycleId)
+                ?: throw IllegalArgumentException("Incubation cycle not found in active farm.")
+            require(cycle.status == "ACTIVE") {
+                "Egg lots can only be assigned to an ACTIVE incubation cycle."
+            }
             require(hatchDao.assignedQuantityForLot(farmId, sourceLotId) + quantitySet.toLong() <= lot.eggCount.toLong()) { "Aggregate assignments cannot exceed the source lot count." }
             hatchDao.insertAssignment(IncubationAssignmentEntity(id, farmId, cycleId, sourceLotId, quantitySet, Instant.now().toString()))
         }
