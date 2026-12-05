@@ -935,6 +935,7 @@ object DatabaseModule {
                     db.execSQL("PRAGMA foreign_keys = ON;")
                     GfmSchemaContract.installTriggersViewsAndGuards(db)
                     V3StockSchemaContract.install(db)
+                    HatchSchemaContract.install(db)
                 }
             })
             .build()
