@@ -9,7 +9,7 @@ This document identifies the actual private GitHub feature-branch source for con
 - Repository: `dean30-sudo/gamefowl-farm-manager-`
 - Repository visibility: Private
 - Branch: `feature/gfm-v3-room-migration-integration`
-- Latest verified source-code checkpoint: `62eebb00142571bba3f0ea370d80189557249cbb` (subsequent commits may update handoff documentation; always read the live PR head SHA before import).
+- Latest verified source-code checkpoint: `53d02d0230697f8528822a22acf205027c847b6d` (subsequent commits may update handoff documentation; always read the live PR head SHA before import).
 - Pull request: #3 — Draft, open, unmerged
 - PR URL: https://github.com/dean30-sudo/gamefowl-farm-manager-/pull/3
 - PR base: `fix/gfm-v2.0.2-active-session-context`
@@ -122,7 +122,7 @@ This branch is a reconstructed successor based on recovered GFM v2.0.2 source. I
 
 ## Database migration test update — 2026-12-05
 
-At source-code checkpoint `62eebb00142571bba3f0ea370d80189557249cbb`:
+At source-code checkpoint `53d02d0230697f8528822a22acf205027c847b6d`:
 
 - The Room v2→v5 chain has an instrumented populated-data migration test that validates farm, owner, membership and bird preservation, presence of the v5 hatch event table, and foreign-key integrity.
 - Intermediate v2→v3 and v2→v4 tests apply the actual migration objects transactionally without requiring untracked v3/v4 Room schema JSON.
