@@ -1,15 +1,19 @@
 package com.dean.gamefowlmanager.feature.more
 
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.core.os.LocaleListCompat
+import com.dean.gamefowlmanager.R
 import com.dean.gamefowlmanager.data.local.FarmSessionManager
 import com.dean.gamefowlmanager.data.repository.CoreRepository
 import com.dean.gamefowlmanager.ui.components.*
@@ -19,6 +23,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 data class MoreOperatorState(
@@ -62,35 +67,44 @@ fun MoreScreen(
 ) {
     val operatorState by viewModel.operatorState.collectAsStateWithLifecycle()
     val staff = operatorState.staff
+    val selectedLocale = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifBlank { Locale.getDefault().language }
+    val isBurmese = selectedLocale.startsWith("my", ignoreCase = true)
     var selected by remember(staff, operatorState.activePersonId) {
         mutableStateOf(staff.find { it.personId == operatorState.activePersonId })
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(GfmSpacing.lg), verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)) {
-        GfmSectionHeader("Settings", "One offline farm context · locally stored records")
+        GfmSectionHeader(stringResource(R.string.settings_title), stringResource(R.string.settings_subtitle))
         GfmCard {
-            Text("Modules", style = MaterialTheme.typography.titleMedium)
-            Button(onClick = onOpenHealth, modifier = Modifier.fillMaxWidth()) { Text("Health & Vaccination") }
-            Button(onClick = onOpenInventory, modifier = Modifier.fillMaxWidth()) { Text("Feeding & Inventory") }
-            Button(onClick = onOpenReports, modifier = Modifier.fillMaxWidth()) { Text("Read-only Reports") }
+            Text(stringResource(R.string.modules_title), style = MaterialTheme.typography.titleMedium)
+            Button(onClick = onOpenHealth, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.module_health)) }
+            Button(onClick = onOpenInventory, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.module_inventory)) }
+            Button(onClick = onOpenReports, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.module_reports)) }
         }
         GfmCard {
-            Text("Appearance", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.sm)) {
                 ThemeMode.entries.forEach { mode -> FilterChip(themeMode == mode, { onThemeModeChange(mode) }, label = { Text(mode.label) }) }
             }
         }
         GfmCard {
-            Text("Local operator", style = MaterialTheme.typography.titleMedium)
-            Text("Separate IDs on one offline device do not prove separate human identities.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.language_title), style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.sm)) {
+                FilterChip(selected = !isBurmese, onClick = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en")) }, label = { Text(stringResource(R.string.language_english)) })
+                FilterChip(selected = isBurmese, onClick = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("my")) }, label = { Text(stringResource(R.string.language_burmese)) })
+            }
+        }
+        GfmCard {
+            Text(stringResource(R.string.local_operator_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.local_operator_limitation), style = MaterialTheme.typography.bodySmall)
             if (operatorState.activePersonId == null) {
                 GfmStatusText(
-                    "No active operator selected. Record-changing actions are blocked until an active operator is explicitly selected.",
+                    stringResource(R.string.no_active_operator),
                     StatusTone.WARNING
                 )
             }
             if (staff.any { it.isActive == 1 }) {
                 GfmDropdownSelector(
-                    label = "Active operator",
+                    label = stringResource(R.string.active_operator),
                     options = staff.filter { it.isActive == 1 },
                     selected = selected?.takeIf { it.isActive == 1 },
                     optionLabel = { "${it.fullName} · ${it.role}" },
@@ -100,13 +114,13 @@ fun MoreScreen(
                     }
                 )
             } else {
-                GfmStatusText("No active staff members are available for this farm.", StatusTone.WARNING)
+                GfmStatusText(stringResource(R.string.no_active_staff), StatusTone.WARNING)
             }
         }
         GfmCard {
-            Text("Offline data", style = MaterialTheme.typography.titleMedium)
-            Text("Your device database is the source of truth. Cloud sync and account services are not enabled.", style = MaterialTheme.typography.bodyMedium)
-            GfmStatusText("Backup & restore require a verified encrypted package", StatusTone.WARNING)
+            Text(stringResource(R.string.offline_data_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.offline_data_description), style = MaterialTheme.typography.bodyMedium)
+            GfmStatusText(stringResource(R.string.backup_restore_gate), StatusTone.WARNING)
         }
     }
 }
