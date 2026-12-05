@@ -1,14 +1,17 @@
 package com.dean.gamefowlmanager.ui.navigation
 
+import androidx.annotation.StringRes
+import com.dean.gamefowlmanager.R
+
 enum class AppDestination(
     val route: String,
-    val label: String
+    @StringRes val labelRes: Int
 ) {
-    HOME("home", "Home"),
-    BIRDS("birds", "Birds"),
-    BREEDING("breeding", "Breeding"),
-    HATCH("hatch", "Hatch"),
-    MORE("more", "More");
+    HOME("home", R.string.nav_home),
+    BIRDS("birds", R.string.nav_birds),
+    BREEDING("breeding", R.string.nav_breeding),
+    HATCH("hatch", R.string.nav_hatch),
+    MORE("more", R.string.nav_more);
 
     companion object {
         val topLevel: List<AppDestination> = listOf(HOME, BIRDS, BREEDING, HATCH, MORE)
