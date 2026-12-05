@@ -141,6 +141,28 @@ class GfmDatabaseMigrationInstrumentedTest {
             }
             assertEquals(2L, remaining)
 
+            db.execSQL("INSERT INTO birds(bird_id,farm_id) VALUES('b2','f')")
+            val duplicateBirdIdentification = runCatching {
+                db.execSQL("""INSERT INTO hatch_chick_events(
+                    event_id,farm_id,assignment_id,event_type,delta_count,bird_id,idempotency_key,payload_hash,occurred_at_utc,recorded_by_person_id,note
+                ) VALUES('e-duplicate','f','a','INDIVIDUAL_IDENTIFICATION',-1,'b','key-duplicate','dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd','t3','p','duplicate identification')""")
+            }.exceptionOrNull()
+            assertTrue(duplicateBirdIdentification?.message.orEmpty().contains("already has an immutable"))
+
+            val identificationConsumesOne = runCatching {
+                db.execSQL("""INSERT INTO hatch_chick_events(
+                    event_id,farm_id,assignment_id,event_type,delta_count,bird_id,idempotency_key,payload_hash,occurred_at_utc,recorded_by_person_id,note
+                ) VALUES('e-wrong-count','f','a','INDIVIDUAL_IDENTIFICATION',-2,'b2','key-wrong-count','eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee','t3','p','wrong delta')""")
+            }.exceptionOrNull()
+            assertTrue(identificationConsumesOne?.message.orEmpty().contains("exactly one chick"))
+
+            val shortNote = runCatching {
+                db.execSQL("""INSERT INTO hatch_chick_events(
+                    event_id,farm_id,assignment_id,event_type,delta_count,bird_id,idempotency_key,payload_hash,occurred_at_utc,recorded_by_person_id,note
+                ) VALUES('e-short-note','f','a','MORTALITY',-1,NULL,'key-short-note','ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff','t3','p','x')""")
+            }.exceptionOrNull()
+            assertTrue(shortNote?.message.orEmpty().contains("3 to 500 characters"))
+
             val overMortality = runCatching {
                 db.execSQL("""INSERT INTO hatch_chick_events(
                     event_id,farm_id,assignment_id,event_type,delta_count,bird_id,idempotency_key,payload_hash,occurred_at_utc,recorded_by_person_id,note
@@ -148,7 +170,17 @@ class GfmDatabaseMigrationInstrumentedTest {
             }.exceptionOrNull()
             assertTrue(overMortality?.message.orEmpty().contains("exceeds available"))
 
-            db.execSQL("INSERT INTO birds(bird_id,farm_id) VALUES('b2','f')")
+            db.execSQL("""INSERT INTO hatch_chick_events(
+                event_id,farm_id,assignment_id,event_type,delta_count,bird_id,idempotency_key,payload_hash,occurred_at_utc,recorded_by_person_id,note
+            ) VALUES('e-valid-mortality','f','a','MORTALITY',-1,NULL,'key-2','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','t4','p','observed mortality')""")
+            db.execSQL("INSERT INTO birds(bird_id,farm_id) VALUES('b3','f')")
+            val reusedEventKey = runCatching {
+                db.execSQL("""INSERT INTO bird_hatch_source_links(
+                    link_id,farm_id,bird_id,assignment_id,idempotency_key,payload_hash,recorded_by_person_id,linked_at_utc
+                ) VALUES('l-reused','f','b3','a','key-2','9999999999999999999999999999999999999999999999999999999999999999','p','t5')""")
+            }.exceptionOrNull()
+            assertTrue(reusedEventKey?.message.orEmpty().contains("already used by a chick event"))
+
             db.execSQL("INSERT INTO incubation_cycles(cycle_id,farm_id,status) VALUES('cy-aborted','f','ABORTED')")
             db.execSQL("INSERT INTO incubation_assignments(assignment_id,farm_id,cycle_id) VALUES('a-aborted','f','cy-aborted')")
             db.execSQL("INSERT INTO hatch_outcomes(outcome_id,farm_id,assignment_id,hatched_count) VALUES('o-aborted','f','a-aborted',1)")
@@ -163,6 +195,10 @@ class GfmDatabaseMigrationInstrumentedTest {
                 db.execSQL("UPDATE hatch_chick_events SET note='changed' WHERE event_id='e1'")
             }.exceptionOrNull()
             assertTrue(immutable?.message.orEmpty().contains("append-only"))
+            val sourceLinkImmutable = runCatching {
+                db.execSQL("DELETE FROM bird_hatch_source_links WHERE link_id='l'")
+            }.exceptionOrNull()
+            assertTrue(sourceLinkImmutable?.message.orEmpty().contains("append-only"))
 
             val legacyWrite = runCatching { db.execSQL("INSERT INTO hatch_batches(batch_id) VALUES('legacy-new')") }.exceptionOrNull()
             assertTrue(legacyWrite?.message.orEmpty().contains("read-only"))
