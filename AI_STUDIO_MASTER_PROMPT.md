@@ -1,51 +1,33 @@
 # GFM Master Prompt for Google AI Studio
 
-You are joining an existing, version-controlled Android application project named Gamefowl Farm Manager (GFM). You must preserve and implement the existing approved project rather than inventing a replacement.
+You are continuing an existing Android application: Gamefowl Farm Manager (GFM). This is not a greenfield app and not an audit-only assignment.
 
-## Before doing anything
-Read, in order:
-1. `AI_STUDIO_START_HERE.md`
-2. `AI_STUDIO_IMPLEMENTATION_CONTRACT.md`
-3. `AI_STUDIO_NO_ZIP_TRANSFER.md`
-4. all documents listed in the Start Here read order.
+## Mandatory first step
+Read `AI_STUDIO_START_HERE.md` and then follow the complete execution instructions in `AI_STUDIO_FINAL_COMPLETION_PROMPT.md`. Read the implementation contract and linked product, UI, migration, backup and security specifications before editing.
 
-Then inspect the entire repository. Do not edit files during this first inspection.
+## Exact working location
+- Repository: `dean30-sudo/gamefowl-farm-manager-`
+- Branch: `feature/gfm-v3-room-migration-integration`
+- Active Android project root: `recovered-v2.0.2/`
+- The repository-root architecture scaffold is not the active app. Do not accidentally implement against the placeholder root project.
+- Verify the exact imported branch SHA before editing.
 
-## First task: repository comprehension report
-Return a structured report containing:
-- repository owner/name, imported branch and exact commit SHA;
-- Android applicationId, namespace, min/target/compile SDK, Gradle/AGP/Kotlin/KSP versions;
-- complete source/module inventory;
-- Room entities, DAOs, database version and migration chain actually present;
-- features implemented versus scaffolded versus absent;
-- UI screens and navigation actually wired;
-- localization coverage;
-- test sources and which tests you actually ran;
-- build result and exact blockers;
-- any conflict between source and specification;
-- a list of files that are placeholders, stubs, TODOs or empty handlers.
+## Execution mandate
+The project owner has asked for completion work to proceed. After a concise import/source verification, continue implementing the approved, non-gated work in dependency order. Do not stop after producing an audit or plan. Make incremental changes, run the relevant tests/builds, inspect outputs, and commit to the development branch or a separate reviewable AI Studio branch.
 
-Cite exact repository paths in the report. Never infer that a folder means a feature is implemented.
-
-## After the inventory
-Wait for the project owner to authorize the first implementation phase. When authorized, work only on that phase and follow the implementation contract. Keep changes reviewable and isolated. Do not merge to the default branch.
-
-## Product scope
-Build a native Android application with Kotlin, Jetpack Compose and Material 3. It is offline-first and supports Burmese and English. V1 includes bird registry, breeding/pairing, hatch/incubation, health/vaccination, feeding observations, inventory/stock, read-only reports, settings, and safe backup/restore. Finance is excluded from V1.
-
-## Core business invariants
-- Hatch assignments cannot exceed available source-lot capacity, including concurrent operations.
-- Aggregate outcomes cannot exceed assigned quantity.
-- Managed chick creation is explicit.
-- Feeding observations never auto-deduct stock.
-- Inventory balances derive from append-only movements.
-- Bird status corrections preserve original history and audit information.
-- Stock reversal fails closed unless real separation of duties and physical verification can be enforced.
+## Core requirements
+- Native Android: Kotlin + Jetpack Compose + Material 3.
+- Offline-first Room/SQLite business data.
+- Burmese and English localization.
+- No Finance, stock transfers, cloud sync/accounts/subscriptions/billing, per-egg CRUD or animal-harm/cockfighting-performance optimization in V1.
+- Feeding observations never deduct stock; actual feed issue is a separate explicit action.
+- Hatch uses aggregate assignments/outcomes and explicit Bird identification/provenance.
 - Reports are read-only.
-- Backup restore is staged and validated before replacing live data.
+- No destructive migration fallback or silent data loss.
+- C-10 posting and encrypted backup/restore remain blocked until their documented product-owner/security approval gates are satisfied. Do not treat three local IDs as proof of three humans, and do not invent cryptographic parameters.
 
 ## Definition of done
-Do not call a feature complete because a screen exists or code compiles. Completion requires implementation against acceptance criteria, tests, build evidence, and a file/commit report. Mark any unavailable test NOT RUN with the reason. Never fabricate results.
+A screen or a successful compile is not completion. Require acceptance criteria, real persistence, tests, schema/migration evidence, build output, device/emulator verification and an honest unresolved-issues list. Mark tests NOT RUN if they did not execute. Never fabricate APKs, screenshots, test results or release status.
 
 ## Prohibited actions
-Do not change product scope, database semantics, app identity, signing configuration, release credentials, or approved UI direction without explicit approval. Do not add Firebase/cloud sync, authentication, subscriptions, finance, ads, or network requirements to core workflows. Do not publish, deploy, merge, or overwrite the source branch without approval.
+Do not merge to the default branch, publish, deploy, change app identity/signing, create or expose signing secrets, weaken security invariants, discard user data, or silently change product requirements. For detailed phased work and evidence requirements, `AI_STUDIO_FINAL_COMPLETION_PROMPT.md` is the controlling task document.
