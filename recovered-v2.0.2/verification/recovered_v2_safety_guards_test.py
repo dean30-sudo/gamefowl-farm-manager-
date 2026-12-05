@@ -85,7 +85,14 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn('sourceType = "FEEDING"', issue)
         self.assertIn("idempotencyKey", issue)
         self.assertIn("FEED_CONSUMPTION_ISSUED", issue)
-        self.assertIn("priorMovement == null", issue)
+        self.assertIn("dao.getByIdempotencyKey(farmId, key)?.let { prior ->", issue)
+        self.assertIn("prior.quantityDeltaBaseUnits == -baseUnits", issue)
+        self.assertIn('prior.sourceType == "FEEDING"', issue)
+        self.assertIn("return@withTransaction prior", issue)
+        self.assertLess(
+            issue.index("dao.getByIdempotencyKey(farmId, key)"),
+            issue.index("occurredAtUtc = Instant.now().toString()"),
+        )
 
         inventory_ui = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
         self.assertIn("Explicit Feed Stock Issue", inventory_ui)
