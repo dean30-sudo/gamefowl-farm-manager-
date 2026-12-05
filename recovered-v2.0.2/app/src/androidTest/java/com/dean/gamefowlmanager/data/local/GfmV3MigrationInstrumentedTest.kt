@@ -1,6 +1,8 @@
 package com.dean.gamefowlmanager.data.local
 
+import androidx.room.migration.Migration
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,12 +25,52 @@ class GfmV3MigrationInstrumentedTest {
         FrameworkSQLiteOpenHelperFactory()
     )
 
+    private fun applyMigrations(db: SupportSQLiteDatabase, vararg migrations: Migration) {
+        db.beginTransaction()
+        try {
+            migrations.forEach { it.migrate(db) }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    @Test
+    fun populatedV2DatabaseMigratesThroughV5WithoutLosingFarmRecords() {
+        val name = "gfm_v2_to_v5_${UUID.randomUUID()}.db"
+        val old = helper.createDatabase(name, 2)
+        old.execSQL("INSERT INTO farms(farm_id,name,location,created_at_utc) VALUES('f','Farm','Region','t0')")
+        old.execSQL("INSERT INTO persons(person_id,full_name,contact_note,is_active,created_at_utc) VALUES('p','Owner','',1,'t0')")
+        old.execSQL("INSERT INTO farm_person_links(farm_id,person_id,role,is_active,assigned_at_utc) VALUES('f','p','FARM_OWNER',1,'t0')")
+        old.execSQL("INSERT INTO birds(bird_id,farm_id,wing_band,call_name,sex,created_at_utc) VALUES('b','f','WB-1','Bird 1','MALE','t0')")
+        old.close()
+
+        val migrated = helper.runMigrationsAndValidate(
+            name,
+            5,
+            true,
+            GfmMigrations.MIGRATION_2_3,
+            GfmMigrations.MIGRATION_3_4,
+            GfmMigrations.MIGRATION_4_5
+        )
+        try {
+            assertEquals(1, migrated.query("SELECT COUNT(*) FROM farms WHERE farm_id='f'").use { it.moveToFirst(); it.getInt(0) })
+            assertEquals(1, migrated.query("SELECT COUNT(*) FROM persons WHERE person_id='p'").use { it.moveToFirst(); it.getInt(0) })
+            assertEquals(1, migrated.query("SELECT COUNT(*) FROM farm_person_links WHERE farm_id='f' AND person_id='p'").use { it.moveToFirst(); it.getInt(0) })
+            assertEquals(1, migrated.query("SELECT COUNT(*) FROM birds WHERE farm_id='f' AND bird_id='b'").use { it.moveToFirst(); it.getInt(0) })
+            assertTrue(migrated.query("SELECT name FROM sqlite_master WHERE type='table' AND name='hatch_chick_events'").use { it.moveToFirst() })
+            assertEquals(0, migrated.query("PRAGMA foreign_key_check").use { it.count })
+        } finally {
+            migrated.close()
+            context.deleteDatabase(name)
+        }
+    }
 
     @Test
     fun v2ToV3CreatesScaledIntegerStockLedger() {
         val name = "gfm_v3_stock_${UUID.randomUUID()}.db"
         val migrated = helper.createDatabase(name, 2)
-        GfmMigrations.MIGRATION_2_3.migrate(migrated)
+        applyMigrations(migrated, GfmMigrations.MIGRATION_2_3)
         try {
             val columns = mutableMapOf<String, String>()
             migrated.query("PRAGMA table_info(v3_stock_movements)").use { cursor ->
@@ -49,7 +91,7 @@ class GfmV3MigrationInstrumentedTest {
     fun v3StockLedgerEnforcesIntegerBalanceAppendOnlyAndC10FailClosed() {
         val name = "gfm_v3_stock_guards_${UUID.randomUUID()}.db"
         val migrated = helper.createDatabase(name, 2)
-        GfmMigrations.MIGRATION_2_3.migrate(migrated)
+        applyMigrations(migrated, GfmMigrations.MIGRATION_2_3)
         try {
             migrated.execSQL("INSERT INTO farms(farm_id,name,location,created_at_utc) VALUES('f','Farm','','t0')")
             migrated.execSQL("INSERT INTO persons(person_id,full_name,contact_note,is_active,created_at_utc) VALUES('p','Operator','',1,'t0')")
@@ -138,7 +180,7 @@ class GfmV3MigrationInstrumentedTest {
             requested_by_person_id,requested_at_utc,case_state,reserved_successor_event_id
         ) VALUES('new-case','f','b','src','SOLD','original reason','requester','t3','OPEN','new-successor')""")
         val migrated = old
-        GfmMigrations.MIGRATION_2_3.migrate(migrated)
+        applyMigrations(migrated, GfmMigrations.MIGRATION_2_3)
         try {
             migrated.execSQL("""UPDATE bird_correction_cases SET case_state='APPROVED',
                 reviewed_by_person_id='owner', reviewed_at_utc='t4', review_note='separate review note'
@@ -199,8 +241,7 @@ class GfmV3MigrationInstrumentedTest {
     fun v3ToV4CommitsEvidenceBackedC10ReversalAndRejectsOrphans() {
         val name = "gfm_v4_c10_${UUID.randomUUID()}.db"
         val migrated = helper.createDatabase(name, 2)
-        GfmMigrations.MIGRATION_2_3.migrate(migrated)
-        GfmMigrations.MIGRATION_3_4.migrate(migrated)
+        applyMigrations(migrated, GfmMigrations.MIGRATION_2_3, GfmMigrations.MIGRATION_3_4)
         try {
             migrated.execSQL("INSERT INTO farms(farm_id,name,location,created_at_utc) VALUES('f','Farm','','t0')")
             migrated.execSQL("INSERT INTO persons(person_id,full_name,contact_note,is_active,created_at_utc) VALUES('actor','Actor','',1,'t0')")
