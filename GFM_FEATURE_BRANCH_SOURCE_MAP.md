@@ -127,4 +127,6 @@ At source-code checkpoint `53d02d0230697f8528822a22acf205027c847b6d`:
 - The Room v2→v5 chain has an instrumented populated-data migration test that validates farm, owner, membership and bird preservation, presence of the v5 hatch event table, and foreign-key integrity.
 - Intermediate v2→v3 and v2→v4 tests apply the actual migration objects transactionally without requiring untracked v3/v4 Room schema JSON.
 - The end-to-end v2→v5 test uses the v5 schema exported by KSP during the Android test build. The repository currently tracks v2 schema only; successful build output must be inspected before treating v5 schema export as verified.
-- CI run #184 did not execute job steps and exposed no logs. No current branch build pass is claimed.
+- CI run #184 and follow-up run #47541742515 did not execute job steps and exposed no logs. No current branch build pass is claimed.
+
+- Android persistence smoke test added at the same checkpoint: it inserts a farm, owner membership and bird through Room DAOs, closes/reopens the database, then checks that those records and foreign keys remain valid. This verifies core local persistence, not every UI workflow.
