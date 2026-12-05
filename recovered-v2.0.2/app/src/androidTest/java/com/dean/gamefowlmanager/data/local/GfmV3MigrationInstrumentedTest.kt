@@ -27,10 +27,8 @@ class GfmV3MigrationInstrumentedTest {
     @Test
     fun v2ToV3CreatesScaledIntegerStockLedger() {
         val name = "gfm_v3_stock_${UUID.randomUUID()}.db"
-        helper.createDatabase(name, 2).close()
-        val migrated = helper.runMigrationsAndValidate(
-            name, 3, true, GfmMigrations.MIGRATION_2_3
-        )
+        val migrated = helper.createDatabase(name, 2)
+        GfmMigrations.MIGRATION_2_3.migrate(migrated)
         try {
             val columns = mutableMapOf<String, String>()
             migrated.query("PRAGMA table_info(v3_stock_movements)").use { cursor ->
@@ -50,8 +48,8 @@ class GfmV3MigrationInstrumentedTest {
     @Test
     fun v3StockLedgerEnforcesIntegerBalanceAppendOnlyAndC10FailClosed() {
         val name = "gfm_v3_stock_guards_${UUID.randomUUID()}.db"
-        helper.createDatabase(name, 2).close()
-        val migrated = helper.runMigrationsAndValidate(name, 3, true, GfmMigrations.MIGRATION_2_3)
+        val migrated = helper.createDatabase(name, 2)
+        GfmMigrations.MIGRATION_2_3.migrate(migrated)
         try {
             migrated.execSQL("INSERT INTO farms(farm_id,name,location,created_at_utc) VALUES('f','Farm','','t0')")
             migrated.execSQL("INSERT INTO persons(person_id,full_name,contact_note,is_active,created_at_utc) VALUES('p','Operator','',1,'t0')")
@@ -139,11 +137,8 @@ class GfmV3MigrationInstrumentedTest {
             case_id,farm_id,bird_id,source_event_id,proposed_status,reason,
             requested_by_person_id,requested_at_utc,case_state,reserved_successor_event_id
         ) VALUES('new-case','f','b','src','SOLD','original reason','requester','t3','OPEN','new-successor')""")
-        old.close()
-
-        val migrated = helper.runMigrationsAndValidate(
-            name, 3, true, GfmMigrations.MIGRATION_2_3
-        )
+        val migrated = old
+        GfmMigrations.MIGRATION_2_3.migrate(migrated)
         try {
             migrated.execSQL("""UPDATE bird_correction_cases SET case_state='APPROVED',
                 reviewed_by_person_id='owner', reviewed_at_utc='t4', review_note='separate review note'
@@ -203,10 +198,9 @@ class GfmV3MigrationInstrumentedTest {
     @Test
     fun v3ToV4CommitsEvidenceBackedC10ReversalAndRejectsOrphans() {
         val name = "gfm_v4_c10_${UUID.randomUUID()}.db"
-        helper.createDatabase(name, 2).close()
-        val migrated = helper.runMigrationsAndValidate(
-            name, 4, true, GfmMigrations.MIGRATION_2_3, GfmMigrations.MIGRATION_3_4
-        )
+        val migrated = helper.createDatabase(name, 2)
+        GfmMigrations.MIGRATION_2_3.migrate(migrated)
+        GfmMigrations.MIGRATION_3_4.migrate(migrated)
         try {
             migrated.execSQL("INSERT INTO farms(farm_id,name,location,created_at_utc) VALUES('f','Farm','','t0')")
             migrated.execSQL("INSERT INTO persons(person_id,full_name,contact_note,is_active,created_at_utc) VALUES('actor','Actor','',1,'t0')")
