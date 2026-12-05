@@ -6,7 +6,7 @@
 
 - Repository: `dean30-sudo/gamefowl-farm-manager-`
 - Required branch: `feature/gfm-v3-room-migration-integration`
-- Expected imported commit: `29508f0c0a9799453e59cec44c731de69b494145`
+- Code checkpoint: `29508f0c0a9799453e59cec44c731de69b494145` (the feed idempotency fix and its source guard). Handoff documentation commits were added after this checkpoint. Import the live branch head shown by GitHub and report its exact SHA; do not assume this code checkpoint is still the branch head.
 - Draft PR: `https://github.com/dean30-sudo/gamefowl-farm-manager-/pull/3`
 - Actual Android Gradle project root: `recovered-v2.0.2/`
 - Run Gradle commands from `recovered-v2.0.2/`, not the repository root.
