@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -35,10 +36,10 @@ fun GfmAppScaffold(activeFarmLabel: String?, activeOperatorLabel: String?, theme
     val currentRoute = currentDestination?.route
     val isSubRoute = currentRoute in setOf(MoreSubRoute.HEALTH, MoreSubRoute.INVENTORY, MoreSubRoute.REPORTS)
     val topBarTitle = when (currentRoute) {
-        MoreSubRoute.HEALTH -> "Health & Vaccination"
-        MoreSubRoute.INVENTORY -> "Feeding & Inventory"
-        MoreSubRoute.REPORTS -> "Read-only Reports"
-        else -> "Gamefowl Farm Manager"
+        MoreSubRoute.HEALTH -> stringResource(com.dean.gamefowlmanager.R.string.title_health)
+        MoreSubRoute.INVENTORY -> stringResource(com.dean.gamefowlmanager.R.string.title_inventory)
+        MoreSubRoute.REPORTS -> stringResource(com.dean.gamefowlmanager.R.string.title_reports)
+        else -> stringResource(com.dean.gamefowlmanager.R.string.app_name)
     }
     fun navigateTopLevel(dest: AppDestination) { navController.navigate(dest.route) {
         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -48,11 +49,11 @@ fun GfmAppScaffold(activeFarmLabel: String?, activeOperatorLabel: String?, theme
         topBar = { TopAppBar(title = { Column {
             Text(topBarTitle, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!activeFarmLabel.isNullOrBlank()) Text(listOfNotNull(activeFarmLabel, activeOperatorLabel).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        } }, navigationIcon = { if (isSubRoute) IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } }) },
+        } }, navigationIcon = { if (isSubRoute) IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(com.dean.gamefowlmanager.R.string.action_back)) } }) },
         bottomBar = { NavigationBar { AppDestination.topLevel.forEach { dest ->
             val selected = currentDestination?.hierarchy?.any { it.route == dest.route } == true || (dest == AppDestination.MORE && isSubRoute)
             val icon = when(dest) { AppDestination.HOME -> Icons.Outlined.Home; AppDestination.BIRDS -> Icons.Outlined.Pets; AppDestination.BREEDING -> Icons.Outlined.AccountTree; AppDestination.HATCH -> Icons.Outlined.Egg; AppDestination.MORE -> Icons.Outlined.Settings }
-            NavigationBarItem(selected, { navigateTopLevel(dest) }, icon = { Icon(icon, contentDescription = dest.label) }, label = { Text(dest.label) })
+            NavigationBarItem(selected, { navigateTopLevel(dest) }, icon = { Icon(icon, contentDescription = stringResource(dest.labelRes)) }, label = { Text(stringResource(dest.labelRes)) })
         } } }
     ) { padding -> NavHost(navController, startDestination = AppDestination.HOME.route, modifier = Modifier.padding(padding)) {
         composable(AppDestination.HOME.route) { HomeScreen(onNavigateBirds = { navigateTopLevel(AppDestination.BIRDS) }, onNavigateBreeding = { navigateTopLevel(AppDestination.BREEDING) }, onNavigateHatch = { navigateTopLevel(AppDestination.HATCH) }, onNavigateHealth = { navController.navigate(MoreSubRoute.HEALTH) }, onNavigateInventory = { navController.navigate(MoreSubRoute.INVENTORY) }, onNavigateReports = { navController.navigate(MoreSubRoute.REPORTS) }) }
