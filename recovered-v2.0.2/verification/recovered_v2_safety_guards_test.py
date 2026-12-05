@@ -251,6 +251,19 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("Legacy hatch_batch creation is disabled", repository)
         self.assertIn("observeBirdHatchSourceLinks(farmId)", birds_ui)
         self.assertIn("Hatch Source Assignment", birds_ui)
+        self.assertIn("CREATE TABLE IF NOT EXISTS hatch_chick_events", migration)
+        self.assertIn("CREATE TABLE IF NOT EXISTS bird_hatch_source_links", migration)
+        self.assertIn("trg_hatch_chick_events_insert_guard", migration)
+        self.assertIn("trg_bird_hatch_source_links_insert_guard", migration)
+        self.assertIn("trg_hatch_chick_events_append_only_update", migration)
+        self.assertIn("trg_bird_hatch_source_links_append_only_delete", migration)
+        on_create = database.split("override fun onCreate(db: SupportSQLiteDatabase)", 1)[1].split("}", 1)[0]
+        self.assertIn("HatchSchemaContract.install(db)", on_create)
+        hatch_ui = (KOTLIN / "feature/hatch/HatchScreen.kt").read_text(encoding="utf-8")
+        self.assertIn("recordChickMortality", hatch_ui)
+        self.assertIn("identifyChickAsBird", repository)
+        self.assertNotIn("observeCohortCounts(farmId)", hatch_ui)
+        self.assertNotIn("observeHatchBatches(farmId)", hatch_ui)
 
     def test_health_and_vaccination_support_assignment_scoped_chicks(self):
         entities = (KOTLIN / "data/local/GfmEntities.kt").read_text(encoding="utf-8")
