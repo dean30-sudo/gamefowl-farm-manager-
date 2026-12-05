@@ -15,10 +15,48 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
+import kotlinx.coroutines.runBlocking
 
 @RunWith(AndroidJUnit4::class)
 class GfmDatabaseMigrationInstrumentedTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun farmOwnerAndBirdDataEntryPersistsAfterDatabaseReopen() = runBlocking {
+        val name = "gfm_persistence_${UUID.randomUUID()}.db"
+        fun openDatabase() = Room.databaseBuilder(context, GfmDatabase::class.java, name)
+            .openHelperFactory(ForeignKeyEnforcingOpenHelperFactory())
+            .build()
+
+        val firstOpen = openDatabase()
+        try {
+            firstOpen.coreDao().insertFarm(
+                FarmEntity(farmId = "farm-persist", name = "Persist Farm", location = "North", createdAtUtc = "2026-12-05T00:00:00Z")
+            )
+            firstOpen.coreDao().insertPerson(
+                PersonEntity(personId = "owner-persist", fullName = "Farm Owner", createdAtUtc = "2026-12-05T00:00:00Z")
+            )
+            firstOpen.coreDao().insertFarmPersonLink(
+                FarmPersonLinkEntity(farmId = "farm-persist", personId = "owner-persist", role = "FARM_OWNER", isActive = 1, assignedAtUtc = "2026-12-05T00:00:00Z")
+            )
+            firstOpen.birdDao().insertBird(
+                BirdEntity(birdId = "bird-persist", farmId = "farm-persist", wingBand = "WB-001", callName = "First Bird", sex = "MALE", createdAtUtc = "2026-12-05T00:00:00Z")
+            )
+        } finally {
+            firstOpen.close()
+        }
+
+        val reopened = openDatabase()
+        try {
+            assertEquals("Persist Farm", reopened.coreDao().getFarm("farm-persist")?.name)
+            assertEquals("FARM_OWNER", reopened.coreDao().getMembership("farm-persist", "owner-persist")?.role)
+            assertEquals("First Bird", reopened.birdDao().getBird("farm-persist", "bird-persist")?.callName)
+            assertEquals(0, reopened.openHelper.writableDatabase.query("PRAGMA foreign_key_check").use { it.count })
+        } finally {
+            reopened.close()
+            context.deleteDatabase(name)
+        }
+    }
 
     @Test
     fun freshRoomDatabaseCreatesV5Scope() {
