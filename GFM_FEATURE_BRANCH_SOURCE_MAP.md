@@ -9,11 +9,11 @@ This document identifies the actual private GitHub feature-branch source for con
 - Repository: `dean30-sudo/gamefowl-farm-manager-`
 - Repository visibility: Private
 - Branch: `feature/gfm-v3-room-migration-integration`
-- Verified branch HEAD at inspection: `ea36b1b1340bf51bdc7114cea65214ffe70a4e2b`
+- Latest verified source-code checkpoint: `62eebb00142571bba3f0ea370d80189557249cbb` (subsequent commits may update handoff documentation; always read the live PR head SHA before import).
 - Pull request: #3 — Draft, open, unmerged
 - PR URL: https://github.com/dean30-sudo/gamefowl-farm-manager-/pull/3
 - PR base: `fix/gfm-v2.0.2-active-session-context`
-- PR changed files at inspection: 43
+- PR changed files at the last source-map inspection: 44 (recheck live PR metadata).
 - Repository tree entries at inspection: 280
 - Active Android Gradle project root: **`recovered-v2.0.2/`**
 
@@ -119,3 +119,12 @@ All paths above are relative to `recovered-v2.0.2/`.
 ## Provenance note
 
 This branch is a reconstructed successor based on recovered GFM v2.0.2 source. It is not claimed to be a byte-for-byte recovered historical final v3 source set. Treat generated alternatives as separate and unapproved unless reviewed and explicitly accepted.
+
+## Database migration test update — 2026-12-05
+
+At source-code checkpoint `62eebb00142571bba3f0ea370d80189557249cbb`:
+
+- The Room v2→v5 chain has an instrumented populated-data migration test that validates farm, owner, membership and bird preservation, presence of the v5 hatch event table, and foreign-key integrity.
+- Intermediate v2→v3 and v2→v4 tests apply the actual migration objects transactionally without requiring untracked v3/v4 Room schema JSON.
+- The end-to-end v2→v5 test uses the v5 schema exported by KSP during the Android test build. The repository currently tracks v2 schema only; successful build output must be inspected before treating v5 schema export as verified.
+- CI run #184 did not execute job steps and exposed no logs. No current branch build pass is claimed.
