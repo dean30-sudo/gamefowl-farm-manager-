@@ -57,7 +57,7 @@ UI availability varies by account and rollout. If GitHub import is unavailable, 
 ## Verification evidence and limitations
 
 - Uploaded v2.0.2 baseline: generator ran successfully; Python SQLite contract suite passed 14/14 in the current session. This does not prove current Room v5 branch build or migrations.
-- Current feature-branch CI: latest observed runs fail before runner assignment (runner ID 0, no steps, no downloadable logs). Root cause is not proven and no current-head test/build pass is claimed.
+- Current feature-branch CI: latest observed run #47495215627 (2026-12-05 07:40 UTC) also failed before runner assignment (runner ID 0, empty steps, no downloadable logs); instrumentation was skipped. The same pattern appeared in #47494785060. Root cause is not proven and no current-head test/build pass is claimed.
 - Only Room schema snapshot `2.json` is tracked in the active app tree. Generate, inspect and commit the target/intermediate snapshots.
 - Full populated Room v2→v5 migration, v1→v5 migration, rollback and device runtime validation remain outstanding.
 - Current feature-branch Gradle build and APK are NOT VERIFIED in this session.
