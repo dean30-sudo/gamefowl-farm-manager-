@@ -83,7 +83,14 @@ fun MoreScreen(
         GfmCard {
             Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.sm)) {
-                ThemeMode.entries.forEach { mode -> FilterChip(themeMode == mode, { onThemeModeChange(mode) }, label = { Text(mode.label) }) }
+                ThemeMode.entries.forEach { mode ->
+                    val label = when (mode) {
+                        ThemeMode.SYSTEM -> stringResource(R.string.theme_system)
+                        ThemeMode.LIGHT -> stringResource(R.string.theme_light)
+                        ThemeMode.DARK -> stringResource(R.string.theme_dark)
+                    }
+                    FilterChip(themeMode == mode, { onThemeModeChange(mode) }, label = { Text(label) })
+                }
             }
         }
         GfmCard {
