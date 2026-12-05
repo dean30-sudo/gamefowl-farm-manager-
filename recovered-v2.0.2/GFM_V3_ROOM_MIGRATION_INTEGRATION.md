@@ -77,3 +77,35 @@ Current C-10 contract tests cover valid reversal, distinct accounts, owner/manag
 - Feeding-to-integer-ledger integration requires current-head CI/device verification; legacy REAL data reconciliation, backup/restore, Burmese localization, accessibility, release signing and full product acceptance remain separate gates.
 
 Do not merge this draft PR or mark the product release-ready until the applicable acceptance gates are verified.
+
+
+---
+
+## 2026-12-05 handoff correction — current acceptance gates
+
+This addendum supersedes any earlier wording that could be read as declaring the app or C-10 release-ready.
+
+### Current source checkpoint
+- Latest reviewed code checkpoint before the handoff documentation refresh: `29508f0c0a9799453e59cec44c731de69b494145`.
+- Feed issue retry logic was corrected: `issueFeedConsumption()` now checks the existing movement using the semantic payload before creating a new timestamp; exact retries return the original movement, and mismatched payloads are rejected. A source regression guard verifies the ordering.
+- The current live branch head is newer because handoff documentation commits were added. Always verify the branch head in GitHub before import.
+
+### C-10 status — implementation exists, approval does not
+The integer-ledger C-10 reversal code records physical count, condition, inspection method/time, evidence URI/hash/MIME, initiator, approver, verifier, and creates a compensating movement atomically. However, the current branch still accepts three local membership IDs; this does not prove three distinct human beings or independent credential re-authentication.
+
+The Notion Open Decisions Resolution and Architecture Decision Register retain local identity/C-10 as security approval gates. Therefore C-10 must not be described as independently verified or release-ready. Keep posting disabled at UI, repository and database layers unless the product owner explicitly approves and the source enforces the actor enrollment, credential verification, re-authentication and role model. Preserve historical data. Do not use ID separation alone as a security claim.
+
+### Backup/Restore status
+No complete backup/restore implementation is present in this source tree. The encrypted portable backup format, vetted cryptographic library/KDF parameters, passphrase-loss behavior, attachment packaging, staged restore, pre-restore snapshot, atomic activation and rollback are still outstanding. These cryptographic/security choices remain approval gates. A warning card or placeholder is not a backup feature.
+
+### Schema and migration evidence
+- Room database is version 5 and the migration chain is registered through 1→2→3→4→5.
+- Only schema snapshot `2.json` is currently tracked in `app/schemas`. Generate, inspect and commit the necessary Room schema snapshots; do not rely solely on an unreviewed CI-generated artifact.
+- Existing Android instrumentation sources include fresh-create checks, v1→2 migration cases and a custom v4→5 helper. They do not yet prove the full populated Room v2→v5 chain end-to-end.
+- Full Android runtime migration, rollback, database reopen and UI/device verification remain NOT VERIFIED.
+
+### CI evidence
+The latest observed Actions run after the feed idempotency change was `47494785060`. Both build and source/SQLite jobs completed in seconds with runner ID 0, empty step arrays and no downloadable logs; instrumentation was skipped. This does not identify a source-level test failure or pass. Diagnose runner availability or execute the same commands in a working Android build environment.
+
+### Current disposition
+The branch is suitable for controlled AI Studio continuation, not a final release. Keep PR #3 Draft and unmerged. The controlling implementation checklist is the repository-root `AI_STUDIO_FINAL_COMPLETION_PROMPT.md`.
