@@ -86,4 +86,6 @@ Code checkpoint: `53d02d0230697f8528822a22acf205027c847b6d`.
 
 - Added an Android persistence smoke test that writes a farm, owner membership and bird through Room DAOs, closes the database, reopens it, and verifies all records plus foreign-key integrity.
 
+- Added an Android persistence smoke test at the source-code checkpoint: it inserts a farm, owner membership and bird through Room DAOs, closes/reopens the database, and checks that those records and foreign keys remain valid. This does not yet verify every UI workflow end to end.
+
 This update improves migration and persistence-test coverage; it does **not** declare database completion or release readiness.
