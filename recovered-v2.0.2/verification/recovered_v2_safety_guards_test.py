@@ -306,5 +306,29 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertNotIn("Deduct Stock", inventory)
 
 
+
+    def test_burmese_and_english_app_locales_are_wired(self):
+        manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+        locale_config = (ROOT / "app/src/main/res/xml/locales_config.xml").read_text(encoding="utf-8")
+        english = (ROOT / "app/src/main/res/values/strings.xml").read_text(encoding="utf-8")
+        burmese = (ROOT / "app/src/main/res/values-my/strings.xml").read_text(encoding="utf-8")
+        activity = (KOTLIN / "MainActivity.kt").read_text(encoding="utf-8")
+        destinations = (KOTLIN / "ui/navigation/AppDestination.kt").read_text(encoding="utf-8")
+        navigation = (KOTLIN / "ui/navigation/AppNavGraph.kt").read_text(encoding="utf-8")
+        more = (KOTLIN / "feature/more/MoreScreen.kt").read_text(encoding="utf-8")
+        gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
+        self.assertIn('android:localeConfig="@xml/locales_config"', manifest)
+        self.assertIn('android:name="my"', locale_config)
+        self.assertIn('android:name="en"', locale_config)
+        self.assertIn('name="nav_home"', english)
+        self.assertIn('name="nav_home"', burmese)
+        self.assertIn('name="backup_restore_gate"', english)
+        self.assertIn('name="backup_restore_gate"', burmese)
+        self.assertIn("AppCompatActivity", activity)
+        self.assertIn("labelRes", destinations)
+        self.assertIn("stringResource(dest.labelRes)", navigation)
+        self.assertIn("setApplicationLocales", more)
+        self.assertIn("androidx.appcompat:appcompat", gradle)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
