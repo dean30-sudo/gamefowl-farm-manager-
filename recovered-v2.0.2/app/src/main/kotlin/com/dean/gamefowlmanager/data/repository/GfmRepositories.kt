@@ -1877,15 +1877,36 @@ class V3StockRepository @Inject constructor(
         idempotencyKey: String
     ): V3StockMovementEntity = db.withTransaction {
         coreRepository.requireActiveOperator(farmId, actorPersonId, "issueFeedConsumption")
-        require(feedingReference.isNotBlank()) { "Feeding reference is required." }
-        require(idempotencyKey.isNotBlank()) { "Idempotency key is required." }
+        val reference = feedingReference.trim()
+        val key = idempotencyKey.trim()
+        require(reference.isNotBlank()) { "Feeding reference is required." }
+        require(key.isNotBlank()) { "Idempotency key is required." }
         val item = requireNotNull(dao.getActiveItem(farmId, itemId)) { "Active feed item not found." }
         require(item.categoryCode.equals("FEED", ignoreCase = true)) {
             "Only inventory items categorized as FEED can be issued through feeding."
         }
         val lot = requireNotNull(dao.getLot(farmId, lotId)) { "Feed lot not found." }
         require(lot.itemId == itemId) { "Selected feed lot belongs to another item." }
-        val priorMovement = dao.getByIdempotencyKey(farmId, idempotencyKey)
+        val baseUnits = V3StockUnits.toBaseUnits(quantity, item.unitScale)
+        require(baseUnits > 0L) { "Feed issue quantity must be positive at the item's configured precision." }
+
+        // The timestamp is generated only for a new movement. A retry with the same
+        // business payload returns the original movement instead of hashing a new time.
+        dao.getByIdempotencyKey(farmId, key)?.let { prior ->
+            require(
+                prior.itemId == itemId &&
+                    prior.lotId == lotId &&
+                    prior.movementType == "STOCK_ISSUE" &&
+                    prior.quantityDeltaBaseUnits == -baseUnits &&
+                    prior.recordedByPersonId == actorPersonId &&
+                    prior.sourceType == "FEEDING" &&
+                    prior.sourceId == reference
+            ) {
+                "Feed issue idempotency key was already used for a different payload."
+            }
+            return@withTransaction prior
+        }
+
         val movement = recordMovement(
             V3StockMovementCommand(
                 farmId = farmId,
@@ -1896,11 +1917,11 @@ class V3StockRepository @Inject constructor(
                 occurredAtUtc = Instant.now().toString(),
                 recordedByPersonId = actorPersonId,
                 sourceType = "FEEDING",
-                sourceId = feedingReference.trim(),
-                idempotencyKey = idempotencyKey
+                sourceId = reference,
+                idempotencyKey = key
             )
         )
-        if (priorMovement == null) coreDao.insertAuditLog(
+        coreDao.insertAuditLog(
             AuditLogEntity(
                 auditId = "aud-${UUID.randomUUID()}",
                 farmId = farmId,
@@ -1908,7 +1929,7 @@ class V3StockRepository @Inject constructor(
                 entityType = "V3_STOCK_MOVEMENT",
                 entityId = movement.movementId,
                 action = "FEED_CONSUMPTION_ISSUED",
-                detailJson = "{\\"itemId\\":\\"$itemId\\",\\"lotId\\":\\"$lotId\\",\\"quantityBaseUnits\\":${movement.quantityDeltaBaseUnits}}",
+                detailJson = """{"itemId":"$itemId","lotId":"$lotId","quantityBaseUnits":${movement.quantityDeltaBaseUnits}}""",
                 createdAtUtc = movement.occurredAtUtc
             )
         )
