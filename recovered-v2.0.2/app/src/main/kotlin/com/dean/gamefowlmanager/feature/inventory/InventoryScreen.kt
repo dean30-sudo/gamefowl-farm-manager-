@@ -27,7 +27,6 @@ import com.dean.gamefowlmanager.data.repository.CoreRepository
 import com.dean.gamefowlmanager.data.repository.InventoryRepository
 import com.dean.gamefowlmanager.data.repository.V3StockRepository
 import com.dean.gamefowlmanager.data.repository.V3StockMovementCommand
-import com.dean.gamefowlmanager.data.repository.V3StockReversalCommand
 import com.dean.gamefowlmanager.data.repository.V3StockUnits
 import com.dean.gamefowlmanager.domain.policy.FarmRole
 import com.dean.gamefowlmanager.domain.policy.StockMovementType
@@ -207,39 +206,6 @@ class InventoryViewModel @Inject constructor(
     }
 
 
-
-    fun reverseV3Movement(
-        originalMovementId: String, reversedQuantity: String, physicalCount: String,
-        physicalCondition: String, inspectionMethod: String, inspectedAtUtc: String, evidenceReference: String,
-        evidenceSha256: String, evidenceMimeType: String, approverPersonId: String, verifierPersonId: String,
-        reason: String, idempotencyKey: String, onResult: (String?) -> Unit
-    ) {
-        val state = uiState.value
-        val farmId = state.farmId ?: return onResult("No active farm")
-        val actorId = state.activePersonId ?: return onResult("No active operator")
-        val quantity = runCatching { BigDecimal(reversedQuantity.trim()) }.getOrElse {
-            return onResult("Enter a valid reversal quantity")
-        }
-        val count = runCatching { BigDecimal(physicalCount.trim()) }.getOrElse {
-            return onResult("Enter a valid physical count")
-        }
-        viewModelScope.launch {
-            runCatching {
-                v3StockRepository.reverseMovement(
-                    V3StockReversalCommand(
-                        farmId = farmId, originalMovementId = originalMovementId,
-                        reversedQuantity = quantity, physicalCount = count,
-                        physicalCondition = physicalCondition, inspectionMethod = inspectionMethod,
-                        inspectedAtUtc = inspectedAtUtc, evidenceReference = evidenceReference,
-                        evidenceSha256 = evidenceSha256, evidenceMimeType = evidenceMimeType, actorPersonId = actorId,
-                        approverPersonId = approverPersonId, verifierPersonId = verifierPersonId,
-                        reason = reason, idempotencyKey = idempotencyKey
-                    )
-                )
-            }.onSuccess { onResult(null) }
-                .onFailure { onResult(it.message ?: "C-10 reversal rejected") }
-        }
-    }
 
     fun createV3Item(
         name: String, categoryCode: String, unitCode: String, unitScale: Long,
