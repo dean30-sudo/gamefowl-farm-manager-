@@ -34,11 +34,12 @@ fun GfmAppScaffold(activeFarmLabel: String?, activeOperatorLabel: String?, theme
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
-    val isSubRoute = currentRoute in setOf(MoreSubRoute.HEALTH, MoreSubRoute.INVENTORY, MoreSubRoute.FEEDING, MoreSubRoute.REPORTS)
+    val isSubRoute = currentRoute in setOf(MoreSubRoute.HEALTH, MoreSubRoute.INVENTORY, MoreSubRoute.FEEDING, MoreSubRoute.REPORTS, MoreSubRoute.SETTINGS)
     val topBarTitle = when (currentRoute) {
         MoreSubRoute.HEALTH -> stringResource(com.dean.gamefowlmanager.R.string.title_health)
         MoreSubRoute.INVENTORY -> stringResource(com.dean.gamefowlmanager.R.string.title_inventory)
         MoreSubRoute.FEEDING -> stringResource(com.dean.gamefowlmanager.R.string.title_feeding)
+        MoreSubRoute.SETTINGS -> stringResource(com.dean.gamefowlmanager.R.string.settings_title)
         MoreSubRoute.REPORTS -> stringResource(com.dean.gamefowlmanager.R.string.title_reports)
         else -> stringResource(com.dean.gamefowlmanager.R.string.app_name)
     }
@@ -61,10 +62,11 @@ fun GfmAppScaffold(activeFarmLabel: String?, activeOperatorLabel: String?, theme
         composable(AppDestination.BIRDS.route) { BirdsScreen(onNavigateHome = { navigateTopLevel(AppDestination.HOME) }) }
         composable(AppDestination.BREEDING.route) { BreedingScreen(onNavigateHome = { navigateTopLevel(AppDestination.HOME) }) }
         composable(AppDestination.HATCH.route) { HatchScreen(onNavigateHome = { navigateTopLevel(AppDestination.HOME) }) }
-        composable(AppDestination.MORE.route) { MoreScreen(themeMode, onThemeModeChange, { navController.navigate(MoreSubRoute.HEALTH) }, { navController.navigate(MoreSubRoute.INVENTORY) }, { navController.navigate(MoreSubRoute.FEEDING) }, { navController.navigate(MoreSubRoute.REPORTS) }) }
+        composable(AppDestination.MORE.route) { MoreScreen({ navController.navigate(MoreSubRoute.HEALTH) }, { navController.navigate(MoreSubRoute.INVENTORY) }, { navController.navigate(MoreSubRoute.FEEDING) }, { navController.navigate(MoreSubRoute.REPORTS) }, { navController.navigate(MoreSubRoute.SETTINGS) }) }
         composable(MoreSubRoute.HEALTH) { HealthScreen(onNavigateHome = { navigateTopLevel(AppDestination.HOME) }) }
         composable(MoreSubRoute.INVENTORY) { InventoryScreen(onNavigateHome = { navigateTopLevel(AppDestination.HOME) }) }
         composable(MoreSubRoute.FEEDING) { InventoryScreen(onNavigateHome = { navigateTopLevel(AppDestination.HOME) }, initialTab = 2) }
         composable(MoreSubRoute.REPORTS) { ReportsScreen(onNavigateHome = { navigateTopLevel(AppDestination.HOME) }) }
+        composable(MoreSubRoute.SETTINGS) { SettingsScreen(themeMode, onThemeModeChange) }
     } }
 }
