@@ -318,6 +318,26 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
 
 
 
+    def test_feeding_and_settings_have_separate_reachable_routes(self):
+        navigation = (KOTLIN / "ui/navigation/AppNavGraph.kt").read_text(encoding="utf-8")
+        destinations = (KOTLIN / "ui/navigation/AppDestination.kt").read_text(encoding="utf-8")
+        home = (KOTLIN / "feature/home/HomeScreen.kt").read_text(encoding="utf-8")
+        more = (KOTLIN / "feature/more/MoreScreen.kt").read_text(encoding="utf-8")
+        settings = (KOTLIN / "feature/more/SettingsScreen.kt").read_text(encoding="utf-8")
+        inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
+
+        self.assertIn('const val FEEDING = "more/feeding"', destinations)
+        self.assertIn('const val SETTINGS = "more/settings"', destinations)
+        self.assertIn("onNavigateFeeding", home)
+        self.assertIn('QuickActionButton("Feeding"', home)
+        self.assertIn("onNavigateFeeding = { navController.navigate(MoreSubRoute.FEEDING) }", navigation)
+        self.assertIn("initialTab = 2", navigation)
+        self.assertIn("remember(initialTab)", inventory)
+        self.assertIn("onOpenSettings", more)
+        self.assertIn("MoreSubRoute.SETTINGS", navigation)
+        self.assertIn("SettingsScreen(themeMode, onThemeModeChange)", navigation)
+        self.assertIn("fun SettingsScreen(", settings)
+
     def test_burmese_and_english_app_locales_are_wired(self):
         manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
         locale_config = (ROOT / "app/src/main/res/xml/locales_config.xml").read_text(encoding="utf-8")
