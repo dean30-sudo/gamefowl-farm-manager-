@@ -32,10 +32,17 @@ Only `app/schemas/.../2.json` is currently tracked under this source tree. Gener
 
 ## Security and product-owner gates
 
-- C-10 reversal code exists for the integer ledger and captures physical evidence, but three local account IDs do not prove three distinct people. The product-owner identity/re-authentication/separation decision remains an approval gate. Keep posting disabled until enforceable controls are approved and implemented across UI, repository and database.
+- V3 stock reversal (called C-10 in branch source documents) captures physical evidence, but three local account IDs do not prove three distinct people. New posting is now blocked at UI, repository and SQLite trigger layers pending explicit product-owner approval of independent actor enrollment, credential verification and re-authentication. Existing reversal history remains readable. This is separate from the user-defined C10 multi-owner requirement, which the owner has marked complete.
 - Backup/Restore is not complete. The encryption/KDF/library/parameters, lost-passphrase policy, staged validation, atomic activation and rollback require an approved design and runtime tests. Do not invent cryptographic settings.
-- Burmese/English resource parity, complete Settings and Feeding navigation, accessibility, all empty/loading/error states and device workflows remain to be verified.
+- Dedicated Feeding and Settings routes have now been implemented and are reachable from Home/More navigation. Burmese/English labels for the new routes and reversal gate were added. Full resource parity, accessibility, empty/loading/error states and device workflows remain to be verified.
 - Debug APK is not release-signed. Release signing remains under the owner's control.
+
+## Implementation update — 2026-12-06
+
+- Feeding now has a dedicated `more/feeding` route, Home quick-launch action and More-screen entry; it opens Inventory on the Feed Rations tab (index 2).
+- Settings now has a dedicated `more/settings` route and screen, separated from the More module hub.
+- New V3 reversal posting is fail-closed at UI, repository and SQLite layers; existing reversal records are preserved.
+- Build/runtime tests have deliberately not been run yet, per owner instruction. Source changes must be compile- and runtime-verified later.
 
 ## Required next steps
 
