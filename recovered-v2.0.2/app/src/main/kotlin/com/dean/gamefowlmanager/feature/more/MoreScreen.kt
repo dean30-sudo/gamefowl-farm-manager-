@@ -1,6 +1,5 @@
 package com.dean.gamefowlmanager.feature.more
 
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -8,22 +7,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.core.os.LocaleListCompat
 import com.dean.gamefowlmanager.R
 import com.dean.gamefowlmanager.data.local.FarmSessionManager
 import com.dean.gamefowlmanager.data.repository.CoreRepository
 import com.dean.gamefowlmanager.ui.components.*
 import com.dean.gamefowlmanager.ui.theme.GfmSpacing
-import com.dean.gamefowlmanager.ui.theme.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import java.util.Locale
 import javax.inject.Inject
 
 data class MoreOperatorState(
