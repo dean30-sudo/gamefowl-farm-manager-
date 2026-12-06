@@ -1110,11 +1110,9 @@ fun InventoryScreen(
                                         }
                                     }
                                 },
-                                enabled = false && !isSubmitting && c10Quantity.isNotBlank() && c10PhysicalCount.isNotBlank() &&
-                                    c10EvidenceReference.isNotBlank() && c10EvidenceSha256.length == 64 && c10EvidenceReference.startsWith("content://") && c10EvidenceMimeType.isNotBlank() &&
-                                    c10Reason.trim().length >= 8 && approvers.isNotEmpty() && verifiers.isNotEmpty()
+                                enabled = false
                             ) { Text(stringResource(com.dean.gamefowlmanager.R.string.stock_reversal_disabled_action)) }
-                            Text("This action adds a compensating integer-ledger movement. It never edits or deletes the original movement.",
+                            Text("Existing reversal records remain readable. New reversal movements cannot be posted until the security approval gate is cleared.",
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }
