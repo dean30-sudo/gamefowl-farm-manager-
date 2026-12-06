@@ -11,7 +11,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.dean.gamefowlmanager.data.local.FarmSessionManager
 import com.dean.gamefowlmanager.data.repository.CoreRepository
-import com.dean.gamefowlmanager.domain.policy.FarmRole
 import com.dean.gamefowlmanager.ui.navigation.GfmAppScaffold
 import com.dean.gamefowlmanager.ui.theme.GamefowlFarmManagerTheme
 import com.dean.gamefowlmanager.ui.theme.ThemeMode
@@ -47,9 +46,9 @@ class MainShellViewModel @Inject constructor(
                     if (targetFarm != null) {
                         val staff = coreRepository.observeStaffMembers(targetFarm.farmId).first()
                         val validPerson = staff.find { it.personId == session.personId && it.isActive == 1 }?.personId
-                            ?: staff.firstOrNull { it.role == FarmRole.FARM_OWNER.name && it.isActive == 1 }?.personId
-                            ?: staff.firstOrNull { it.isActive == 1 }?.personId
-                        if (validPerson != null && (session.farmId != targetFarm.farmId || session.personId != validPerson)) {
+                        // Never silently replace the selected operator with another membership.
+                        // A null session actor keeps all write operations fail-closed until Settings selects one.
+                        if (session.personId != validPerson) {
                             sessionManager.setSession(targetFarm.farmId, validPerson)
                         }
                     }
@@ -71,8 +70,6 @@ class MainShellViewModel @Inject constructor(
         } else {
             coreRepository.observeStaffMembers(activeFarm.farmId).map { staff ->
                 val activePerson = staff.find { it.personId == personId && it.isActive == 1 }
-                    ?: staff.firstOrNull { it.role == FarmRole.FARM_OWNER.name && it.isActive == 1 }
-                    ?: staff.firstOrNull { it.isActive == 1 }
                 Triple(activeFarm, activePerson, staff)
             }
         }
