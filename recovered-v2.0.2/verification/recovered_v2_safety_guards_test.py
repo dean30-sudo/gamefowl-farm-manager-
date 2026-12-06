@@ -163,7 +163,6 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("trg_c10_v3_inbound_fail_closed", v3_overlay)
         self.assertIn("C-10 Stock Reversal — Disabled", inventory)  # legacy REAL reversal path remains disabled
         self.assertIn("suspend fun reverseMovement(command: V3StockReversalCommand)", repository)
-        self.assertIn("C-10 physical count must equal current lot ledger balance", repository)
         self.assertIn('requireActiveMembership(command.farmId, command.verifierPersonId', repository)
         self.assertNotIn('?: approvers.firstOrNull()', inventory)
         self.assertNotIn('?: approvers.first()', inventory)
@@ -171,8 +170,9 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("V3StockReversalCaseEntity::class", database)
         self.assertIn("MIGRATION_3_4", migration)
         self.assertIn("trg_v3_stock_reversal_cases_validate", database)
+        self.assertIn("trg_v3_stock_reversal_cases_security_gate", database)
         self.assertIn("C-10 · Evidence-backed stock reversal", inventory)
-        self.assertIn("providedEvidenceHash.matches", repository)
+        self.assertIn("throw PolicyViolation.C10PhysicalVerificationUnavailable()", repository)
         self.assertIn("C10_REVERSAL_INBOUND", repository)
 
 
@@ -184,20 +184,17 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
 
         self.assertIn('require(evidenceUri.startsWith("content://"))', repository)
-        self.assertIn("C-10 evidence file hash does not match", repository)
-        self.assertIn("C10ThreePersonSeparationRequired", repository)
-        self.assertIn("requireActiveMembership(command.farmId, command.verifierPersonId", repository)
+        self.assertIn("throw PolicyViolation.C10PhysicalVerificationUnavailable()", repository)
         self.assertIn("internal suspend fun requireActiveMembership(", repository)
-        self.assertIn("requireCurrentSessionActor", repository)
-        self.assertIn("current active farm/operator session", repository)
-        self.assertIn("C10UnauthorizedApprover", repository)
         self.assertIn("NEW.evidence_reference NOT LIKE 'content://%'", database)
+        self.assertIn("trg_v3_stock_reversal_cases_security_gate", database)
         self.assertIn("a.mime_type=NEW.evidence_mime_type", database)
         self.assertIn("c.movement_payload_hash=NEW.payload_hash", database)
+        self.assertIn("stock_reversal_security_gate_message", inventory)
+        self.assertIn("enabled = false", inventory)
         self.assertIn("trg_v3_c10_evidence_attachments_append_only_delete", database)
         self.assertIn("evidence_mime_type", entities)
         self.assertIn("Open evidence", inventory)
-        self.assertIn("C-10 physical count must equal current lot ledger balance", repository)
 
     def test_new_inventory_writes_use_scaled_integer_ledger(self):
         inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
