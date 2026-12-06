@@ -10,12 +10,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dean.gamefowlmanager.R
 import com.dean.gamefowlmanager.ui.components.*
 import com.dean.gamefowlmanager.ui.theme.GfmRadius
 import com.dean.gamefowlmanager.ui.theme.GfmSpacing
@@ -324,7 +326,7 @@ fun HomeScreen(
             ) {
                 QuickActionButton("Health", Icons.Outlined.MedicalServices, onNavigateHealth, Modifier.weight(1f))
                 QuickActionButton("Stock", Icons.Outlined.Inventory2, onNavigateInventory, Modifier.weight(1f))
-                QuickActionButton("Feeding", Icons.Outlined.Restaurant, onNavigateFeeding, Modifier.weight(1f))
+                QuickActionButton(stringResource(R.string.module_feeding), Icons.Outlined.Restaurant, onNavigateFeeding, Modifier.weight(1f))
             }
             OutlinedButton(
                 onClick = onNavigateReports,
