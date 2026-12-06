@@ -70,8 +70,8 @@ CREATE TRIGGER trg_v3_stock_movement_sign_guard BEFORE INSERT ON v3_stock_moveme
    THEN RAISE(ABORT,'C-10 reversal movement requires a matching evidence-backed reversal case')
  WHEN NEW.movement_type NOT IN ('GOODS_RECEIPT','ADJUSTMENT_IN','STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT','C10_REVERSAL_INBOUND') THEN RAISE(ABORT,'Unsupported v3 stock movement type') END; END;
 CREATE TRIGGER trg_v3_stock_no_negative_balance BEFORE INSERT ON v3_stock_movements WHEN NEW.quantity_delta_base_units<0 BEGIN
- SELECT CASE WHEN NEW.lot_id IS NOT NULL AND COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE farm_id=NEW.farm_id AND lot_id=NEW.lot_id),0)+NEW.quantity_delta_base_units<0 THEN RAISE(ABORT,'Stock lot balance cannot become negative')
- WHEN NEW.lot_id IS NULL AND COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE farm_id=NEW.farm_id AND item_id=NEW.item_id),0)+NEW.quantity_delta_base_units<0 THEN RAISE(ABORT,'Stock item balance cannot become negative')
+ SELECT CASE WHEN COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE farm_id=NEW.farm_id AND item_id=NEW.item_id),0)+NEW.quantity_delta_base_units<0 THEN RAISE(ABORT,'Stock item balance cannot become negative')
+ WHEN NEW.lot_id IS NOT NULL AND COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE farm_id=NEW.farm_id AND lot_id=NEW.lot_id),0)+NEW.quantity_delta_base_units<0 THEN RAISE(ABORT,'Stock lot balance cannot become negative')
  WHEN NEW.lot_id IS NOT NULL AND EXISTS(SELECT 1 FROM v3_inventory_lots l WHERE l.farm_id=NEW.farm_id AND l.lot_id=NEW.lot_id AND (l.quality_state!='USABLE' OR (l.expiry_date IS NOT NULL AND l.expiry_date<substr(NEW.occurred_at_utc,1,10)))) THEN RAISE(ABORT,'Expired or unusable lot cannot be issued') END; END;
 CREATE TRIGGER trg_v3_inventory_item_scale_guard BEFORE INSERT ON v3_inventory_items WHEN NEW.unit_scale<=0 OR length(trim(NEW.base_unit_code))=0 BEGIN SELECT RAISE(ABORT,'Inventory base unit and positive scale are required'); END;
 CREATE TRIGGER trg_v3_inventory_lot_quality_guard BEFORE INSERT ON v3_inventory_lots WHEN NEW.quality_state NOT IN ('USABLE','DAMAGED','QUARANTINED','EXPIRED') BEGIN SELECT RAISE(ABORT,'Unsupported inventory lot quality state'); END;
@@ -81,6 +81,7 @@ class V3StockContractTests(unittest.TestCase):
     def setUp(self):
         self.db=sqlite3.connect(":memory:")
         self.db.executescript(DDL)
+        self.attachment_attempt = 0
         self.db.execute("INSERT INTO farms VALUES('f','Farm','','t')")
         self.db.execute("INSERT INTO persons VALUES('p','Operator','',1,'t')")
         self.db.execute("INSERT INTO persons VALUES('o','Owner','',1,'t')")
@@ -118,6 +119,34 @@ class V3StockContractTests(unittest.TestCase):
         self.movement("m1","GOODS_RECEIPT",1000,"k1")
         with self.assertRaisesRegex(sqlite3.IntegrityError,"negative"):
             self.movement("m2","STOCK_ISSUE",-1001,"k2")
+
+    def test_mixed_lot_and_unallocated_issues_cannot_overdraw_item_aggregate(self):
+        self.movement("lot-receipt", "GOODS_RECEIPT", 1000, "k1")
+        self.db.execute("""INSERT INTO v3_stock_movements VALUES(
+            'unallocated-receipt','f','i',NULL,'GOODS_RECEIPT',1000,
+            '2026-12-01T00:00:01Z','p','TEST','unallocated-receipt','k2','hash-k2')""")
+        self.db.execute("""INSERT INTO v3_stock_movements VALUES(
+            'unallocated-issue','f','i',NULL,'STOCK_ISSUE',-1500,
+            '2026-12-01T00:00:02Z','p','TEST','unallocated-issue','k3','hash-k3')""")
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "Stock item balance cannot become negative"):
+            self.db.execute("""INSERT INTO v3_stock_movements VALUES(
+                'lot-issue-overdraw','f','i','l','STOCK_ISSUE',-1000,
+                '2026-12-01T00:00:03Z','p','TEST','lot-issue-overdraw','k4','hash-k4')""")
+        self.assertEqual(
+            self.db.execute("SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE farm_id='f' AND item_id='i'").fetchone()[0],
+            500,
+        )
+        self.assertEqual(
+            self.db.execute("SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE farm_id='f' AND lot_id='l'").fetchone()[0],
+            1000,
+        )
+        self.db.execute("""INSERT INTO v3_stock_movements VALUES(
+            'lot-issue-valid','f','i','l','STOCK_ISSUE',-500,
+            '2026-12-01T00:00:04Z','p','TEST','lot-issue-valid','k5','hash-k5')""")
+        self.assertEqual(
+            self.db.execute("SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements WHERE farm_id='f' AND item_id='i'").fetchone()[0],
+            0,
+        )
 
     def test_unusable_lot_is_not_issued(self):
         self.db.execute("UPDATE v3_inventory_lots SET quality_state='DAMAGED' WHERE lot_id='l'")
@@ -161,8 +190,10 @@ class V3StockContractTests(unittest.TestCase):
                          reason="correction after physical inspection",
                          movement_payload_hash="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
                          physical_condition="USABLE"):
+        self.attachment_attempt += 1
+        attachment_id = f"att-c10-{self.attachment_attempt}"
         self.db.execute("INSERT INTO attachments VALUES(?,?,?,?,?,?,?,?)",
-            ("att-c10","f","STOCK_REVERSAL","c10-1",evidence_reference,"a"*64,attachment_mime,"2026-12-01T00:00:01Z"))
+            (attachment_id,"f","STOCK_REVERSAL","c10-1",evidence_reference,"a"*64,attachment_mime,"2026-12-01T00:00:01Z"))
         self.db.execute("""INSERT INTO v3_stock_reversal_cases VALUES(
             'c10-1','f','m2','c10m-1',?,'i','l',?,?,?,'PHYSICAL_COUNT',
             ?,?,?,?,?,?,?,?,'c10-key','2026-12-01T00:00:01Z')""",
