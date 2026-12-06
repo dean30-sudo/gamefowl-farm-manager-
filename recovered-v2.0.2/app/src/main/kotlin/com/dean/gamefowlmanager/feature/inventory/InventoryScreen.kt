@@ -744,7 +744,7 @@ fun InventoryScreen(
                     GfmCard {
                         Text("Legacy REAL Stock Reversal — Disabled", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "The historical REAL-valued reversal path is read-only. For eligible integer-ledger movements, use the evidence-backed C-10 workflow in the Integer Ledger tab. Three distinct accounts are required, but an in-person witnessed check is still necessary to establish distinct human identities.",
+                            "The historical REAL-valued reversal path is read-only. New integer-ledger reversals are also disabled until the product owner approves independent actor enrollment, credential verification and re-authentication. Existing reversal history remains readable.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -983,15 +983,15 @@ fun InventoryScreen(
                 ) {
                     GfmBanner(
                         title = "Canonical integer-base-unit ledger",
-                        message = "New stock entries use signed 64-bit integer base units. Legacy REAL stock is historical and read-only. Evidence-backed C-10 reversal is available below for eligible lot-linked outbound movements; witnessed physical verification remains mandatory.",
+                        message = "New stock entries use signed 64-bit integer base units. Legacy REAL stock is historical and read-only. New V3 stock reversals are disabled pending explicit product-owner security approval; existing reversal history remains readable.",
                         tone = StatusTone.NOMINAL
                     )
 
                     GfmCard {
                         Text("C-10 · Evidence-backed stock reversal", style = MaterialTheme.typography.titleMedium)
                         GfmBanner(
-                            title = "Three-party account separation",
-                            message = "Initiator is the active session account. Select a separate active Owner/Manager approver and a third active verifier. Separate account IDs do not cryptographically prove separate human identities; in-person witnessed sign-off is still required.",
+                            title = stringResource(com.dean.gamefowlmanager.R.string.stock_reversal_security_gate_title),
+                            message = stringResource(com.dean.gamefowlmanager.R.string.stock_reversal_security_gate_message),
                             tone = StatusTone.WARNING
                         )
                         val eligibleOriginals = state.v3Movements.filter {
@@ -1110,10 +1110,10 @@ fun InventoryScreen(
                                         }
                                     }
                                 },
-                                enabled = !isSubmitting && c10Quantity.isNotBlank() && c10PhysicalCount.isNotBlank() &&
+                                enabled = false && !isSubmitting && c10Quantity.isNotBlank() && c10PhysicalCount.isNotBlank() &&
                                     c10EvidenceReference.isNotBlank() && c10EvidenceSha256.length == 64 && c10EvidenceReference.startsWith("content://") && c10EvidenceMimeType.isNotBlank() &&
                                     c10Reason.trim().length >= 8 && approvers.isNotEmpty() && verifiers.isNotEmpty()
-                            ) { Text("Verify & Commit C-10 Reversal") }
+                            ) { Text(stringResource(com.dean.gamefowlmanager.R.string.stock_reversal_disabled_action)) }
                             Text("This action adds a compensating integer-ledger movement. It never edits or deletes the original movement.",
                                 style = MaterialTheme.typography.bodySmall)
                         }
