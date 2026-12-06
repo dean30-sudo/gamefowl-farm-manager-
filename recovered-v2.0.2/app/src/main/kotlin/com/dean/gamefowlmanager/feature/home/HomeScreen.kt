@@ -28,6 +28,7 @@ fun HomeScreen(
     onNavigateHatch: () -> Unit,
     onNavigateHealth: () -> Unit,
     onNavigateInventory: () -> Unit,
+    onNavigateFeeding: () -> Unit,
     onNavigateReports: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -323,6 +324,7 @@ fun HomeScreen(
             ) {
                 QuickActionButton("Health", Icons.Outlined.MedicalServices, onNavigateHealth, Modifier.weight(1f))
                 QuickActionButton("Stock", Icons.Outlined.Inventory2, onNavigateInventory, Modifier.weight(1f))
+                QuickActionButton("Feeding", Icons.Outlined.Restaurant, onNavigateFeeding, Modifier.weight(1f))
             }
             OutlinedButton(
                 onClick = onNavigateReports,
