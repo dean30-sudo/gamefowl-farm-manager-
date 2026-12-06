@@ -68,4 +68,9 @@
     <string name="feeding_history_count_format">အစာကျွေးမှုမှတ်တမ်း (%1$d)</string>
     <string name="feeding_history_quantity_format">%1$s · ပမာဏ %2$s</string>
     <string name="feeding_history_lot_format">Lot %1$s · %2$s</string>
+    <string name="stock_reversal_history_title">V3 ကုန်ပစ္စည်း ပြန်လည်ထည့်သွင်းမှု</string>
+    <string name="stock_reversal_history_message">အသုံးပြုသူ သီးခြားစာရင်းသွင်းခြင်း၊ အထောက်အထားစစ်ဆေးခြင်းနှင့် ပြန်လည်အတည်ပြုဝင်ရောက်ခြင်းကို အတည်မပြုမချင်း V3 ကုန်ပစ္စည်း ပြန်လည်ထည့်သွင်းမှုအသစ်များကို ပိတ်ထားမည်။ ယခင်မှတ်တမ်းများကို ဆက်လက်ကြည့်ရှုနိုင်သည်။</string>
+    <string name="stock_reversal_audit_trail_title">ယခင် ပြန်လည်ထည့်သွင်းမှု စစ်ဆေးမှတ်တမ်း</string>
+    <string name="legacy_stock_reversal_disabled_title">ယခင် REAL စာရင်း ပြန်လည်ထည့်သွင်းမှု — ပိတ်ထားသည်</string>
+    <string name="legacy_stock_reversal_disabled_message">ယခင် REAL တန်ဖိုးသုံး ပြန်လည်ထည့်သွင်းမှုမှတ်တမ်းသည် ဖတ်ရှုရန်သာ ဖြစ်သည်။ အသုံးပြုသူ သီးခြားစာရင်းသွင်းခြင်း၊ အထောက်အထားစစ်ဆေးခြင်းနှင့် ပြန်လည်အတည်ပြုဝင်ရောက်ခြင်းကို ပိုင်ရှင်က အတည်ပြုမချင်း ကိန်းပြည့်စာရင်း ပြန်လည်ထည့်သွင်းမှုအသစ်များကိုလည်း ပိတ်ထားမည်။ ယခင်မှတ်တမ်းများကို ဆက်လက်ကြည့်ရှုနိုင်သည်။</string>
 </resources>
