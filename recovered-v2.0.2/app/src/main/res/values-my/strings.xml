@@ -8,12 +8,14 @@
     <string name="action_back">နောက်သို့</string>
     <string name="title_health">ကျန်းမာရေးနှင့် ကာကွယ်ဆေး</string>
     <string name="title_inventory">အစာနှင့် ကုန်ပစ္စည်းစာရင်း</string>
+    <string name="title_feeding">အစာကျွေးခြင်း</string>
     <string name="title_reports">ဖတ်ရှုရန် အစီရင်ခံစာများ</string>
     <string name="settings_title">ဆက်တင်များ</string>
     <string name="settings_subtitle">အင်တာနက်မလိုသော ခြံတစ်ခြံစနစ် · စက်အတွင်းသိမ်းဆည်းထားသော မှတ်တမ်းများ</string>
     <string name="modules_title">လုပ်ဆောင်ချက်များ</string>
     <string name="module_health">ကျန်းမာရေးနှင့် ကာကွယ်ဆေး</string>
     <string name="module_inventory">အစာနှင့် ကုန်ပစ္စည်းစာရင်း</string>
+    <string name="module_feeding">အစာကျွေးခြင်း</string>
     <string name="module_reports">ဖတ်ရှုရန် အစီရင်ခံစာများ</string>
     <string name="appearance_title">အသွင်အပြင်</string>
     <string name="language_title">ဘာသာစကား</string>
