@@ -95,8 +95,8 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         )
 
         inventory_ui = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
-        self.assertIn("Explicit Feed Stock Issue", inventory_ui)
-        self.assertIn("Confirm Actual Feed Issue", inventory_ui)
+        self.assertIn("R.string.feed_stock_issue_title", inventory_ui)
+        self.assertIn("R.string.feed_issue_confirm", inventory_ui)
         self.assertIn("issueFeedConsumption(", inventory_ui)
 
     def test_hatch_mortality_is_assignment_scoped_append_only_and_capacity_guarded(self):
@@ -311,8 +311,8 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
 
     def test_feeding_copy_matches_observation_only_behavior(self):
         inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
-        self.assertIn("Log Feeding Observation", inventory)
-        self.assertIn("Record Feeding Observation", inventory)
+        self.assertIn("R.string.feeding_observation_title", inventory)
+        self.assertIn("R.string.feeding_observation_record", inventory)
         self.assertNotIn("Record Feeding & Deduct", inventory)
         self.assertNotIn("Deduct Stock", inventory)
 
