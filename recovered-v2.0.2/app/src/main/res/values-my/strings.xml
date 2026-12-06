@@ -29,7 +29,7 @@
     <string name="no_active_staff">ဤခြံအတွက် အသုံးပြုနိုင်သော ဝန်ထမ်းမရှိပါ။</string>
     <string name="offline_data_title">စက်အတွင်းဒေတာ</string>
     <string name="offline_data_description">စက်အတွင်းရှိ ဒေတာဘေ့စ်သည် မူရင်းမှတ်တမ်းဖြစ်သည်။ Cloud sync နှင့် အကောင့်ဝန်ဆောင်မှုများကို မဖွင့်ထားပါ။</string>
-    <string name="backup_restore_gate">Backup နှင့် Restore ကို အတည်ပြုထားသော ကုဒ်ဝှက်ဖိုင်ဖြင့်သာ အသုံးပြုနိုင်ပါမည်။</string>
+    <string name="backup_restore_gate">ကုဒ်ဝှက်စာကြည့်တိုက်/KDF၊ သော့သတ်မှတ်ချက်များ၊ စကားဝှက်ပျောက်ဆုံးမှုမူဝါဒ၊ ပူးတွဲဖိုင်များ၊ Restore စစ်ဆေးမှုနှင့် ပြန်လည်ရယူနိုင်မှုအစီအစဉ်ကို ပိုင်ရှင်က အတည်ပြုမချင်း Backup နှင့် Restore ကို ပိတ်ထားမည်။</string>
     <string name="stock_reversal_security_gate_title">Stock ပြန်လည်ထည့်သွင်းမှုကို ယာယီပိတ်ထားသည်</string>
     <string name="stock_reversal_security_gate_message">အသစ်ပြန်လည်ထည့်သွင်းမှုများအတွက် အသုံးပြုသူ သီးခြားအတည်ပြုခြင်း၊ အထောက်အထားစစ်ဆေးခြင်းနှင့် ပြန်လည်အတည်ပြုဝင်ရောက်ခြင်းတို့ကို ပိုင်ရှင်က အတည်ပြုရန် လိုအပ်သည်။ ယခင်မှတ်တမ်းများကို ဆက်လက်ကြည့်ရှုနိုင်သည်။</string>
     <string name="stock_reversal_disabled_action">လုံခြုံရေးအတည်ပြုချက် မရမချင်း ပိတ်ထားသည်</string>
