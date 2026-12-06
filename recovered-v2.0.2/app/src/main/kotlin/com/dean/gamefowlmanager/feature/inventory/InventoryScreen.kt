@@ -406,6 +406,11 @@ fun InventoryScreen(
     var v3FeedReference by remember { mutableStateOf("") }
     var v3FeedIssueKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
     var isSubmitting by remember { mutableStateOf(false) }
+    val feedFormulationSavedMessage = stringResource(R.string.feed_formulation_saved_format, formName.trim())
+    val feedingObservationSavedMessage = stringResource(R.string.feeding_observation_saved)
+    val feedIssueQuantityPositiveError = stringResource(R.string.feed_issue_quantity_positive_error)
+    val feedIssueReferenceRequiredError = stringResource(R.string.feed_issue_reference_required_error)
+    val feedIssuePostedMessage = stringResource(R.string.feed_issue_posted)
     var movIdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
 
     // v3 integer-base-unit stock ledger
@@ -822,7 +827,7 @@ fun InventoryScreen(
                             onClick = {
                                 viewModel.createFormulation(formName, formStage, formIngredients) { err ->
                                     if (err != null) feedback = err to true else {
-                                        feedback = stringResource(R.string.feed_formulation_saved_format, formName.trim()) to false
+                                        feedback = feedFormulationSavedMessage to false
                                         formName = ""; formIngredients = ""
                                     }
                                 }
@@ -872,7 +877,7 @@ fun InventoryScreen(
                                     viewModel.recordFeeding(activeForm.formulationId, activeLot.lotId, q) { err ->
                                         isSubmitting = false
                                         if (err != null) feedback = err to true else {
-                                            feedback = stringResource(R.string.feeding_observation_saved) to false
+                                            feedback = feedingObservationSavedMessage to false
                                             feedQty = ""
                                         }
                                     }
@@ -940,9 +945,9 @@ fun InventoryScreen(
                                     onClick = {
                                         val amount = v3FeedIssueQty.toBigDecimalOrNull()
                                         if (amount == null || amount.signum() <= 0) {
-                                            feedback = stringResource(R.string.feed_issue_quantity_positive_error) to true
+                                            feedback = feedIssueQuantityPositiveError to true
                                         } else if (v3FeedReference.isBlank()) {
-                                            feedback = stringResource(R.string.feed_issue_reference_required_error) to true
+                                            feedback = feedIssueReferenceRequiredError to true
                                         } else {
                                             isSubmitting = true
                                             viewModel.issueFeedConsumption(
@@ -954,7 +959,7 @@ fun InventoryScreen(
                                             ) { err ->
                                                 isSubmitting = false
                                                 if (err != null) feedback = err to true else {
-                                                    feedback = stringResource(R.string.feed_issue_posted) to false
+                                                    feedback = feedIssuePostedMessage to false
                                                     v3FeedIssueQty = ""
                                                     v3FeedReference = ""
                                                     v3FeedIssueKey = UUID.randomUUID().toString()
