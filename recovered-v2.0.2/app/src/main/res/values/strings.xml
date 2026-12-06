@@ -29,4 +29,7 @@
     <string name="offline_data_title">Offline data</string>
     <string name="offline_data_description">Your device database is the source of truth. Cloud sync and account services are not enabled.</string>
     <string name="backup_restore_gate">Backup &amp; restore require a verified encrypted package</string>
+    <string name="stock_reversal_security_gate_title">Stock reversal is disabled</string>
+    <string name="stock_reversal_security_gate_message">New reversals require product-owner approval of independent actor enrollment, credential verification and re-authentication. Existing history remains readable.</string>
+    <string name="stock_reversal_disabled_action">Disabled pending security approval</string>
 </resources>
