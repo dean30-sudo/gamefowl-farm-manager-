@@ -346,7 +346,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         activity = (KOTLIN / "MainActivity.kt").read_text(encoding="utf-8")
         destinations = (KOTLIN / "ui/navigation/AppDestination.kt").read_text(encoding="utf-8")
         navigation = (KOTLIN / "ui/navigation/AppNavGraph.kt").read_text(encoding="utf-8")
-        more = (KOTLIN / "feature/more/MoreScreen.kt").read_text(encoding="utf-8")
+        settings = (KOTLIN / "feature/more/SettingsScreen.kt").read_text(encoding="utf-8")
         gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
         self.assertIn('android:localeConfig="@xml/locales_config"', manifest)
         self.assertIn('android:name="my"', locale_config)
@@ -358,7 +358,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("AppCompatActivity", activity)
         self.assertIn("labelRes", destinations)
         self.assertIn("stringResource(dest.labelRes)", navigation)
-        self.assertIn("setApplicationLocales", more)
+        self.assertIn("setApplicationLocales", settings)
         self.assertIn("androidx.appcompat:appcompat", gradle)
 
 if __name__ == "__main__":
