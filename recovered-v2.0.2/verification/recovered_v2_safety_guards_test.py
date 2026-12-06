@@ -161,9 +161,8 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("trg_c10_reversal_inbound_disabled", sql)
         self.assertIn("trg_c10_v3_reversal_fail_closed", v3_overlay)
         self.assertIn("trg_c10_v3_inbound_fail_closed", v3_overlay)
-        self.assertIn("C-10 Stock Reversal — Disabled", inventory)  # legacy REAL reversal path remains disabled
+        self.assertIn("Legacy REAL Stock Reversal — Disabled", inventory)  # legacy REAL reversal path remains disabled
         self.assertIn("suspend fun reverseMovement(command: V3StockReversalCommand)", repository)
-        self.assertIn('requireActiveMembership(command.farmId, command.verifierPersonId', repository)
         self.assertNotIn('?: approvers.firstOrNull()', inventory)
         self.assertNotIn('?: approvers.first()', inventory)
         self.assertNotIn('?: verifiers.first()', inventory)
@@ -173,17 +172,16 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("trg_v3_stock_reversal_cases_security_gate", database)
         self.assertIn("C-10 · Evidence-backed stock reversal", inventory)
         self.assertIn("throw PolicyViolation.C10PhysicalVerificationUnavailable()", repository)
-        self.assertIn("C10_REVERSAL_INBOUND", repository)
+        self.assertIn("C10_REVERSAL_INBOUND", database)
 
 
 
-    def test_integer_ledger_c10_requires_verified_evidence_and_separation(self):
+    def test_integer_ledger_c10_reversal_is_blocked_until_security_approval(self):
         repository = (KOTLIN / "data/repository/GfmRepositories.kt").read_text(encoding="utf-8")
         database = (KOTLIN / "data/local/GfmDatabase.kt").read_text(encoding="utf-8")
         entities = (KOTLIN / "data/local/GfmEntities.kt").read_text(encoding="utf-8")
         inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
 
-        self.assertIn('require(evidenceUri.startsWith("content://"))', repository)
         self.assertIn("throw PolicyViolation.C10PhysicalVerificationUnavailable()", repository)
         self.assertIn("internal suspend fun requireActiveMembership(", repository)
         self.assertIn("NEW.evidence_reference NOT LIKE 'content://%'", database)
