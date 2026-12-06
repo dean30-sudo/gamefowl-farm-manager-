@@ -24,6 +24,7 @@ import com.dean.gamefowlmanager.feature.health.HealthScreen
 import com.dean.gamefowlmanager.feature.home.HomeScreen
 import com.dean.gamefowlmanager.feature.inventory.InventoryScreen
 import com.dean.gamefowlmanager.feature.more.MoreScreen
+import com.dean.gamefowlmanager.feature.more.SettingsScreen
 import com.dean.gamefowlmanager.feature.reports.ReportsScreen
 import com.dean.gamefowlmanager.ui.theme.ThemeMode
 
