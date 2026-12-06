@@ -82,9 +82,33 @@ class GfmDatabaseMigrationInstrumentedTest {
             assertTrue(objects.contains("trg_c07_create_successor_after_approval"))
             assertTrue(objects.contains("trg_c10_v3_reversal_fail_closed"))
             assertTrue(objects.contains("trg_c10_v3_inbound_fail_closed"))
+            assertTrue(objects.contains("trg_v3_stock_reversal_cases_security_gate"))
             assertFalse(objects.contains("egg_records"))
             assertFalse(objects.any { it.contains("asset") || it.contains("finance") })
             assertEquals(0, sql.query("PRAGMA foreign_key_check").use { it.count })
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun freshRoomDatabaseBlocksNewV3StockReversalPostsAtDatabaseLayer() {
+        val name = "gfm_reversal_gate_${UUID.randomUUID()}.db"
+        val database = Room.databaseBuilder(context, GfmDatabase::class.java, name).build()
+        try {
+            val sql = database.openHelper.writableDatabase
+            val failure = runCatching {
+                sql.execSQL("INSERT INTO v3_stock_reversal_cases(reversal_id) VALUES('blocked-case')")
+            }.exceptionOrNull()
+            assertTrue(
+                failure?.message.orEmpty().contains("V3 stock reversal is disabled pending product-owner security approval")
+            )
+            assertEquals(
+                0,
+                sql.query("SELECT COUNT(*) FROM v3_stock_reversal_cases WHERE reversal_id='blocked-case'")
+                    .use { it.moveToFirst(); it.getInt(0) }
+            )
         } finally {
             database.close()
             context.deleteDatabase(name)
