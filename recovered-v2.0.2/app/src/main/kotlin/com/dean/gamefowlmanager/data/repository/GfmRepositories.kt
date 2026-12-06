@@ -1828,21 +1828,24 @@ class V3StockRepository @Inject constructor(
             }
             return@withTransaction existing
         }
-        if (command.lotId != null) {
-            val lot = requireNotNull(dao.getLot(command.farmId, command.lotId)) { "Inventory lot not found" }
-            require(lot.itemId == command.itemId) { "Lot belongs to a different item" }
-            if (delta < 0L) {
+        val lot = command.lotId?.let { lotId ->
+            requireNotNull(dao.getLot(command.farmId, lotId)) { "Inventory lot not found" }.also {
+                require(it.itemId == command.itemId) { "Lot belongs to a different item" }
+            }
+        }
+        if (delta < 0L) {
+            // Every outbound movement consumes the item-wide balance, including lot-specific issues.
+            require(Math.addExact(dao.getItemBalance(command.farmId, command.itemId), delta) >= 0L) {
+                "Insufficient item balance"
+            }
+            if (lot != null) {
                 require(lot.qualityState == "USABLE") { "Damaged, quarantined or expired lots cannot be issued" }
                 require(lot.expiryDate == null || lot.expiryDate >= command.occurredAtUtc.take(10)) {
                     "Expired lot cannot be issued"
                 }
-                require(Math.addExact(dao.getLotBalance(command.farmId, command.lotId), delta) >= 0L) {
+                require(Math.addExact(dao.getLotBalance(command.farmId, command.lotId!!), delta) >= 0L) {
                     "Insufficient lot balance"
                 }
-            }
-        } else if (delta < 0L) {
-            require(Math.addExact(dao.getItemBalance(command.farmId, command.itemId), delta) >= 0L) {
-                "Insufficient item balance"
             }
         }
         val movement = V3StockMovementEntity(
