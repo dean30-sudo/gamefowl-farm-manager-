@@ -3,8 +3,6 @@ package com.dean.gamefowlmanager.feature.inventory
 import android.content.Intent
 import android.net.Uri
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +26,6 @@ import com.dean.gamefowlmanager.data.repository.InventoryRepository
 import com.dean.gamefowlmanager.data.repository.V3StockRepository
 import com.dean.gamefowlmanager.data.repository.V3StockMovementCommand
 import com.dean.gamefowlmanager.data.repository.V3StockUnits
-import com.dean.gamefowlmanager.domain.policy.FarmRole
 import com.dean.gamefowlmanager.domain.policy.StockMovementType
 import com.dean.gamefowlmanager.ui.components.*
 import com.dean.gamefowlmanager.ui.theme.GfmSpacing
@@ -37,7 +34,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
-import java.security.MessageDigest
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
@@ -395,52 +391,7 @@ fun InventoryScreen(
     var v3MovementSourceId by remember { mutableStateOf("") }
     var v3IdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
 
-    var c10OriginalMovement by remember { mutableStateOf<V3StockMovementEntity?>(null) }
-    var c10Quantity by remember { mutableStateOf("") }
-    var c10PhysicalCount by remember { mutableStateOf("") }
-    var c10Condition by remember { mutableStateOf("USABLE") }
-    var c10InspectionMethod by remember { mutableStateOf("PHYSICAL_COUNT") }
-    var c10InspectedAtUtc by remember { mutableStateOf(Instant.now().toString()) }
-    var c10EvidenceReference by remember { mutableStateOf("") }
-    var c10EvidenceSha256 by remember { mutableStateOf("") }
-    var c10EvidenceMimeType by remember { mutableStateOf("") }
-    var c10Approver by remember { mutableStateOf<FarmStaffProjection?>(null) }
-    var c10Verifier by remember { mutableStateOf<FarmStaffProjection?>(null) }
-    var c10Reason by remember { mutableStateOf("") }
-    var c10IdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
-
     val context = LocalContext.current
-    val c10EvidencePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            val permissionGranted = runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }.isSuccess
-            if (!permissionGranted) {
-                feedback = "The selected evidence provider did not grant persistent read access." to true
-            } else runCatching {
-                val digest = MessageDigest.getInstance("SHA-256")
-                val input = context.contentResolver.openInputStream(uri)
-                    ?: error("Unable to open selected evidence file")
-                input.use { stream ->
-                    val buffer = ByteArray(8192)
-                    while (true) {
-                        val count = stream.read(buffer)
-                        if (count < 0) break
-                        digest.update(buffer, 0, count)
-                    }
-                }
-                digest.digest().joinToString("") { "%02x".format(it) }
-            }.onSuccess { hash ->
-                c10EvidenceReference = uri.toString()
-                c10EvidenceSha256 = hash
-                c10EvidenceMimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
-            }.onFailure { error ->
-                feedback = (error.message ?: "Could not read the evidence file") to true
-            }
-        }
-    }
 
     if (state.isLoading) {
         Column(modifier = Modifier.fillMaxSize().padding(GfmSpacing.lg)) {
