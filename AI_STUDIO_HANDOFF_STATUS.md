@@ -14,7 +14,7 @@ Continue the GFM Android app to a verified release candidate in Google AI Studio
 - Draft PR: https://github.com/dean30-sudo/gamefowl-farm-manager-/pull/3
 - Active Android project root: `recovered-v2.0.2/`
 - Code checkpoint with the feed idempotency fix and source guard: `29508f0c0a9799453e59cec44c731de69b494145`
-- Latest implementation checkpoint before this status update: `8b390c054ad6ea7ddcf57779da0c5f091f52c1a0`. This status-file commit advances the branch again; import the live branch head from GitHub and report its exact SHA.
+- Latest implementation checkpoint before this status update: `edf7698fda76f71e86ea7709362c63c9db5ab83d`. This status-file commit advances the branch again; import the live branch head from GitHub and report its exact SHA.
 - PR #3 remains open, Draft and unmerged. Default branch is unchanged.
 
 **Important project-root distinction:** The repository-root `app/`, `core/`, `data/`, `domain/` and `feature/` directories are an earlier architecture scaffold. The active Android Gradle project is `recovered-v2.0.2/`. AI Studio must run Gradle from that directory and must not silently merge the scaffold into the app.
@@ -76,7 +76,8 @@ Changes committed to the development branch after the previous status snapshot:
 - Split Settings from the More module hub into its own reachable `more/settings` route. Appearance, language, active operator and offline-data/security-gate settings are now presented on SettingsScreen.
 - Added English and Burmese resource labels for the new routes and the reversal security gate.
 - Disabled new V3 stock reversal posting at three layers: UI action, repository entry point and SQLite BEFORE INSERT trigger. Historical reversal records are not deleted or rewritten.
-- No Gradle build, unit/instrumentation test, emulator/runtime test or APK generation was run; the owner requested build/runtime testing later. These changes are source-updated but not yet build-verified.
+- Added a Room instrumentation test for the fresh-database V3 reversal trigger and refactored the Room factory so production and instrumentation use the same callbacks. Added source guards for the dedicated routes and security gate.
+- No Gradle build, unit/instrumentation test, emulator/runtime test or APK generation was run; the owner requested build/runtime testing later. The added instrumentation/source guards are authored but not executed.
 - Backup/Restore remains intentionally unavailable pending an approved encryption/KDF/library/parameter and passphrase-loss policy.
 
 ## AI Studio execution instruction
