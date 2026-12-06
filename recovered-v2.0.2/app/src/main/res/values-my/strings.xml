@@ -13,6 +13,7 @@
     <string name="settings_title">ဆက်တင်များ</string>
     <string name="settings_subtitle">အင်တာနက်မလိုသော ခြံတစ်ခြံစနစ် · စက်အတွင်းသိမ်းဆည်းထားသော မှတ်တမ်းများ</string>
     <string name="modules_title">လုပ်ဆောင်ချက်များ</string>
+    <string name="modules_subtitle">ခြံစီမံခန့်ခွဲမှု လုပ်ဆောင်ချက်တစ်ခုကို ဖွင့်ပါ</string>
     <string name="module_health">ကျန်းမာရေးနှင့် ကာကွယ်ဆေး</string>
     <string name="module_inventory">အစာနှင့် ကုန်ပစ္စည်းစာရင်း</string>
     <string name="module_feeding">အစာကျွေးခြင်း</string>
