@@ -923,7 +923,7 @@ object DatabaseModule {
     fun provideGfmDatabase(@ApplicationContext context: Context): GfmDatabase =
         buildDatabase(context, "gfm_farm_offline.db")
 
-    internal fun buildDatabase(context: Context, databaseName: String): GfmDatabase {
+    fun buildDatabase(context: Context, databaseName: String): GfmDatabase {
         return Room.databaseBuilder(context, GfmDatabase::class.java, databaseName)
             .addMigrations(MIGRATION_1_2, GfmMigrations.MIGRATION_2_3, GfmMigrations.MIGRATION_3_4, GfmMigrations.MIGRATION_4_5)
             .openHelperFactory(ForeignKeyEnforcingOpenHelperFactory())
