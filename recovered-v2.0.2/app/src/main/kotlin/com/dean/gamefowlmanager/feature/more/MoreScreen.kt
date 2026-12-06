@@ -68,7 +68,7 @@ fun MoreScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(GfmSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)
     ) {
-        GfmSectionHeader(stringResource(R.string.modules_title), stringResource(R.string.settings_subtitle))
+        GfmSectionHeader(stringResource(R.string.modules_title), stringResource(R.string.modules_subtitle))
         GfmCard {
             Text(stringResource(R.string.modules_title), style = MaterialTheme.typography.titleMedium)
             Button(onClick = onOpenHealth, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.module_health)) }
