@@ -237,8 +237,9 @@ class GfmV3MigrationInstrumentedTest {
         }
     }
 
+    /** Exercises the historical v3→v4 migration contract; normal Room opens add the fail-closed posting gate. */
     @Test
-    fun v3ToV4CommitsEvidenceBackedC10ReversalAndRejectsOrphans() {
+    fun v3ToV4MigrationRetainsHistoricalReversalContractAndRejectsOrphans() {
         val name = "gfm_v4_c10_${UUID.randomUUID()}.db"
         val migrated = helper.createDatabase(name, 2)
         applyMigrations(migrated, GfmMigrations.MIGRATION_2_3, GfmMigrations.MIGRATION_3_4)
