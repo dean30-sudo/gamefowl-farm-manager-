@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -20,6 +21,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.dean.gamefowlmanager.R
 import com.dean.gamefowlmanager.data.local.*
 import com.dean.gamefowlmanager.data.repository.CoreRepository
 import com.dean.gamefowlmanager.data.repository.InventoryRepository
@@ -794,54 +796,60 @@ fun InventoryScreen(
                     verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)
                 ) {
                     GfmBanner(
-                        title = "Feeding is observation-only",
-                        message = "No stock is deducted. This legacy feeding history still references REAL-valued legacy lots; linking observations to v3 integer lots remains a separate migration task.",
+                        title = stringResource(R.string.feeding_observation_only_title),
+                        message = stringResource(R.string.feeding_observation_only_message),
                         tone = StatusTone.WARNING
                     )
                     GfmCard {
-                        Text("Create Feed Formulation", style = MaterialTheme.typography.titleMedium)
-                        OutlinedTextField(value = formName, onValueChange = { formName = it }, label = { Text("Formulation Name *") }, modifier = Modifier.fillMaxWidth())
+                        Text(stringResource(R.string.feed_formulation_create_title), style = MaterialTheme.typography.titleMedium)
+                        OutlinedTextField(value = formName, onValueChange = { formName = it }, label = { Text(stringResource(R.string.feed_formulation_name_hint)) }, modifier = Modifier.fillMaxWidth())
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)
                         ) {
                             listOf("CHICK", "GROWER", "BREEDER", "CONDITIONING").forEach { stage ->
-                                FilterChip(selected = formStage == stage, onClick = { formStage = stage }, label = { Text(stage) })
+                                val stageLabel = when (stage) {
+                                    "CHICK" -> stringResource(R.string.feed_stage_chick)
+                                    "GROWER" -> stringResource(R.string.feed_stage_grower)
+                                    "BREEDER" -> stringResource(R.string.feed_stage_breeder)
+                                    else -> stringResource(R.string.feed_stage_conditioning)
+                                }
+                                FilterChip(selected = formStage == stage, onClick = { formStage = stage }, label = { Text(stageLabel) })
                             }
                         }
-                        OutlinedTextField(value = formIngredients, onValueChange = { formIngredients = it }, label = { Text("Ingredients Summary") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = formIngredients, onValueChange = { formIngredients = it }, label = { Text(stringResource(R.string.feed_formulation_ingredients_hint)) }, modifier = Modifier.fillMaxWidth())
                         Button(
                             onClick = {
                                 viewModel.createFormulation(formName, formStage, formIngredients) { err ->
                                     if (err != null) feedback = err to true else {
-                                        feedback = "Saved feed formulation '${formName.trim()}'" to false
+                                        feedback = stringResource(R.string.feed_formulation_saved_format, formName.trim()) to false
                                         formName = ""; formIngredients = ""
                                     }
                                 }
                             },
                             enabled = formName.isNotBlank()
-                        ) { Text("Save Formulation") }
+                        ) { Text(stringResource(R.string.feed_formulation_save)) }
                     }
 
                     GfmCard {
-                        Text("Log Feeding Observation", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.feeding_observation_title), style = MaterialTheme.typography.titleMedium)
                         if (state.formulations.isEmpty() || state.lotBalances.isEmpty()) {
                             Text(
-                                "Ensure at least one feed formulation and one inventory stock lot exist.",
+                                stringResource(R.string.feeding_observation_prerequisite),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         } else {
                             val activeForm = feedFormulation ?: state.formulations.first()
                             val activeLot = feedLot ?: state.lotBalances.first()
                             GfmDropdownSelector(
-                                label = "Feed Formulation *",
+                                label = stringResource(R.string.feeding_formulation_label),
                                 options = state.formulations,
                                 selected = activeForm,
                                 optionLabel = { "${it.name} (${it.targetStage})" },
                                 onSelected = { feedFormulation = it }
                             )
                             GfmDropdownSelector(
-                                label = "Source Stock Lot *",
+                                label = stringResource(R.string.feeding_source_lot_label),
                                 options = state.lotBalances,
                                 selected = activeLot,
                                 optionLabel = {
@@ -853,7 +861,7 @@ fun InventoryScreen(
                             OutlinedTextField(
                                 value = feedQty,
                                 onValueChange = { feedQty = it },
-                                label = { Text("Quantity Fed *") },
+                                label = { Text(stringResource(R.string.feeding_quantity_fed_label)) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -864,21 +872,21 @@ fun InventoryScreen(
                                     viewModel.recordFeeding(activeForm.formulationId, activeLot.lotId, q) { err ->
                                         isSubmitting = false
                                         if (err != null) feedback = err to true else {
-                                            feedback = "Feeding observation saved. Inventory balance was not changed." to false
+                                            feedback = stringResource(R.string.feeding_observation_saved) to false
                                             feedQty = ""
                                         }
                                     }
                                 },
                                 enabled = !isSubmitting && (feedQty.toDoubleOrNull() ?: 0.0) > 0.0
-                            ) { Text("Record Feeding Observation") }
+                            ) { Text(stringResource(R.string.feeding_observation_record)) }
                         }
                     }
 
                     GfmCard {
-                        Text("Explicit Feed Stock Issue · Integer Ledger", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.feed_stock_issue_title), style = MaterialTheme.typography.titleMedium)
                         GfmBanner(
-                            title = "Separate confirmation required",
-                            message = "Saving a feeding observation does not change stock. Use this separate action only after feed has actually been issued. It posts an append-only STOCK_ISSUE movement to the integer ledger.",
+                            title = stringResource(R.string.feed_stock_issue_separate_title),
+                            message = stringResource(R.string.feed_stock_issue_separate_message),
                             tone = StatusTone.WARNING
                         )
                         val feedItems = state.v3Items.filter { it.categoryCode.equals("FEED", ignoreCase = true) }
@@ -888,20 +896,20 @@ fun InventoryScreen(
                         val chosenFeedLot = v3FeedLot?.takeIf { selected -> feedLots.any { it.lotId == selected.lotId } }
                             ?: feedLots.firstOrNull()
                         if (chosenFeedItem == null) {
-                            Text("Create an Integer Ledger item with category FEED first (Integer Ledger v3 tab).")
+                            Text(stringResource(R.string.feed_item_create_prerequisite))
                         } else {
                             GfmDropdownSelector(
-                                label = "Feed Item *",
+                                label = stringResource(R.string.feed_item_label),
                                 options = feedItems,
                                 selected = chosenFeedItem,
                                 optionLabel = { "${it.name} · ${it.baseUnitCode}" },
                                 onSelected = { v3FeedItem = it; v3FeedLot = null }
                             )
                             if (feedLots.isEmpty()) {
-                                Text("Create a lot for this feed item in Integer Ledger v3 before issuing stock.")
+                                Text(stringResource(R.string.feed_lot_create_prerequisite))
                             } else {
                                 GfmDropdownSelector(
-                                    label = "Feed Lot *",
+                                    label = stringResource(R.string.feed_lot_label),
                                     options = feedLots,
                                     selected = chosenFeedLot,
                                     optionLabel = { lot ->
@@ -914,27 +922,27 @@ fun InventoryScreen(
                                 )
                                 val selectedBalance = v3LotBalanceBase[chosenFeedLot?.lotId] ?: 0L
                                 val available = V3StockUnits.fromBaseUnits(selectedBalance, chosenFeedItem.unitScale)
-                                Text("Available: ${available.stripTrailingZeros().toPlainString()} ${chosenFeedItem.baseUnitCode}")
+                                Text(stringResource(R.string.feed_available_format, available.stripTrailingZeros().toPlainString(), chosenFeedItem.baseUnitCode))
                                 OutlinedTextField(
                                     value = v3FeedIssueQty,
                                     onValueChange = { v3FeedIssueQty = it },
-                                    label = { Text("Actual quantity issued * (${chosenFeedItem.baseUnitCode})") },
+                                    label = { Text(stringResource(R.string.feed_actual_quantity_issued_format, chosenFeedItem.baseUnitCode)) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 OutlinedTextField(
                                     value = v3FeedReference,
                                     onValueChange = { v3FeedReference = it },
-                                    label = { Text("Feeding reference / note *") },
+                                    label = { Text(stringResource(R.string.feed_reference_label)) },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Button(
                                     onClick = {
                                         val amount = v3FeedIssueQty.toBigDecimalOrNull()
                                         if (amount == null || amount.signum() <= 0) {
-                                            feedback = "Enter a positive feed issue quantity." to true
+                                            feedback = stringResource(R.string.feed_issue_quantity_positive_error) to true
                                         } else if (v3FeedReference.isBlank()) {
-                                            feedback = "Enter a feeding reference before issuing stock." to true
+                                            feedback = stringResource(R.string.feed_issue_reference_required_error) to true
                                         } else {
                                             isSubmitting = true
                                             viewModel.issueFeedConsumption(
@@ -946,7 +954,7 @@ fun InventoryScreen(
                                             ) { err ->
                                                 isSubmitting = false
                                                 if (err != null) feedback = err to true else {
-                                                    feedback = "Feed consumption posted to integer stock ledger." to false
+                                                    feedback = stringResource(R.string.feed_issue_posted) to false
                                                     v3FeedIssueQty = ""
                                                     v3FeedReference = ""
                                                     v3FeedIssueKey = UUID.randomUUID().toString()
@@ -957,19 +965,19 @@ fun InventoryScreen(
                                     enabled = !isSubmitting && chosenFeedLot != null &&
                                         (v3FeedIssueQty.toBigDecimalOrNull()?.signum() ?: 0) > 0 &&
                                         v3FeedReference.isNotBlank()
-                                ) { Text("Confirm Actual Feed Issue") }
+                                ) { Text(stringResource(R.string.feed_issue_confirm)) }
                             }
                         }
                     }
 
                     if (state.feedingRecords.isNotEmpty()) {
-                        Text("Feeding History (${state.feedingRecords.size})", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.feeding_history_count_format, state.feedingRecords.size), style = MaterialTheme.typography.titleMedium)
                         state.feedingRecords.forEach { fr ->
                             val f = formById[fr.formulationId]
                             val l = lotById[fr.lotId]
                             GfmCard {
-                                Text("${f?.name ?: fr.formulationId} Â· Qty ${fr.quantityFed}", style = MaterialTheme.typography.titleMedium)
-                                Text("Lot ${l?.lotCode ?: fr.lotId} Â· ${fr.fedAtUtc}", style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.feeding_history_quantity_format, f?.name ?: fr.formulationId, fr.quantityFed), style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.feeding_history_lot_format, l?.lotCode ?: fr.lotId, fr.fedAtUtc), style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                     }
