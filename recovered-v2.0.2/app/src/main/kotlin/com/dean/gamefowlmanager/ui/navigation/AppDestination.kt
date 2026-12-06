@@ -21,5 +21,6 @@ enum class AppDestination(
 object MoreSubRoute {
     const val HEALTH = "more/health"
     const val INVENTORY = "more/inventory"
+    const val FEEDING = "more/feeding"
     const val REPORTS = "more/reports"
 }
