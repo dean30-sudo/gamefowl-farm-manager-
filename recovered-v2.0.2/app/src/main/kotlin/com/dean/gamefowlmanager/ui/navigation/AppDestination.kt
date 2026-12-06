@@ -22,5 +22,6 @@ object MoreSubRoute {
     const val HEALTH = "more/health"
     const val INVENTORY = "more/inventory"
     const val FEEDING = "more/feeding"
+    const val SETTINGS = "more/settings"
     const val REPORTS = "more/reports"
 }
