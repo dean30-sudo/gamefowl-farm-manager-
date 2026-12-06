@@ -8,12 +8,14 @@
     <string name="action_back">Back</string>
     <string name="title_health">Health &amp; Vaccination</string>
     <string name="title_inventory">Feeding &amp; Inventory</string>
+    <string name="title_feeding">Feeding</string>
     <string name="title_reports">Read-only Reports</string>
     <string name="settings_title">Settings</string>
     <string name="settings_subtitle">One offline farm context · locally stored records</string>
     <string name="modules_title">Modules</string>
     <string name="module_health">Health &amp; Vaccination</string>
     <string name="module_inventory">Feeding &amp; Inventory</string>
+    <string name="module_feeding">Feeding</string>
     <string name="module_reports">Read-only Reports</string>
     <string name="appearance_title">Appearance</string>
     <string name="language_title">Language</string>
