@@ -1937,6 +1937,8 @@ class V3StockRepository @Inject constructor(
     }
 
     suspend fun reverseMovement(command: V3StockReversalCommand): V3StockReversalCaseEntity = db.withTransaction {
+        throw IllegalStateException("V3 stock reversal is disabled pending explicit product-owner approval of independent actor verification and re-authentication.")
+        @Suppress("UNREACHABLE_CODE")
         val idempotencyKey = command.idempotencyKey.trim()
         val reason = command.reason.trim()
         val evidenceUri = command.evidenceReference.trim()
