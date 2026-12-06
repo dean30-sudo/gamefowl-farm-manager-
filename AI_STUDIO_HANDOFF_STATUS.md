@@ -1,6 +1,6 @@
 # GFM AI Studio Handoff Status
 
-**Last updated:** 2026-12-05  
+**Last updated:** 2026-12-06  
 **Status:** <strong>READY FOR CONTROLLED AI STUDIO CONTINUATION — NOT RELEASE READY</strong>
 
 ## Objective
@@ -14,7 +14,7 @@ Continue the GFM Android app to a verified release candidate in Google AI Studio
 - Draft PR: https://github.com/dean30-sudo/gamefowl-farm-manager-/pull/3
 - Active Android project root: `recovered-v2.0.2/`
 - Code checkpoint with the feed idempotency fix and source guard: `29508f0c0a9799453e59cec44c731de69b494145`
-- Latest branch head immediately before this status update: `493d0af14b34fcd611783999add500a2207f601e`. This status-file commit advances the branch again; import the live branch head from GitHub and report its exact SHA.
+- Latest implementation checkpoint before this status update: `8b390c054ad6ea7ddcf57779da0c5f091f52c1a0`. This status-file commit advances the branch again; import the live branch head from GitHub and report its exact SHA.
 - PR #3 remains open, Draft and unmerged. Default branch is unchanged.
 
 **Important project-root distinction:** The repository-root `app/`, `core/`, `data/`, `domain/` and `feature/` directories are an earlier architecture scaffold. The active Android Gradle project is `recovered-v2.0.2/`. AI Studio must run Gradle from that directory and must not silently merge the scaffold into the app.
@@ -64,10 +64,20 @@ UI availability varies by account and rollout. If GitHub import is unavailable, 
 
 ## Release/security gates
 
-- **C-10:** Evidence-backed reversal code exists, but local account IDs do not prove distinct humans or independent re-authentication. Keep posting disabled until the owner-approved identity/credential/separation model is implemented at UI, repository and database layers.
+- **V3 stock reversal security gate (branch documentation labels this C-10):** New reversal posting is now fail-closed at UI, repository and SQLite trigger layers. Existing reversal history is preserved and remains readable. This is separate from the user-defined C10 multi-owner requirement, which the owner has marked complete. Re-enable V3 reversal only after explicit owner approval of independent actor enrollment, credential verification and re-authentication.
 - **Backup/Restore:** Not complete. Approved cryptographic library/KDF/parameters, passphrase-loss policy, staged validation, attachments, pre-restore snapshot, atomic activation, rollback and runtime tests remain outstanding.
-- **Product UX:** Verify separate Feeding and Settings routes, all approved workflows, Burmese/English parity, accessibility, error/empty/loading states and device screenshots.
+- **Product UX:** Dedicated Feeding and Settings routes are now implemented and reachable from Home/More navigation. English/Burmese labels were added for Feeding and the stock-reversal gate. Build/runtime, full resource parity, accessibility, error/empty/loading states and device screenshots remain unverified.
 - **Release:** Debug APK is not release-signed. No release key is to be generated or exposed; signing remains owner-controlled.
+
+## Implementation progress — 2026-12-06
+
+Changes committed to the development branch after the previous status snapshot:
+- Added a dedicated Feeding destination. Home quick launch and More module hub navigate to it; it opens the existing Inventory screen directly on tab index 2, preserving the distinction between feeding observations and explicit stock issue.
+- Split Settings from the More module hub into its own reachable `more/settings` route. Appearance, language, active operator and offline-data/security-gate settings are now presented on SettingsScreen.
+- Added English and Burmese resource labels for the new routes and the reversal security gate.
+- Disabled new V3 stock reversal posting at three layers: UI action, repository entry point and SQLite BEFORE INSERT trigger. Historical reversal records are not deleted or rewritten.
+- No Gradle build, unit/instrumentation test, emulator/runtime test or APK generation was run; the owner requested build/runtime testing later. These changes are source-updated but not yet build-verified.
+- Backup/Restore remains intentionally unavailable pending an approved encryption/KDF/library/parameter and passphrase-loss policy.
 
 ## AI Studio execution instruction
 
