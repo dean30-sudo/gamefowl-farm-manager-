@@ -920,12 +920,11 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideGfmDatabase(@ApplicationContext context: Context): GfmDatabase {
-        return Room.databaseBuilder(
-            context,
-            GfmDatabase::class.java,
-            "gfm_farm_offline.db"
-        )
+    fun provideGfmDatabase(@ApplicationContext context: Context): GfmDatabase =
+        buildDatabase(context, "gfm_farm_offline.db")
+
+    internal fun buildDatabase(context: Context, databaseName: String): GfmDatabase {
+        return Room.databaseBuilder(context, GfmDatabase::class.java, databaseName)
             .addMigrations(MIGRATION_1_2, GfmMigrations.MIGRATION_2_3, GfmMigrations.MIGRATION_3_4, GfmMigrations.MIGRATION_4_5)
             .openHelperFactory(ForeignKeyEnforcingOpenHelperFactory())
             .addCallback(object : RoomDatabase.Callback() {
