@@ -749,9 +749,9 @@ fun InventoryScreen(
                         tone = StatusTone.WARNING
                     )
                     GfmCard {
-                        Text("Legacy REAL Stock Reversal — Disabled", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.legacy_stock_reversal_disabled_title), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "The historical REAL-valued reversal path is read-only. New integer-ledger reversals are also disabled until the product owner approves independent actor enrollment, credential verification and re-authentication. Existing reversal history remains readable.",
+                            stringResource(R.string.legacy_stock_reversal_disabled_message),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1001,7 +1001,7 @@ fun InventoryScreen(
                     )
 
                     GfmCard {
-                        Text("C-10 · Evidence-backed stock reversal", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.stock_reversal_history_title), style = MaterialTheme.typography.titleMedium)
                         GfmBanner(
                             title = stringResource(com.dean.gamefowlmanager.R.string.stock_reversal_security_gate_title),
                             message = stringResource(com.dean.gamefowlmanager.R.string.stock_reversal_security_gate_message),
@@ -1013,7 +1013,7 @@ fun InventoryScreen(
                         )
                     }
                     if (state.v3ReversalCases.isNotEmpty()) {
-                        Text("C-10 Reversal Audit Trail", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.stock_reversal_audit_trail_title), style = MaterialTheme.typography.titleMedium)
                         state.v3ReversalCases.forEach { c ->
                             GfmCard {
                                 Text("Reversed ${c.reversedQuantityBaseUnits} base units · ${c.physicalCondition}",
