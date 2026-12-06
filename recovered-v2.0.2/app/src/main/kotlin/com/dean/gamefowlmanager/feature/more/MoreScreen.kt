@@ -62,6 +62,7 @@ fun MoreScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     onOpenHealth: () -> Unit,
     onOpenInventory: () -> Unit,
+    onOpenFeeding: () -> Unit,
     onOpenReports: () -> Unit,
     viewModel: MoreViewModel = hiltViewModel()
 ) {
@@ -78,6 +79,7 @@ fun MoreScreen(
             Text(stringResource(R.string.modules_title), style = MaterialTheme.typography.titleMedium)
             Button(onClick = onOpenHealth, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.module_health)) }
             Button(onClick = onOpenInventory, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.module_inventory)) }
+            Button(onClick = onOpenFeeding, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.module_feeding)) }
             Button(onClick = onOpenReports, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.module_reports)) }
         }
         GfmCard {
