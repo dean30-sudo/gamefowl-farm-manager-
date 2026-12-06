@@ -58,23 +58,17 @@ class MoreViewModel @Inject constructor(
 
 @Composable
 fun MoreScreen(
-    themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit,
     onOpenHealth: () -> Unit,
     onOpenInventory: () -> Unit,
     onOpenFeeding: () -> Unit,
     onOpenReports: () -> Unit,
-    viewModel: MoreViewModel = hiltViewModel()
+    onOpenSettings: () -> Unit
 ) {
-    val operatorState by viewModel.operatorState.collectAsStateWithLifecycle()
-    val staff = operatorState.staff
-    val selectedLocale = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifBlank { Locale.getDefault().language }
-    val isBurmese = selectedLocale.startsWith("my", ignoreCase = true)
-    var selected by remember(staff, operatorState.activePersonId) {
-        mutableStateOf(staff.find { it.personId == operatorState.activePersonId })
-    }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(GfmSpacing.lg), verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)) {
-        GfmSectionHeader(stringResource(R.string.settings_title), stringResource(R.string.settings_subtitle))
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(GfmSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)
+    ) {
+        GfmSectionHeader(stringResource(R.string.modules_title), stringResource(R.string.settings_subtitle))
         GfmCard {
             Text(stringResource(R.string.modules_title), style = MaterialTheme.typography.titleMedium)
             Button(onClick = onOpenHealth, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.module_health)) }
@@ -83,53 +77,10 @@ fun MoreScreen(
             Button(onClick = onOpenReports, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.module_reports)) }
         }
         GfmCard {
-            Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.sm)) {
-                ThemeMode.entries.forEach { mode ->
-                    val label = when (mode) {
-                        ThemeMode.SYSTEM -> stringResource(R.string.theme_system)
-                        ThemeMode.LIGHT -> stringResource(R.string.theme_light)
-                        ThemeMode.DARK -> stringResource(R.string.theme_dark)
-                    }
-                    FilterChip(themeMode == mode, { onThemeModeChange(mode) }, label = { Text(label) })
-                }
+            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleMedium)
+            Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.settings_title))
             }
-        }
-        GfmCard {
-            Text(stringResource(R.string.language_title), style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.sm)) {
-                FilterChip(selected = !isBurmese, onClick = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en")) }, label = { Text(stringResource(R.string.language_english)) })
-                FilterChip(selected = isBurmese, onClick = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("my")) }, label = { Text(stringResource(R.string.language_burmese)) })
-            }
-        }
-        GfmCard {
-            Text(stringResource(R.string.local_operator_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.local_operator_limitation), style = MaterialTheme.typography.bodySmall)
-            if (operatorState.activePersonId == null) {
-                GfmStatusText(
-                    stringResource(R.string.no_active_operator),
-                    StatusTone.WARNING
-                )
-            }
-            if (staff.any { it.isActive == 1 }) {
-                GfmDropdownSelector(
-                    label = stringResource(R.string.active_operator),
-                    options = staff.filter { it.isActive == 1 },
-                    selected = selected?.takeIf { it.isActive == 1 },
-                    optionLabel = { "${it.fullName} · ${it.role}" },
-                    onSelected = { operator ->
-                        selected = operator
-                        viewModel.selectOperator(operator.personId)
-                    }
-                )
-            } else {
-                GfmStatusText(stringResource(R.string.no_active_staff), StatusTone.WARNING)
-            }
-        }
-        GfmCard {
-            Text(stringResource(R.string.offline_data_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.offline_data_description), style = MaterialTheme.typography.bodyMedium)
-            GfmStatusText(stringResource(R.string.backup_restore_gate), StatusTone.WARNING)
         }
     }
 }
