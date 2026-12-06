@@ -24,9 +24,7 @@ class GfmDatabaseMigrationInstrumentedTest {
     @Test
     fun farmOwnerAndBirdDataEntryPersistsAfterDatabaseReopen() = runBlocking {
         val name = "gfm_persistence_${UUID.randomUUID()}.db"
-        fun openDatabase() = Room.databaseBuilder(context, GfmDatabase::class.java, name)
-            .openHelperFactory(ForeignKeyEnforcingOpenHelperFactory())
-            .build()
+        fun openDatabase() = DatabaseModule.buildDatabase(context, name)
 
         val firstOpen = openDatabase()
         try {
@@ -61,7 +59,7 @@ class GfmDatabaseMigrationInstrumentedTest {
     @Test
     fun freshRoomDatabaseCreatesV5Scope() {
         val name = "gfm_fresh_${UUID.randomUUID()}.db"
-        val database = Room.databaseBuilder(context, GfmDatabase::class.java, name).build()
+        val database = DatabaseModule.buildDatabase(context, name)
         try {
             val sql = database.openHelper.writableDatabase
             val objects = sql.query(
@@ -95,7 +93,7 @@ class GfmDatabaseMigrationInstrumentedTest {
     @Test
     fun freshRoomDatabaseBlocksNewV3StockReversalPostsAtDatabaseLayer() {
         val name = "gfm_reversal_gate_${UUID.randomUUID()}.db"
-        val database = Room.databaseBuilder(context, GfmDatabase::class.java, name).build()
+        val database = DatabaseModule.buildDatabase(context, name)
         try {
             val sql = database.openHelper.writableDatabase
             val failure = runCatching {
