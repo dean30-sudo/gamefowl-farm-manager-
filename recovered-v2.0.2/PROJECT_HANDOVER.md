@@ -42,7 +42,8 @@ Only `app/schemas/.../2.json` is currently tracked under this source tree. Gener
 - Feeding now has a dedicated `more/feeding` route, Home quick-launch action and More-screen entry; it opens Inventory on the Feed Rations tab (index 2).
 - Settings now has a dedicated `more/settings` route and screen, separated from the More module hub.
 - New V3 reversal posting is fail-closed at UI, repository and SQLite layers; existing reversal records are preserved.
-- Build/runtime tests have deliberately not been run yet, per owner instruction. Source changes must be compile- and runtime-verified later.
+- Added an instrumentation test for the fresh-database SQLite reversal gate and made test databases use the same Room factory callbacks as production. Added static source guards for route reachability and the fail-closed gate.
+- Build/runtime tests have deliberately not been run yet, per owner instruction. The new instrumentation and source guards are authored but unexecuted; source changes must be compile- and runtime-verified later.
 
 ## Required next steps
 
