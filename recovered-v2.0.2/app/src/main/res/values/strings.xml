@@ -13,6 +13,7 @@
     <string name="settings_title">Settings</string>
     <string name="settings_subtitle">One offline farm context · locally stored records</string>
     <string name="modules_title">Modules</string>
+    <string name="modules_subtitle">Open a farm workspace module</string>
     <string name="module_health">Health &amp; Vaccination</string>
     <string name="module_inventory">Feeding &amp; Inventory</string>
     <string name="module_feeding">Feeding</string>
