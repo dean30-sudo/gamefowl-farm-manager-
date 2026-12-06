@@ -768,6 +768,13 @@ object V3StockSchemaContract {
         if (hasReversalTable) {
             val c10Statements = listOf(
                 """
+                CREATE TRIGGER IF NOT EXISTS trg_v3_stock_reversal_cases_security_gate
+                BEFORE INSERT ON v3_stock_reversal_cases
+                BEGIN
+                    SELECT RAISE(ABORT, 'V3 stock reversal is disabled pending product-owner security approval');
+                END;
+                """.trimIndent(),
+                """
                 CREATE TRIGGER IF NOT EXISTS trg_v3_stock_reversal_cases_validate
                 BEFORE INSERT ON v3_stock_reversal_cases
                 BEGIN
