@@ -34,7 +34,7 @@ Only `app/schemas/.../2.json` is currently tracked under this source tree. Gener
 
 - V3 stock reversal (called C-10 in branch source documents) captures physical evidence, but three local account IDs do not prove three distinct people. New posting is now blocked at UI, repository and SQLite trigger layers pending explicit product-owner approval of independent actor enrollment, credential verification and re-authentication. Existing reversal history remains readable. This is separate from the user-defined C10 multi-owner requirement, which the owner has marked complete.
 - Backup/Restore is not complete. The encryption/KDF/library/parameters, lost-passphrase policy, staged validation, atomic activation and rollback require an approved design and runtime tests. Do not invent cryptographic settings.
-- Dedicated Feeding and Settings routes have now been implemented and are reachable from Home/More navigation. Burmese/English labels for the new routes and reversal gate were added. Full resource parity, accessibility, empty/loading/error states and device workflows remain to be verified.
+- Dedicated Feeding and Settings routes have now been implemented and are reachable from Home/More navigation. The Feeding workflow now has 35 paired Burmese/English resources for its labels, warnings, validation feedback and history. Full-app resource parity, accessibility, empty/loading/error states and device workflows remain to be verified.
 - Debug APK is not release-signed. Release signing remains under the owner's control.
 
 ## Implementation update — 2026-12-06
@@ -44,6 +44,21 @@ Only `app/schemas/.../2.json` is currently tracked under this source tree. Gener
 - New V3 reversal posting is fail-closed at UI, repository and SQLite layers; existing reversal records are preserved.
 - Added an instrumentation test for the fresh-database SQLite reversal gate and made test databases use the same Room factory callbacks as production. Added static source guards for route reachability and the fail-closed gate.
 - Build/runtime tests have deliberately not been run yet, per owner instruction. The new instrumentation and source guards are authored but unexecuted; source changes must be compile- and runtime-verified later.
+
+
+## Acceptance snapshot — 2026-12-06
+
+| Area | Status | Evidence boundary |
+|---|---|---|
+| Feeding navigation and Home quick launch | PARTIAL | Dedicated route opens Feed Rations tab; source wiring checked, build/runtime not run |
+| Dedicated Settings route | PARTIAL | Settings extracted from More hub and routed separately; runtime not run |
+| Feeding Burmese/English UI | PARTIAL | 35 paired resource keys added and statically matched; other screens and runtime rendering remain |
+| V3 stock reversal posting | BLOCKED | UI, repository and SQLite fail-closed gate added; owner identity/re-authentication approval still required |
+| Backup/Restore | BLOCKED | Remains unavailable pending approved cryptography/KDF/library and passphrase-loss policy |
+| Room migrations and schema snapshots | PARTIAL | Migration/test source exists; current-head migration execution and v3-v5 snapshots remain unverified |
+| Full v1→v5 populated migration | NOT RUN | Not yet executed on emulator/device |
+| Build, instrumentation, emulator/runtime, APK | NOT RUN | Deliberately deferred until the owner requests build/runtime testing |
+| C7 and user-defined C10 multi-owner support | COMPLETE (owner-confirmed) | Not reopened in this work; distinct from branch-doc V3 stock-reversal gate |
 
 ## Required next steps
 
