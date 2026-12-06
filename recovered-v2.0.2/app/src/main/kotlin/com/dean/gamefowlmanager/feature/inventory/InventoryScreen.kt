@@ -1,5 +1,10 @@
 package com.dean.gamefowlmanager.feature.inventory
 
+import android.content.Intent
+import android.net.Uri
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -8,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -17,6 +23,10 @@ import androidx.lifecycle.viewModelScope
 import com.dean.gamefowlmanager.data.local.*
 import com.dean.gamefowlmanager.data.repository.CoreRepository
 import com.dean.gamefowlmanager.data.repository.InventoryRepository
+import com.dean.gamefowlmanager.data.repository.V3StockRepository
+import com.dean.gamefowlmanager.data.repository.V3StockMovementCommand
+import com.dean.gamefowlmanager.data.repository.V3StockReversalCommand
+import com.dean.gamefowlmanager.data.repository.V3StockUnits
 import com.dean.gamefowlmanager.domain.policy.FarmRole
 import com.dean.gamefowlmanager.domain.policy.StockMovementType
 import com.dean.gamefowlmanager.ui.components.*
@@ -25,6 +35,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.security.MessageDigest
+import java.time.Instant
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
@@ -41,7 +54,11 @@ data class InventoryUiState(
     val movements: List<InventoryStockMovementEntity> = emptyList(),
     val reversals: List<StockReversalRequestEntity> = emptyList(),
     val formulations: List<FeedFormulationEntity> = emptyList(),
-    val feedingRecords: List<FeedingRecordEntity> = emptyList()
+    val feedingRecords: List<FeedingRecordEntity> = emptyList(),
+    val v3Items: List<V3InventoryItemEntity> = emptyList(),
+    val v3Lots: List<V3InventoryLotEntity> = emptyList(),
+    val v3Movements: List<V3StockMovementEntity> = emptyList(),
+    val v3ReversalCases: List<V3StockReversalCaseEntity> = emptyList()
 )
 
 @HiltViewModel
@@ -49,7 +66,8 @@ data class InventoryUiState(
 class InventoryViewModel @Inject constructor(
     private val sessionManager: FarmSessionManager,
     private val coreRepository: CoreRepository,
-    private val inventoryRepository: InventoryRepository
+    private val inventoryRepository: InventoryRepository,
+    private val v3StockRepository: V3StockRepository
 ) : ViewModel() {
 
     private val resolvedSession = combine(
@@ -61,9 +79,7 @@ class InventoryViewModel @Inject constructor(
     }.flatMapLatest { (farmId, personId) ->
         if (farmId == null) flowOf(null to null)
         else coreRepository.observeStaffMembers(farmId).map { staff ->
-            farmId to (staff.find { it.personId == personId && it.isActive == 1 }?.personId
-                ?: staff.firstOrNull { it.isActive == 1 }?.personId
-            )
+            farmId to staff.find { it.personId == personId && it.isActive == 1 }?.personId
         }
     }
 
@@ -87,7 +103,25 @@ class InventoryViewModel @Inject constructor(
                 inventoryRepository.observeFeedingRecords(farmId)
             ) { formulations, feedings -> formulations to feedings }
 
-            combine(f1, f2, f3) { (staff, cats, balances), (lots, movs, revs), (formulations, feedings) ->
+            val f4 = combine(
+                v3StockRepository.observeItems(farmId),
+                v3StockRepository.observeLots(farmId),
+                v3StockRepository.observeMovements(farmId),
+                v3StockRepository.observeReversalCases(farmId)
+            ) { items, lots, movements, reversalCases -> listOf(items, lots, movements, reversalCases) }
+
+            combine(f1, f2, f3, f4) { a, b, c3, d ->
+                val (staff, cats, balances) = a
+                val (lots, movs, revs) = b
+                val (formulations, feedings) = c3
+                @Suppress("UNCHECKED_CAST")
+                val v3Items = d[0] as List<V3InventoryItemEntity>
+                @Suppress("UNCHECKED_CAST")
+                val v3Lots = d[1] as List<V3InventoryLotEntity>
+                @Suppress("UNCHECKED_CAST")
+                val v3Movements = d[2] as List<V3StockMovementEntity>
+                @Suppress("UNCHECKED_CAST")
+                val v3ReversalCases = d[3] as List<V3StockReversalCaseEntity>
                 InventoryUiState(
                     isLoading = false,
                     hasFarm = true,
@@ -100,7 +134,11 @@ class InventoryViewModel @Inject constructor(
                     movements = movs,
                     reversals = revs,
                     formulations = formulations,
-                    feedingRecords = feedings
+                    feedingRecords = feedings,
+                    v3Items = v3Items,
+                    v3Lots = v3Lots,
+                    v3Movements = v3Movements,
+                    v3ReversalCases = v3ReversalCases
                 )
             }
         }
@@ -117,29 +155,17 @@ class InventoryViewModel @Inject constructor(
         }
     }
 
+    @Deprecated("Legacy REAL stock writes are disabled; use the v3 integer ledger.")
     fun createItem(categoryId: String, sku: String, name: String, unit: String, threshold: Double, onResult: (String?) -> Unit) {
-        val state = uiState.value
-        val farmId = state.farmId ?: return onResult("No active farm")
-        val actorId = state.activePersonId ?: return onResult("No active operator")
-        viewModelScope.launch {
-            runCatching { inventoryRepository.createItem(farmId, categoryId, sku, name, unit, threshold, actorId) }
-                .onSuccess { onResult(null) }
-                .onFailure { onResult(it.message ?: "Failed to create item") }
-        }
+        onResult("Legacy REAL stock writes are read-only. Use the Integer Ledger v3 tab.")
     }
 
+    @Deprecated("Legacy REAL stock writes are disabled; use the v3 integer ledger.")
     fun receiveLot(itemId: String, lotCode: String, expiryUtc: String?, qty: Double, note: String, onResult: (String?) -> Unit) {
-        val state = uiState.value
-        val farmId = state.farmId ?: return onResult("No active farm")
-        val actorId = state.activePersonId ?: return onResult("No active operator")
-        viewModelScope.launch {
-            runCatching {
-                inventoryRepository.receiveLotAndStock(farmId, itemId, lotCode, expiryUtc, qty, actorId, note = note)
-            }.onSuccess { onResult(null) }
-                .onFailure { onResult(it.message ?: "Failed to receive stock lot") }
-        }
+        onResult("Legacy REAL stock writes are read-only. Create lots in the Integer Ledger v3 tab.")
     }
 
+    @Deprecated("Legacy REAL stock writes are disabled; use the v3 integer ledger.")
     fun recordMovement(
         lotId: String,
         type: StockMovementType,
@@ -149,24 +175,7 @@ class InventoryViewModel @Inject constructor(
         idempotencyKey: String? = null,
         onResult: (String?) -> Unit
     ) {
-        val state = uiState.value
-        val farmId = state.farmId ?: return onResult("No active farm")
-        val actorId = state.activePersonId ?: return onResult("No active operator")
-        viewModelScope.launch {
-            runCatching {
-                inventoryRepository.recordStockMovement(
-                    farmId = farmId,
-                    lotId = lotId,
-                    movementType = type,
-                    absoluteQuantity = qty,
-                    actorPersonId = actorId,
-                    referenceId = referenceId,
-                    note = note,
-                    idempotencyKey = idempotencyKey
-                )
-            }.onSuccess { onResult(null) }
-                .onFailure { onResult(it.message ?: "Stock movement rejected") }
-        }
+        onResult("Legacy REAL stock writes are read-only. Record movements in the Integer Ledger v3 tab.")
     }
 
     fun reverseVaccination(
@@ -192,6 +201,128 @@ class InventoryViewModel @Inject constructor(
                 )
             }.onSuccess { onResult(null) }
                 .onFailure { onResult(it.message ?: "C-10 reversal rejected") }
+        }
+    }
+
+
+
+    fun reverseV3Movement(
+        originalMovementId: String, reversedQuantity: String, physicalCount: String,
+        physicalCondition: String, inspectionMethod: String, inspectedAtUtc: String, evidenceReference: String,
+        evidenceSha256: String, evidenceMimeType: String, approverPersonId: String, verifierPersonId: String,
+        reason: String, idempotencyKey: String, onResult: (String?) -> Unit
+    ) {
+        val state = uiState.value
+        val farmId = state.farmId ?: return onResult("No active farm")
+        val actorId = state.activePersonId ?: return onResult("No active operator")
+        val quantity = runCatching { BigDecimal(reversedQuantity.trim()) }.getOrElse {
+            return onResult("Enter a valid reversal quantity")
+        }
+        val count = runCatching { BigDecimal(physicalCount.trim()) }.getOrElse {
+            return onResult("Enter a valid physical count")
+        }
+        viewModelScope.launch {
+            runCatching {
+                v3StockRepository.reverseMovement(
+                    V3StockReversalCommand(
+                        farmId = farmId, originalMovementId = originalMovementId,
+                        reversedQuantity = quantity, physicalCount = count,
+                        physicalCondition = physicalCondition, inspectionMethod = inspectionMethod,
+                        inspectedAtUtc = inspectedAtUtc, evidenceReference = evidenceReference,
+                        evidenceSha256 = evidenceSha256, evidenceMimeType = evidenceMimeType, actorPersonId = actorId,
+                        approverPersonId = approverPersonId, verifierPersonId = verifierPersonId,
+                        reason = reason, idempotencyKey = idempotencyKey
+                    )
+                )
+            }.onSuccess { onResult(null) }
+                .onFailure { onResult(it.message ?: "C-10 reversal rejected") }
+        }
+    }
+
+    fun createV3Item(
+        name: String, categoryCode: String, unitCode: String, unitScale: Long,
+        onResult: (String?) -> Unit
+    ) {
+        val state = uiState.value
+        val farmId = state.farmId ?: return onResult("No active farm")
+        val actorId = state.activePersonId ?: return onResult("No active operator")
+        viewModelScope.launch {
+            runCatching {
+                v3StockRepository.createItem(farmId, actorId, name, categoryCode, unitCode, unitScale)
+            }.onSuccess { onResult(null) }
+                .onFailure { onResult(it.message ?: "Failed to create integer-ledger item") }
+        }
+    }
+
+    fun createV3Lot(
+        itemId: String, lotCode: String, expiryDate: String?, qualityState: String,
+        onResult: (String?) -> Unit
+    ) {
+        val state = uiState.value
+        val farmId = state.farmId ?: return onResult("No active farm")
+        val actorId = state.activePersonId ?: return onResult("No active operator")
+        viewModelScope.launch {
+            runCatching {
+                v3StockRepository.createLot(farmId, actorId, itemId, lotCode, expiryDate, qualityState)
+            }.onSuccess { onResult(null) }
+                .onFailure { onResult(it.message ?: "Failed to create integer-ledger lot") }
+        }
+    }
+
+    fun recordV3Movement(
+        itemId: String, lotId: String?, movementType: String, quantity: String,
+        sourceId: String, idempotencyKey: String, onResult: (String?) -> Unit
+    ) {
+        val state = uiState.value
+        val farmId = state.farmId ?: return onResult("No active farm")
+        val actorId = state.activePersonId ?: return onResult("No active operator")
+        val amount = runCatching { BigDecimal(quantity.trim()) }.getOrElse {
+            return onResult("Enter a valid decimal quantity")
+        }
+        viewModelScope.launch {
+            runCatching {
+                v3StockRepository.recordMovement(
+                    V3StockMovementCommand(
+                        farmId = farmId,
+                        itemId = itemId,
+                        lotId = lotId,
+                        movementType = movementType,
+                        quantity = amount,
+                        occurredAtUtc = Instant.now().toString(),
+                        recordedByPersonId = actorId,
+                        sourceType = "MANUAL",
+                        sourceId = sourceId.ifBlank { idempotencyKey },
+                        idempotencyKey = idempotencyKey
+                    )
+                )
+            }.onSuccess { onResult(null) }
+                .onFailure { onResult(it.message ?: "Integer-ledger movement rejected") }
+        }
+    }
+
+    fun issueFeedConsumption(
+        itemId: String, lotId: String, quantity: String, reference: String,
+        idempotencyKey: String, onResult: (String?) -> Unit
+    ) {
+        val state = uiState.value
+        val farmId = state.farmId ?: return onResult("No active farm")
+        val actorId = state.activePersonId ?: return onResult("No active operator")
+        val amount = runCatching { BigDecimal(quantity.trim()) }.getOrElse {
+            return onResult("Enter a valid feed quantity")
+        }
+        viewModelScope.launch {
+            runCatching {
+                v3StockRepository.issueFeedConsumption(
+                    farmId = farmId,
+                    itemId = itemId,
+                    lotId = lotId,
+                    quantity = amount,
+                    actorPersonId = actorId,
+                    feedingReference = reference,
+                    idempotencyKey = idempotencyKey
+                )
+            }.onSuccess { onResult(null) }
+                .onFailure { onResult(it.message ?: "Feed stock issue rejected") }
         }
     }
 
@@ -221,10 +352,11 @@ class InventoryViewModel @Inject constructor(
 @Composable
 fun InventoryScreen(
     onNavigateHome: () -> Unit,
+    initialTab: Int = 0,
     viewModel: InventoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var activeTab by remember { mutableIntStateOf(0) }
+    var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
     var feedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
     // Tab 0: Catalog & Lots
@@ -266,8 +398,76 @@ fun InventoryScreen(
     var feedFormulation by remember { mutableStateOf<FeedFormulationEntity?>(null) }
     var feedLot by remember { mutableStateOf<LotBalanceProjection?>(null) }
     var feedQty by remember { mutableStateOf("") }
+    var v3FeedItem by remember { mutableStateOf<V3InventoryItemEntity?>(null) }
+    var v3FeedLot by remember { mutableStateOf<V3InventoryLotEntity?>(null) }
+    var v3FeedIssueQty by remember { mutableStateOf("") }
+    var v3FeedReference by remember { mutableStateOf("") }
+    var v3FeedIssueKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
     var isSubmitting by remember { mutableStateOf(false) }
     var movIdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
+
+    // v3 integer-base-unit stock ledger
+    var showV3Forms by remember { mutableStateOf(true) }
+    var v3ItemName by remember { mutableStateOf("") }
+    var v3CategoryCode by remember { mutableStateOf("FEED") }
+    var v3UnitCode by remember { mutableStateOf("GRAM") }
+    var v3UnitScale by remember { mutableStateOf("1000") }
+    var v3SelectedItem by remember { mutableStateOf<V3InventoryItemEntity?>(null) }
+    var v3LotCode by remember { mutableStateOf("") }
+    var v3ExpiryDate by remember { mutableStateOf("") }
+    var v3QualityState by remember { mutableStateOf("USABLE") }
+    var v3SelectedLot by remember { mutableStateOf<V3InventoryLotEntity?>(null) }
+    var v3MovementType by remember { mutableStateOf("GOODS_RECEIPT") }
+    var v3MovementQty by remember { mutableStateOf("") }
+    var v3MovementSourceId by remember { mutableStateOf("") }
+    var v3IdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
+
+    var c10OriginalMovement by remember { mutableStateOf<V3StockMovementEntity?>(null) }
+    var c10Quantity by remember { mutableStateOf("") }
+    var c10PhysicalCount by remember { mutableStateOf("") }
+    var c10Condition by remember { mutableStateOf("USABLE") }
+    var c10InspectionMethod by remember { mutableStateOf("PHYSICAL_COUNT") }
+    var c10InspectedAtUtc by remember { mutableStateOf(Instant.now().toString()) }
+    var c10EvidenceReference by remember { mutableStateOf("") }
+    var c10EvidenceSha256 by remember { mutableStateOf("") }
+    var c10EvidenceMimeType by remember { mutableStateOf("") }
+    var c10Approver by remember { mutableStateOf<FarmStaffProjection?>(null) }
+    var c10Verifier by remember { mutableStateOf<FarmStaffProjection?>(null) }
+    var c10Reason by remember { mutableStateOf("") }
+    var c10IdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
+
+    val context = LocalContext.current
+    val c10EvidencePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val permissionGranted = runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }.isSuccess
+            if (!permissionGranted) {
+                feedback = "The selected evidence provider did not grant persistent read access." to true
+            } else runCatching {
+                val digest = MessageDigest.getInstance("SHA-256")
+                val input = context.contentResolver.openInputStream(uri)
+                    ?: error("Unable to open selected evidence file")
+                input.use { stream ->
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        digest.update(buffer, 0, count)
+                    }
+                }
+                digest.digest().joinToString("") { "%02x".format(it) }
+            }.onSuccess { hash ->
+                c10EvidenceReference = uri.toString()
+                c10EvidenceSha256 = hash
+                c10EvidenceMimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
+            }.onFailure { error ->
+                feedback = (error.message ?: "Could not read the evidence file") to true
+            }
+        }
+    }
 
     if (state.isLoading) {
         Column(modifier = Modifier.fillMaxSize().padding(GfmSpacing.lg)) {
@@ -290,6 +490,21 @@ fun InventoryScreen(
     val reversedOrigIds = remember(state.reversals) { state.reversals.map { it.originalMovementId }.toSet() }
     val lowStockCount = remember(state.itemBalances) { state.itemBalances.count { it.onHandQty <= it.reorderThreshold } }
 
+    val v3ItemBalanceBase = remember(state.v3Items, state.v3Movements) {
+        state.v3Items.associate { item ->
+            item.itemId to state.v3Movements
+                .filter { it.itemId == item.itemId }
+                .sumOf { it.quantityDeltaBaseUnits }
+        }
+    }
+    val v3LotBalanceBase = remember(state.v3Lots, state.v3Movements) {
+        state.v3Lots.associate { lot ->
+            lot.lotId to state.v3Movements
+                .filter { it.lotId == lot.lotId }
+                .sumOf { it.quantityDeltaBaseUnits }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -297,19 +512,19 @@ fun InventoryScreen(
         verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)
     ) {
         GfmSectionHeader(
-            title = "Inventory & Stock (C-10)",
-            subtitle = "Append-only stock ledger & 3-person separated vaccination reversals.",
+            title = "Inventory & Stock",
+            subtitle = "Legacy REAL records are read-only; new stock entries use the v3 integer-base-unit ledger.",
             action = {
-                if (activeTab == 0) {
-                    Button(onClick = { showCreateForms = !showCreateForms }) {
-                        Text(if (showCreateForms) "Close" else "+ Stock / Item")
+                if (activeTab == 3) {
+                    Button(onClick = { showV3Forms = !showV3Forms }) {
+                        Text(if (showV3Forms) "Hide Forms" else "+ Integer Stock")
                     }
                 }
             }
         )
 
         GfmSegmentTabs(
-            tabs = listOf("Stock & Lots", "Movements & C-10", "Feed Rations"),
+            tabs = listOf("Legacy Stock", "Legacy Movements", "Feed Rations", "Integer Ledger v3"),
             selectedIndex = activeTab,
             onSelect = { activeTab = it }
         )
@@ -521,88 +736,15 @@ fun InventoryScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)
                 ) {
+                    GfmBanner(
+                        title = "Legacy REAL movement ledger — read-only",
+                        message = "New stock movements must be recorded in the v3 Integer Ledger tab. Existing REAL-valued movements remain available below for historical review.",
+                        tone = StatusTone.WARNING
+                    )
                     GfmCard {
-                        Text("Record Stock Movement", style = MaterialTheme.typography.titleMedium)
-                        if (state.lotBalances.isEmpty()) {
-                            GfmBanner(
-                                title = "No Lots Available",
-                                message = "Receive a stock lot on the Stock & Lots tab before recording usage.",
-                                tone = StatusTone.WARNING
-                            )
-                        } else {
-                            val activeLot = movLot ?: state.lotBalances.first()
-                            val lotItem = itemById[activeLot.itemId]
-                            GfmDropdownSelector(
-                                label = "Inventory Lot *",
-                                options = state.lotBalances,
-                                selected = activeLot,
-                                optionLabel = {
-                                    val i = itemById[it.itemId]
-                                    "${it.lotCode} â ${i?.name ?: it.itemId} (${it.onHandQty} ${i?.unit ?: ""})"
-                                },
-                                onSelected = { movLot = it }
-                            )
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)
-                            ) {
-                                listOf(
-                                    StockMovementType.VACCINATION_USAGE,
-                                    StockMovementType.CONSUMPTION
-                                ).forEach { t ->
-                                    FilterChip(selected = movType == t, onClick = { movType = t }, label = { Text(t.name) })
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
-                                OutlinedTextField(
-                                    value = movQty,
-                                    onValueChange = { movQty = it },
-                                    label = { Text("Qty (${lotItem?.unit ?: "units"}) *") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = movRef,
-                                    onValueChange = { movRef = it },
-                                    label = { Text("Reference ID") },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            OutlinedTextField(
-                                value = movNote,
-                                onValueChange = { movNote = it },
-                                label = { Text("Movement Note") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Button(
-                                onClick = {
-                                    val qty = movQty.toDoubleOrNull() ?: 0.0
-                                    isSubmitting = true
-                                    viewModel.recordMovement(
-                                        lotId = activeLot.lotId,
-                                        type = movType,
-                                        qty = qty,
-                                        referenceId = movRef,
-                                        note = movNote,
-                                        idempotencyKey = movIdempotencyKey
-                                    ) { err ->
-                                        isSubmitting = false
-                                        if (err != null) feedback = err to true else {
-                                            feedback = "Recorded ${movType.name} ($qty)" to false
-                                            movQty = ""; movRef = ""; movNote = ""
-                                            movIdempotencyKey = UUID.randomUUID().toString()
-                                        }
-                                    }
-                                },
-                                enabled = !isSubmitting && (movQty.toDoubleOrNull() ?: 0.0) > 0.0
-                            ) { Text(if (isSubmitting) "Committing..." else "Commit Ledger Entry") }
-                        }
-                    }
-                    // C-10 reversal remains disabled until distinct human identities and durable physical verification can be enforced.
-                    GfmCard {
-                        Text("C-10 Stock Reversal — Disabled", style = MaterialTheme.typography.titleMedium)
+                        Text("Legacy REAL Stock Reversal — Disabled", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Stock reversals are disabled. Different staff IDs do not prove three different people, and this app cannot independently verify a physical check. No reversal movement can be recorded until a verifiable separation-of-duties process is implemented.",
+                            "The historical REAL-valued reversal path is read-only. New integer-ledger reversals are also disabled until the product owner approves independent actor enrollment, credential verification and re-authentication. Existing reversal history remains readable.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -644,13 +786,18 @@ fun InventoryScreen(
                 }
             }
 
-            else -> {
+            2 -> {
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)
                 ) {
+                    GfmBanner(
+                        title = "Feeding is observation-only",
+                        message = "No stock is deducted. This legacy feeding history still references REAL-valued legacy lots; linking observations to v3 integer lots remains a separate migration task.",
+                        tone = StatusTone.WARNING
+                    )
                     GfmCard {
                         Text("Create Feed Formulation", style = MaterialTheme.typography.titleMedium)
                         OutlinedTextField(value = formName, onValueChange = { formName = it }, label = { Text("Formulation Name *") }, modifier = Modifier.fillMaxWidth())
@@ -727,6 +874,94 @@ fun InventoryScreen(
                         }
                     }
 
+                    GfmCard {
+                        Text("Explicit Feed Stock Issue · Integer Ledger", style = MaterialTheme.typography.titleMedium)
+                        GfmBanner(
+                            title = "Separate confirmation required",
+                            message = "Saving a feeding observation does not change stock. Use this separate action only after feed has actually been issued. It posts an append-only STOCK_ISSUE movement to the integer ledger.",
+                            tone = StatusTone.WARNING
+                        )
+                        val feedItems = state.v3Items.filter { it.categoryCode.equals("FEED", ignoreCase = true) }
+                        val chosenFeedItem = v3FeedItem?.takeIf { selected -> feedItems.any { it.itemId == selected.itemId } }
+                            ?: feedItems.firstOrNull()
+                        val feedLots = chosenFeedItem?.let { item -> state.v3Lots.filter { it.itemId == item.itemId } }.orEmpty()
+                        val chosenFeedLot = v3FeedLot?.takeIf { selected -> feedLots.any { it.lotId == selected.lotId } }
+                            ?: feedLots.firstOrNull()
+                        if (chosenFeedItem == null) {
+                            Text("Create an Integer Ledger item with category FEED first (Integer Ledger v3 tab).")
+                        } else {
+                            GfmDropdownSelector(
+                                label = "Feed Item *",
+                                options = feedItems,
+                                selected = chosenFeedItem,
+                                optionLabel = { "${it.name} · ${it.baseUnitCode}" },
+                                onSelected = { v3FeedItem = it; v3FeedLot = null }
+                            )
+                            if (feedLots.isEmpty()) {
+                                Text("Create a lot for this feed item in Integer Ledger v3 before issuing stock.")
+                            } else {
+                                GfmDropdownSelector(
+                                    label = "Feed Lot *",
+                                    options = feedLots,
+                                    selected = chosenFeedLot,
+                                    optionLabel = { lot ->
+                                        val balance = v3LotBalanceBase[lot.lotId] ?: 0L
+                                        val item = feedItems.first { it.itemId == lot.itemId }
+                                        val quantity = V3StockUnits.fromBaseUnits(balance, item.unitScale).stripTrailingZeros().toPlainString()
+                                        "${lot.lotCode} · ${quantity} ${item.baseUnitCode} · ${lot.qualityState}"
+                                    },
+                                    onSelected = { v3FeedLot = it }
+                                )
+                                val selectedBalance = v3LotBalanceBase[chosenFeedLot?.lotId] ?: 0L
+                                val available = V3StockUnits.fromBaseUnits(selectedBalance, chosenFeedItem.unitScale)
+                                Text("Available: ${available.stripTrailingZeros().toPlainString()} ${chosenFeedItem.baseUnitCode}")
+                                OutlinedTextField(
+                                    value = v3FeedIssueQty,
+                                    onValueChange = { v3FeedIssueQty = it },
+                                    label = { Text("Actual quantity issued * (${chosenFeedItem.baseUnitCode})") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = v3FeedReference,
+                                    onValueChange = { v3FeedReference = it },
+                                    label = { Text("Feeding reference / note *") },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(
+                                    onClick = {
+                                        val amount = v3FeedIssueQty.toBigDecimalOrNull()
+                                        if (amount == null || amount.signum() <= 0) {
+                                            feedback = "Enter a positive feed issue quantity." to true
+                                        } else if (v3FeedReference.isBlank()) {
+                                            feedback = "Enter a feeding reference before issuing stock." to true
+                                        } else {
+                                            isSubmitting = true
+                                            viewModel.issueFeedConsumption(
+                                                chosenFeedItem.itemId,
+                                                requireNotNull(chosenFeedLot).lotId,
+                                                v3FeedIssueQty,
+                                                v3FeedReference,
+                                                v3FeedIssueKey
+                                            ) { err ->
+                                                isSubmitting = false
+                                                if (err != null) feedback = err to true else {
+                                                    feedback = "Feed consumption posted to integer stock ledger." to false
+                                                    v3FeedIssueQty = ""
+                                                    v3FeedReference = ""
+                                                    v3FeedIssueKey = UUID.randomUUID().toString()
+                                                }
+                                            }
+                                        }
+                                    },
+                                    enabled = !isSubmitting && chosenFeedLot != null &&
+                                        (v3FeedIssueQty.toBigDecimalOrNull()?.signum() ?: 0) > 0 &&
+                                        v3FeedReference.isNotBlank()
+                                ) { Text("Confirm Actual Feed Issue") }
+                            }
+                        }
+                    }
+
                     if (state.feedingRecords.isNotEmpty()) {
                         Text("Feeding History (${state.feedingRecords.size})", style = MaterialTheme.typography.titleMedium)
                         state.feedingRecords.forEach { fr ->
@@ -736,6 +971,312 @@ fun InventoryScreen(
                                 Text("${f?.name ?: fr.formulationId} Â· Qty ${fr.quantityFed}", style = MaterialTheme.typography.titleMedium)
                                 Text("Lot ${l?.lotCode ?: fr.lotId} Â· ${fr.fedAtUtc}", style = MaterialTheme.typography.bodyMedium)
                             }
+                        }
+                    }
+                }
+            }
+
+            3 -> {
+                Column(
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(GfmSpacing.md)
+                ) {
+                    GfmBanner(
+                        title = "Canonical integer-base-unit ledger",
+                        message = "New stock entries use signed 64-bit integer base units. Legacy REAL stock is historical and read-only. New V3 stock reversals are disabled pending explicit product-owner security approval; existing reversal history remains readable.",
+                        tone = StatusTone.NOMINAL
+                    )
+
+                    GfmCard {
+                        Text("C-10 · Evidence-backed stock reversal", style = MaterialTheme.typography.titleMedium)
+                        GfmBanner(
+                            title = stringResource(com.dean.gamefowlmanager.R.string.stock_reversal_security_gate_title),
+                            message = stringResource(com.dean.gamefowlmanager.R.string.stock_reversal_security_gate_message),
+                            tone = StatusTone.WARNING
+                        )
+                        val eligibleOriginals = state.v3Movements.filter {
+                            it.quantityDeltaBaseUnits < 0L &&
+                                it.movementType in setOf("STOCK_ISSUE", "VACCINATION_USAGE", "ADJUSTMENT_OUT") &&
+                                it.lotId != null
+                        }
+                        if (eligibleOriginals.isEmpty()) {
+                            Text("No eligible lot-linked outbound integer-ledger movement is available to reverse.")
+                        } else {
+                            val chosenOriginal = c10OriginalMovement?.takeIf { selected ->
+                                eligibleOriginals.any { it.movementId == selected.movementId }
+                            } ?: eligibleOriginals.first()
+                            GfmDropdownSelector(
+                                label = "Original outbound movement *", options = eligibleOriginals,
+                                selected = chosenOriginal,
+                                optionLabel = { m ->
+                                    val item = state.v3Items.firstOrNull { it.itemId == m.itemId }
+                                    val lot = state.v3Lots.firstOrNull { it.lotId == m.lotId }
+                                    "${m.movementType} · ${item?.name ?: m.itemId} · ${lot?.lotCode ?: m.lotId} · ${m.quantityDeltaBaseUnits}"
+                                },
+                                onSelected = { c10OriginalMovement = it }
+                            )
+                            val originalItem = state.v3Items.firstOrNull { it.itemId == chosenOriginal.itemId }
+                            Text("Original quantity: ${V3StockUnits.fromBaseUnits(-chosenOriginal.quantityDeltaBaseUnits, originalItem?.unitScale ?: 1L).stripTrailingZeros().toPlainString()} ${originalItem?.baseUnitCode ?: "base units"}",
+                                style = MaterialTheme.typography.bodySmall)
+                            Text("All quantities below use ${originalItem?.baseUnitCode ?: "base units"}.", style = MaterialTheme.typography.bodySmall)
+                            OutlinedTextField(value = c10Quantity, onValueChange = { c10Quantity = it },
+                                label = { Text("Proposed reversal quantity *") }, modifier = Modifier.fillMaxWidth(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                            OutlinedTextField(value = c10PhysicalCount, onValueChange = { c10PhysicalCount = it },
+                                label = { Text("Physical count after inspection *") },
+                                supportingText = { Text("Must reconcile exactly: current ledger lot balance + reversal quantity.") },
+                                modifier = Modifier.fillMaxWidth(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                            OutlinedTextField(value = c10InspectedAtUtc, onValueChange = { c10InspectedAtUtc = it },
+                                label = { Text("Physical inspection time (ISO-8601 UTC) *") },
+                                modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
+                                listOf("USABLE", "DAMAGED", "QUARANTINED", "EXPIRED").forEach { condition ->
+                                    FilterChip(selected = c10Condition == condition,
+                                        onClick = { c10Condition = condition }, label = { Text(condition) })
+                                }
+                            }
+                            Text(
+                                "Returned stock must match the original lot quality; if the lot expiry date is before inspection, select EXPIRED. Different conditions must not be mixed in one lot.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
+                                listOf("PHYSICAL_COUNT", "WEIGH_SCALE", "SEALED_PACKAGE_COUNT", "OTHER").forEach { method ->
+                                    FilterChip(selected = c10InspectionMethod == method,
+                                        onClick = { c10InspectionMethod = method }, label = { Text(method) })
+                                }
+                            }
+                            val approvers = state.staff.filter {
+                                it.isActive == 1 && it.personId != state.activePersonId &&
+                                    it.role in setOf(FarmRole.FARM_OWNER.name, FarmRole.MANAGER.name)
+                            }
+                            val selectedApproverId = c10Approver?.takeIf { selected -> approvers.any { it.personId == selected.personId } }?.personId
+                            val verifiers = state.staff.filter {
+                                it.isActive == 1 && it.personId != state.activePersonId &&
+                                    it.personId != selectedApproverId
+                            }
+                            if (approvers.isNotEmpty()) {
+                                val selectedApprover = c10Approver?.takeIf { a -> approvers.any { it.personId == a.personId } }
+                                GfmDropdownSelector(label = "Independent Owner / Manager approver *",
+                                    options = approvers, selected = selectedApprover,
+                                    optionLabel = { "${it.fullName} · ${it.role}" },
+                                    onSelected = { c10Approver = it })
+                            } else Text("No separate active FARM_OWNER or MANAGER account is available.")
+                            if (verifiers.isNotEmpty()) {
+                                val selectedVerifier = c10Verifier?.takeIf { v -> verifiers.any { it.personId == v.personId } }
+                                GfmDropdownSelector(label = "Third-person physical verifier *",
+                                    options = verifiers, selected = selectedVerifier,
+                                    optionLabel = { "${it.fullName} · ${it.role}" },
+                                    onSelected = { c10Verifier = it })
+                            } else Text("No third active member account is available.")
+                            Button(onClick = { c10EvidencePicker.launch(arrayOf("*/*")) }) {
+                                Text(if (c10EvidenceReference.isBlank()) "Attach Physical Inspection Evidence" else "Replace Evidence File")
+                            }
+                            Text(if (c10EvidenceReference.isBlank()) "No evidence file attached" else "Attached: $c10EvidenceReference",
+                                style = MaterialTheme.typography.bodySmall)
+                            if (c10EvidenceSha256.isNotBlank()) {
+                                Text("SHA-256: $c10EvidenceSha256 · MIME: $c10EvidenceMimeType",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            OutlinedTextField(value = c10Reason, onValueChange = { c10Reason = it },
+                                label = { Text("Reason for reversal *") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                            Button(
+                                onClick = {
+                                    val approver = c10Approver?.takeIf { a -> approvers.any { it.personId == a.personId } }
+                                    val verifier = c10Verifier?.takeIf { v -> verifiers.any { it.personId == v.personId } }
+                                    if (approver == null || verifier == null || approver.personId == verifier.personId) {
+                                        feedback = "Choose three distinct active account identities." to true
+                                    } else {
+                                        isSubmitting = true
+                                        viewModel.reverseV3Movement(
+                                            chosenOriginal.movementId, c10Quantity, c10PhysicalCount,
+                                            c10Condition, c10InspectionMethod, c10InspectedAtUtc, c10EvidenceReference,
+                                            c10EvidenceSha256, c10EvidenceMimeType, approver.personId, verifier.personId,
+                                            c10Reason, c10IdempotencyKey
+                                        ) { err ->
+                                            isSubmitting = false
+                                            if (err != null) feedback = err to true else {
+                                                feedback = "C-10 reversal and physical reconciliation committed." to false
+                                                c10Quantity = ""
+                                                c10PhysicalCount = ""
+                                                c10EvidenceReference = ""
+                                                c10EvidenceSha256 = ""
+                                                c10EvidenceMimeType = ""
+                                                c10InspectedAtUtc = Instant.now().toString()
+                                                c10Reason = ""
+                                                c10IdempotencyKey = UUID.randomUUID().toString()
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = false
+                            ) { Text(stringResource(com.dean.gamefowlmanager.R.string.stock_reversal_disabled_action)) }
+                            Text("Existing reversal records remain readable. New reversal movements cannot be posted until the security approval gate is cleared.",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (state.v3ReversalCases.isNotEmpty()) {
+                        Text("C-10 Reversal Audit Trail", style = MaterialTheme.typography.titleMedium)
+                        state.v3ReversalCases.forEach { c ->
+                            GfmCard {
+                                Text("Reversed ${c.reversedQuantityBaseUnits} base units · ${c.physicalCondition}",
+                                    style = MaterialTheme.typography.titleSmall)
+                                Text("Physical count: ${c.physicalCountBaseUnits} base units · recorded ${c.createdAtUtc}",
+                                    style = MaterialTheme.typography.bodySmall)
+                                Text("Original: ${c.originalMovementId} · Inbound: ${c.inboundMovementId}",
+                                    style = MaterialTheme.typography.bodySmall)
+                                Text("Actor: ${c.actorPersonId} · Approver: ${c.approverPersonId} · Verifier: ${c.verifierPersonId}",
+                                    style = MaterialTheme.typography.bodySmall)
+                                Text("Inspection: ${c.inspectionMethod} at ${c.inspectedAtUtc}",
+                                    style = MaterialTheme.typography.bodySmall)
+                                Text("Evidence: ${c.evidenceReference} · ${c.evidenceMimeType}",
+                                    style = MaterialTheme.typography.bodySmall)
+                                Text("SHA-256: ${c.evidenceSha256}", style = MaterialTheme.typography.bodySmall)
+                                Text("Reason: ${c.reason}", style = MaterialTheme.typography.bodySmall)
+                                Button(onClick = {
+                                    val evidenceIntent = Intent(Intent.ACTION_VIEW)
+                                        .setDataAndType(Uri.parse(c.evidenceReference), c.evidenceMimeType)
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    runCatching { context.startActivity(Intent.createChooser(evidenceIntent, "Open C-10 evidence")) }
+                                        .onFailure { feedback = "Evidence cannot be opened on this device: ${it.message}" to true }
+                                }) { Text("Open evidence") }
+                            }
+                        }
+                    }
+
+                    if (showV3Forms) {
+                        GfmCard {
+                            Text("1. Create Integer-Ledger Item", style = MaterialTheme.typography.titleMedium)
+                            OutlinedTextField(value = v3ItemName, onValueChange = { v3ItemName = it },
+                                label = { Text("Item name *") }, modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
+                                OutlinedTextField(value = v3CategoryCode, onValueChange = { v3CategoryCode = it.uppercase() },
+                                    label = { Text("Category code *") }, modifier = Modifier.weight(1f))
+                                OutlinedTextField(value = v3UnitCode, onValueChange = { v3UnitCode = it.uppercase() },
+                                    label = { Text("Base unit code *") }, modifier = Modifier.weight(1f))
+                            }
+                            OutlinedTextField(value = v3UnitScale,
+                                onValueChange = { v3UnitScale = it.filter(Char::isDigit).take(18) },
+                                label = { Text("Integer precision scale *") },
+                                supportingText = { Text("Example: 1000 stores 0.001 base-unit precision. Quantities are entered in the declared base unit.") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth())
+                            Button(onClick = {
+                                val scale = v3UnitScale.toLongOrNull() ?: 0L
+                                viewModel.createV3Item(v3ItemName, v3CategoryCode, v3UnitCode, scale) { err ->
+                                    if (err != null) feedback = err to true else {
+                                        feedback = "Created integer-ledger item '${v3ItemName.trim()}'" to false
+                                        v3ItemName = ""
+                                    }
+                                }
+                            }, enabled = v3ItemName.isNotBlank() && v3CategoryCode.isNotBlank() &&
+                                v3UnitCode.isNotBlank() && (v3UnitScale.toLongOrNull() ?: 0L) > 0L
+                            ) { Text("Create Integer Item") }
+
+                            HorizontalDivider()
+                            Text("2. Create Stock Lot", style = MaterialTheme.typography.titleMedium)
+                            if (state.v3Items.isEmpty()) {
+                                Text("Create an integer-ledger item first.", style = MaterialTheme.typography.bodyMedium)
+                            } else {
+                                val chosenItem = v3SelectedItem?.takeIf { selected ->
+                                    state.v3Items.any { it.itemId == selected.itemId }
+                                } ?: state.v3Items.first()
+                                GfmDropdownSelector(label = "Integer-ledger item *", options = state.v3Items,
+                                    selected = chosenItem, optionLabel = { "${it.name} · ${it.baseUnitCode}" },
+                                    onSelected = { v3SelectedItem = it })
+                                OutlinedTextField(value = v3LotCode, onValueChange = { v3LotCode = it },
+                                    label = { Text("Lot code *") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = v3ExpiryDate, onValueChange = { v3ExpiryDate = it },
+                                    label = { Text("Expiry date (YYYY-MM-DD, optional)") }, modifier = Modifier.fillMaxWidth())
+                                Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
+                                    listOf("USABLE", "DAMAGED", "QUARANTINED", "EXPIRED").forEach { quality ->
+                                        FilterChip(selected = v3QualityState == quality,
+                                            onClick = { v3QualityState = quality }, label = { Text(quality) })
+                                    }
+                                }
+                                Button(onClick = {
+                                    viewModel.createV3Lot(chosenItem.itemId, v3LotCode, v3ExpiryDate.ifBlank { null }, v3QualityState) { err ->
+                                        if (err != null) feedback = err to true else {
+                                            feedback = "Created lot '${v3LotCode.trim()}'" to false
+                                            v3LotCode = ""
+                                        }
+                                    }
+                                }, enabled = v3LotCode.isNotBlank()) { Text("Create Integer Stock Lot") }
+                            }
+                        }
+                    }
+                    if (state.v3Lots.isNotEmpty()) {
+                        GfmCard {
+                            Text("3. Record Integer Stock Movement", style = MaterialTheme.typography.titleMedium)
+                            val chosenLot = v3SelectedLot?.takeIf { selected ->
+                                state.v3Lots.any { it.lotId == selected.lotId }
+                            } ?: state.v3Lots.first()
+                            GfmDropdownSelector(label = "Stock lot *", options = state.v3Lots,
+                                selected = chosenLot,
+                                optionLabel = { lot ->
+                                    val item = state.v3Items.firstOrNull { it.itemId == lot.itemId }
+                                    "${lot.lotCode} · ${item?.name ?: lot.itemId} · ${lot.qualityState}"
+                                },
+                                onSelected = { v3SelectedLot = it })
+                            Row(modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
+                                listOf("GOODS_RECEIPT", "STOCK_ISSUE", "VACCINATION_USAGE", "ADJUSTMENT_IN", "ADJUSTMENT_OUT").forEach { type ->
+                                    FilterChip(selected = v3MovementType == type, onClick = { v3MovementType = type },
+                                        label = { Text(type) })
+                                }
+                            }
+                            val chosenItem = state.v3Items.firstOrNull { it.itemId == chosenLot.itemId }
+                            OutlinedTextField(value = v3MovementQty, onValueChange = { v3MovementQty = it },
+                                label = { Text("Absolute quantity (${chosenItem?.baseUnitCode ?: "base units"}) *") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = v3MovementSourceId, onValueChange = { v3MovementSourceId = it },
+                                label = { Text("Source / reference ID") }, modifier = Modifier.fillMaxWidth())
+                            Text("Idempotency key: $v3IdempotencyKey", style = MaterialTheme.typography.bodySmall)
+                            Button(onClick = {
+                                isSubmitting = true
+                                viewModel.recordV3Movement(chosenLot.itemId, chosenLot.lotId, v3MovementType,
+                                    v3MovementQty, v3MovementSourceId, v3IdempotencyKey) { err ->
+                                    isSubmitting = false
+                                    if (err != null) feedback = err to true else {
+                                        feedback = "Integer stock movement committed" to false
+                                        v3MovementQty = ""
+                                        v3MovementSourceId = ""
+                                        v3IdempotencyKey = UUID.randomUUID().toString()
+                                    }
+                                }
+                            }, enabled = !isSubmitting && (v3MovementQty.toBigDecimalOrNull()?.signum() ?: 0) > 0
+                            ) { Text("Commit Integer Ledger Entry") }
+                        }
+                    } else {
+                        GfmEmptyState(title = "No Integer Stock Lots",
+                            message = "Create an integer-ledger item and stock lot above before recording a movement.")
+                    }
+                    Text("Integer-Ledger Balances", style = MaterialTheme.typography.titleMedium)
+                    state.v3Items.forEach { item ->
+                        val balance = v3ItemBalanceBase[item.itemId] ?: 0L
+                        GfmCard {
+                            Text(item.name, style = MaterialTheme.typography.titleMedium)
+                            Text("On hand: ${V3StockUnits.fromBaseUnits(balance, item.unitScale).stripTrailingZeros().toPlainString()} ${item.baseUnitCode} · scale ${item.unitScale}",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace))
+                            state.v3Lots.filter { it.itemId == item.itemId }.forEach { lot ->
+                                val lotBalance = v3LotBalanceBase[lot.lotId] ?: 0L
+                                Text("Lot ${lot.lotCode}: ${V3StockUnits.fromBaseUnits(lotBalance, item.unitScale).stripTrailingZeros().toPlainString()} ${item.baseUnitCode} · ${lot.qualityState}" +
+                                    (lot.expiryDate?.let { " · Exp $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    Text("Recent Integer Movements (${state.v3Movements.size})", style = MaterialTheme.typography.titleMedium)
+                    state.v3Movements.take(30).forEach { movement ->
+                        val item = state.v3Items.firstOrNull { it.itemId == movement.itemId }
+                        val qty = item?.let { V3StockUnits.fromBaseUnits(movement.quantityDeltaBaseUnits, it.unitScale)
+                            .stripTrailingZeros().toPlainString() } ?: movement.quantityDeltaBaseUnits.toString()
+                        GfmCard {
+                            Text("${movement.movementType} · ${item?.name ?: movement.itemId} · $qty ${item?.baseUnitCode ?: "base units"}",
+                                style = MaterialTheme.typography.titleSmall)
+                            Text("${movement.occurredAtUtc} · ${movement.sourceType}:${movement.sourceId} · by ${movement.recordedByPersonId}",
+                                style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

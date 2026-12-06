@@ -2,6 +2,12 @@ name: GFM recovered v2 safety verification
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - "feature/gfm-v3-room-migration-integration"
+    paths:
+      - "recovered-v2.0.2/**"
+      - ".github/workflows/gfm-v2-recovered-build.yml"
   pull_request:
     paths:
       - "recovered-v2.0.2/**"
@@ -26,6 +32,68 @@ jobs:
       - name: Run SQLite contract suite
         working-directory: recovered-v2.0.2
         run: python verification/sqlite_contract_test.py
+      - name: Run v3 migration contract suite
+        working-directory: recovered-v2.0.2
+        run: python verification/gfm_v3_migration_contract_test.py
+      - name: Run v3 overlay against full v2 schema
+        working-directory: recovered-v2.0.2
+        run: python verification/gfm_v3_full_schema_overlay_test.py
+      - name: Run v3 integer stock contract suite
+        working-directory: recovered-v2.0.2
+        run: python verification/gfm_v3_integer_stock_test.py
+
+  android-instrumentation:
+    needs: android-build
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+      - name: Run Room migration tests on Android emulator
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 1200
+          emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none"
+          disable-animations: true
+          script: |
+            adb wait-for-device
+            echo "Waiting for Android boot and Package Manager service..."
+            READY=0
+            for attempt in $(seq 1 120); do
+              BOOT_COMPLETED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+              PACKAGE_SERVICE="$(adb shell service check package 2>&1 || true)"
+              if [ "$BOOT_COMPLETED" = "1" ] && echo "$PACKAGE_SERVICE" | grep -q "found"; then
+                if adb shell cmd package list packages >/dev/null 2>&1; then
+                  READY=1
+                  echo "Android Package Manager is ready after $attempt checks."
+                  break
+                fi
+              fi
+              sleep 5
+            done
+            if [ "$READY" -ne 1 ]; then
+              echo "Android emulator failed readiness checks."
+              adb devices -l
+              adb shell getprop sys.boot_completed || true
+              adb shell service check package || true
+              adb logcat -d -t 1500 || true
+              exit 1
+            fi
+            cd recovered-v2.0.2
+            ./gradlew --no-daemon connectedDebugAndroidTest
 
   android-build:
     runs-on: ubuntu-latest
@@ -51,6 +119,10 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: GFM-v2.0.2-hardened-debug-apk
-          path: recovered-v2.0.2/app/build/outputs/apk/debug/*.apk
+          name: GFM-v2.0.2-room-v3-debug-apk-and-schema
+          path: |
+            recovered-v2.0.2/app/build/outputs/apk/debug/*.apk
+            recovered-v2.0.2/app/schemas/com.dean.gamefowlmanager.data.local.GfmDatabase/5.json
           if-no-files-found: error
+
+# Re-run validation against the current PR head after C-10 lot-quality and expiry safeguards.

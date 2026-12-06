@@ -15,6 +15,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
+import com.dean.gamefowlmanager.data.local.migration.GfmMigrations
+import com.dean.gamefowlmanager.data.local.migration.HatchSchemaContract
 
 @Database(
     entities = [
@@ -46,6 +48,8 @@ import javax.inject.Singleton
         EggCollectionLotEntity::class,
         IncubationAssignmentEntity::class,
         HatchOutcomeEntity::class,
+        HatchChickEventEntity::class,
+        BirdHatchSourceLinkEntity::class,
         IncubationCycleEntity::class,
         CandlingSessionEntity::class,
         HatchBatchEntity::class,
@@ -67,8 +71,13 @@ import javax.inject.Singleton
         StockReversalRequestEntity::class,
         FeedFormulationEntity::class,
         FeedingRecordEntity::class,
+        // v3 canonical integer stock ledger (legacy REAL ledger retained for history)
+        V3InventoryItemEntity::class,
+        V3InventoryLotEntity::class,
+        V3StockMovementEntity::class,
+        V3StockReversalCaseEntity::class,
     ],
-    version = 2,
+    version = 5,
     exportSchema = true
 )
 abstract class GfmDatabase : RoomDatabase() {
@@ -78,6 +87,7 @@ abstract class GfmDatabase : RoomDatabase() {
     abstract fun hatchDao(): HatchDao
     abstract fun healthDao(): HealthDao
     abstract fun inventoryDao(): InventoryDao
+    abstract fun v3StockDao(): V3StockDao
 }
 
 /**
@@ -127,7 +137,8 @@ class ForeignKeyEnforcingOpenHelperFactory(
 }
 
 /**
- * Installs the full SQLite trigger, view, and C-11 block contract matching assets/gfm_schema_v1.sql.
+ * Installs the current Room v3 SQLite trigger, view, and fail-closed safety contract.
+ * The v2 SQL asset remains the migration baseline; v3-only guards are mirrored by MIGRATION_2_3.
  */
 object GfmSchemaContract {
     fun installTriggersViewsAndGuards(db: SupportSQLiteDatabase) {
@@ -252,6 +263,29 @@ object GfmSchemaContract {
                     ) THEN
                         RAISE(ABORT, 'C-07 violation: DECEASED transition requires active FARM_OWNER review')
                 END;
+            END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_c07_create_successor_after_approval
+            AFTER UPDATE OF case_state ON bird_correction_cases
+            WHEN NEW.case_state = 'APPROVED' AND OLD.case_state != 'APPROVED'
+            BEGIN
+                INSERT INTO bird_status_events (
+                    event_id, farm_id, bird_id, status, effective_at_utc,
+                    recorded_by_person_id, reason, is_correction_successor,
+                    supersedes_event_id
+                )
+                VALUES (
+                    NEW.reserved_successor_event_id,
+                    NEW.farm_id,
+                    NEW.bird_id,
+                    NEW.proposed_status,
+                    COALESCE(NEW.reviewed_at_utc, NEW.requested_at_utc),
+                    NEW.reviewed_by_person_id,
+                    NEW.reason,
+                    1,
+                    NEW.source_event_id
+                );
             END;
             """.trimIndent(),
             """
@@ -463,22 +497,24 @@ object GfmSchemaContract {
             CREATE TRIGGER IF NOT EXISTS trg_health_subjects_xor_insert
             BEFORE INSERT ON health_subjects
             WHEN NOT (
-                (NEW.subject_type = 'BIRD' AND NEW.bird_id IS NOT NULL AND NEW.cohort_id IS NULL) OR
-                (NEW.subject_type = 'CHICK_COHORT' AND NEW.cohort_id IS NOT NULL AND NEW.bird_id IS NULL)
+                (NEW.subject_type = 'BIRD' AND NEW.bird_id IS NOT NULL AND NEW.cohort_id IS NULL AND NEW.assignment_id IS NULL) OR
+                (NEW.subject_type = 'CHICK_COHORT' AND NEW.cohort_id IS NOT NULL AND NEW.bird_id IS NULL AND NEW.assignment_id IS NULL) OR
+                (NEW.subject_type = 'HATCH_ASSIGNMENT' AND NEW.assignment_id IS NOT NULL AND NEW.bird_id IS NULL AND NEW.cohort_id IS NULL)
             )
             BEGIN
-                SELECT RAISE(ABORT, 'Health subject XOR violation: BIRD requires bird_id only; CHICK_COHORT requires cohort_id only');
+                SELECT RAISE(ABORT, 'Health subject XOR violation: choose exactly one Bird, legacy cohort or hatch assignment');
             END;
             """.trimIndent(),
             """
             CREATE TRIGGER IF NOT EXISTS trg_health_subjects_xor_update
             BEFORE UPDATE ON health_subjects
             WHEN NOT (
-                (NEW.subject_type = 'BIRD' AND NEW.bird_id IS NOT NULL AND NEW.cohort_id IS NULL) OR
-                (NEW.subject_type = 'CHICK_COHORT' AND NEW.cohort_id IS NOT NULL AND NEW.bird_id IS NULL)
+                (NEW.subject_type = 'BIRD' AND NEW.bird_id IS NOT NULL AND NEW.cohort_id IS NULL AND NEW.assignment_id IS NULL) OR
+                (NEW.subject_type = 'CHICK_COHORT' AND NEW.cohort_id IS NOT NULL AND NEW.bird_id IS NULL AND NEW.assignment_id IS NULL) OR
+                (NEW.subject_type = 'HATCH_ASSIGNMENT' AND NEW.assignment_id IS NOT NULL AND NEW.bird_id IS NULL AND NEW.cohort_id IS NULL)
             )
             BEGIN
-                SELECT RAISE(ABORT, 'Health subject XOR violation: BIRD requires bird_id only; CHICK_COHORT requires cohort_id only');
+                SELECT RAISE(ABORT, 'Health subject XOR violation: choose exactly one Bird, legacy cohort or hatch assignment');
             END;
             """.trimIndent(),
             """
@@ -487,6 +523,22 @@ object GfmSchemaContract {
             WHEN OLD.status IN ('CLOSED', 'VOIDED') AND NEW.status != OLD.status
             BEGIN
                 SELECT RAISE(ABORT, 'Health policy guard: CLOSED and VOIDED cases cannot be reopened');
+            END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_health_subjects_assignment_availability
+            BEFORE INSERT ON health_subjects
+            WHEN NEW.subject_type = 'HATCH_ASSIGNMENT' AND NOT EXISTS (
+                SELECT 1
+                FROM incubation_assignments a
+                WHERE a.assignment_id = NEW.assignment_id AND a.farm_id = NEW.farm_id
+                  AND COALESCE((SELECT SUM(ho.hatched_count) FROM hatch_outcomes ho
+                                WHERE ho.farm_id = NEW.farm_id AND ho.assignment_id = NEW.assignment_id), 0)
+                    + COALESCE((SELECT SUM(he.delta_count) FROM hatch_chick_events he
+                                WHERE he.farm_id = NEW.farm_id AND he.assignment_id = NEW.assignment_id), 0) > 0
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'HATCH_ASSIGNMENT health subject requires unidentified hatched chicks');
             END;
             """.trimIndent(),
 
@@ -518,19 +570,21 @@ object GfmSchemaContract {
             """.trimIndent(),
             "DROP TRIGGER IF EXISTS trg_c10_reversal_validation",
             "DROP TRIGGER IF EXISTS trg_c10_reversal_inbound_disabled",
+            "DROP TRIGGER IF EXISTS trg_c10_v3_reversal_fail_closed",
+            "DROP TRIGGER IF EXISTS trg_c10_v3_inbound_fail_closed",
             """
-            CREATE TRIGGER IF NOT EXISTS trg_c10_reversal_inbound_disabled
-            BEFORE INSERT ON inventory_stock_movements
-            WHEN NEW.movement_type = 'REVERSAL_INBOUND'
+            CREATE TRIGGER IF NOT EXISTS trg_c10_v3_reversal_fail_closed
+            BEFORE INSERT ON stock_reversal_requests
             BEGIN
-                SELECT RAISE(ABORT, 'C-10 disabled: verified distinct human identities and durable physical verification are not available');
+                SELECT RAISE(ABORT, 'C-10 disabled in v3: independent human physical verification is not enforceable in offline mode');
             END;
             """.trimIndent(),
             """
-            CREATE TRIGGER IF NOT EXISTS trg_c10_reversal_validation
-            BEFORE INSERT ON stock_reversal_requests
+            CREATE TRIGGER IF NOT EXISTS trg_c10_v3_inbound_fail_closed
+            BEFORE INSERT ON inventory_stock_movements
+            WHEN NEW.movement_type = 'REVERSAL_INBOUND'
             BEGIN
-                SELECT RAISE(ABORT, 'C-10 disabled: stock reversal requires verified distinct human identities and durable physical verification');
+                SELECT RAISE(ABORT, 'C-10 disabled in v3: reversal inbound movements require an independently verifiable approval workflow');
             END;
             """.trimIndent(),
             """
@@ -605,6 +659,233 @@ object GfmSchemaContract {
     }
 }
 
+
+
+
+
+// Database-level invariants for the v3 integer stock ledger. Called for fresh,
+// migrated and reopened databases so the guards cannot disappear after reopen.
+object V3StockSchemaContract {
+    fun install(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TRIGGER IF EXISTS trg_v3_stock_movement_sign_guard")
+        val statements = listOf(
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_stock_movements_append_only_update
+            BEFORE UPDATE ON v3_stock_movements
+            BEGIN SELECT RAISE(ABORT, 'v3_stock_movements is append-only'); END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_stock_movements_append_only_delete
+            BEFORE DELETE ON v3_stock_movements
+            BEGIN SELECT RAISE(ABORT, 'v3_stock_movements is append-only'); END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_stock_active_item_guard
+            BEFORE INSERT ON v3_stock_movements
+            WHEN NOT EXISTS (
+                SELECT 1 FROM v3_inventory_items i
+                WHERE i.farm_id=NEW.farm_id AND i.item_id=NEW.item_id AND i.is_active=1
+            )
+            BEGIN SELECT RAISE(ABORT, 'Inactive inventory item cannot receive stock movements'); END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_stock_movement_sign_guard
+            BEFORE INSERT ON v3_stock_movements
+            BEGIN
+                SELECT CASE
+                    WHEN NEW.quantity_delta_base_units = 0 THEN RAISE(ABORT, 'Stock quantity cannot be zero')
+                    WHEN NEW.movement_type IN ('GOODS_RECEIPT','ADJUSTMENT_IN') AND NEW.quantity_delta_base_units < 0
+                        THEN RAISE(ABORT, 'Inbound stock movement must be positive')
+                    WHEN NEW.movement_type IN ('STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT') AND NEW.quantity_delta_base_units > 0
+                        THEN RAISE(ABORT, 'Outbound stock movement must be negative')
+                    WHEN NEW.movement_type = 'REVERSAL_INBOUND'
+                        THEN RAISE(ABORT, 'C-10 disabled for legacy reversal movement type')
+                    WHEN NEW.movement_type = 'C10_REVERSAL_INBOUND' AND (
+                        NEW.quantity_delta_base_units < 0 OR NOT EXISTS (
+                            SELECT 1 FROM v3_stock_reversal_cases c
+                            WHERE c.farm_id=NEW.farm_id
+                              AND c.inbound_movement_id=NEW.movement_id
+                              AND c.item_id=NEW.item_id
+                              AND c.lot_id=NEW.lot_id
+                              AND c.reversed_quantity_base_units=NEW.quantity_delta_base_units
+                              AND c.actor_person_id=NEW.recorded_by_person_id
+                              AND c.movement_payload_hash=NEW.payload_hash
+                              AND NEW.source_type='C10_REVERSAL'
+                              AND NEW.source_id=c.reversal_id
+                              AND NEW.idempotency_key='C10:' || c.idempotency_key
+                              AND NEW.occurred_at_utc=c.created_at_utc
+                              AND c.original_movement_id != NEW.movement_id
+                        )
+                    ) THEN RAISE(ABORT, 'C-10 reversal movement requires a matching evidence-backed reversal case')
+                    WHEN NEW.movement_type NOT IN ('GOODS_RECEIPT','ADJUSTMENT_IN','STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT','C10_REVERSAL_INBOUND')
+                        THEN RAISE(ABORT, 'Unsupported v3 stock movement type')
+                END;
+            END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_stock_no_negative_balance
+            BEFORE INSERT ON v3_stock_movements
+            WHEN NEW.quantity_delta_base_units < 0
+            BEGIN
+                SELECT CASE
+                    WHEN NEW.lot_id IS NOT NULL AND
+                      COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements
+                                WHERE farm_id=NEW.farm_id AND lot_id=NEW.lot_id),0)
+                      + NEW.quantity_delta_base_units < 0
+                      THEN RAISE(ABORT, 'Stock lot balance cannot become negative')
+                    WHEN NEW.lot_id IS NULL AND
+                      COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements
+                                WHERE farm_id=NEW.farm_id AND item_id=NEW.item_id),0)
+                      + NEW.quantity_delta_base_units < 0
+                      THEN RAISE(ABORT, 'Stock item balance cannot become negative')
+                    WHEN NEW.lot_id IS NOT NULL AND EXISTS(
+                      SELECT 1 FROM v3_inventory_lots l
+                      WHERE l.farm_id=NEW.farm_id AND l.lot_id=NEW.lot_id
+                        AND (l.quality_state!='USABLE' OR
+                             (l.expiry_date IS NOT NULL AND l.expiry_date < substr(NEW.occurred_at_utc,1,10)))
+                    ) THEN RAISE(ABORT, 'Expired or unusable lot cannot be issued')
+                END;
+            END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_inventory_item_scale_guard
+            BEFORE INSERT ON v3_inventory_items
+            WHEN NEW.unit_scale <= 0 OR length(trim(NEW.base_unit_code))=0
+            BEGIN SELECT RAISE(ABORT, 'Inventory base unit and positive scale are required'); END;
+            """.trimIndent(),
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_v3_inventory_lot_quality_guard
+            BEFORE INSERT ON v3_inventory_lots
+            WHEN NEW.quality_state NOT IN ('USABLE','DAMAGED','QUARANTINED','EXPIRED')
+            BEGIN SELECT RAISE(ABORT, 'Unsupported inventory lot quality state'); END;
+            """.trimIndent()
+        )
+        statements.forEach { statement -> db.execSQL(statement) }
+
+        val hasReversalTable = db.query(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='v3_stock_reversal_cases'"
+        ).use { it.moveToFirst() }
+        if (hasReversalTable) {
+            val c10Statements = listOf(
+                """
+                CREATE TRIGGER IF NOT EXISTS trg_v3_stock_reversal_cases_security_gate
+                BEFORE INSERT ON v3_stock_reversal_cases
+                BEGIN
+                    SELECT RAISE(ABORT, 'V3 stock reversal is disabled pending product-owner security approval');
+                END;
+                """.trimIndent(),
+                """
+                CREATE TRIGGER IF NOT EXISTS trg_v3_stock_reversal_cases_validate
+                BEFORE INSERT ON v3_stock_reversal_cases
+                BEGIN
+                    SELECT CASE
+                        WHEN NEW.reversed_quantity_base_units <= 0 OR NEW.physical_count_base_units < 0
+                            THEN RAISE(ABORT, 'C-10 quantities must be positive and physical count non-negative')
+                        WHEN NEW.actor_person_id = NEW.approver_person_id
+                          OR NEW.actor_person_id = NEW.verifier_person_id
+                          OR NEW.approver_person_id = NEW.verifier_person_id
+                            THEN RAISE(ABORT, 'C-10 requires three distinct active membership IDs')
+                        WHEN length(trim(NEW.reason)) < 8 OR length(trim(NEW.evidence_reference)) = 0
+                          OR NEW.evidence_reference NOT LIKE 'content://%'
+                          OR length(trim(NEW.evidence_mime_type)) = 0
+                          OR length(trim(NEW.inspected_at_utc)) = 0 OR julianday(NEW.inspected_at_utc) IS NULL
+                          OR length(trim(NEW.inspection_method)) = 0
+                          OR NEW.inspection_method NOT IN ('PHYSICAL_COUNT','WEIGH_SCALE','SEALED_PACKAGE_COUNT','OTHER')
+                          OR length(trim(NEW.idempotency_key)) = 0 OR length(trim(NEW.inbound_movement_id)) = 0
+                          OR length(NEW.evidence_sha256) != 64 OR NEW.evidence_sha256 GLOB '*[^0-9a-fA-F]*'
+                          OR length(NEW.movement_payload_hash) != 64 OR NEW.movement_payload_hash GLOB '*[^0-9a-fA-F]*'
+                            THEN RAISE(ABORT, 'C-10 physical inspection evidence is incomplete')
+                        WHEN NOT EXISTS (
+                            SELECT 1 FROM attachments a
+                            WHERE a.farm_id=NEW.farm_id AND a.entity_type='STOCK_REVERSAL'
+                              AND a.entity_id=NEW.reversal_id AND a.local_uri=NEW.evidence_reference
+                              AND lower(a.sha256_hex)=lower(NEW.evidence_sha256)
+                              AND a.mime_type=NEW.evidence_mime_type
+                        ) THEN RAISE(ABORT, 'C-10 evidence attachment metadata is missing or does not match')
+                        WHEN NEW.physical_condition NOT IN ('USABLE','DAMAGED','QUARANTINED','EXPIRED')
+                            THEN RAISE(ABORT, 'C-10 physical condition is invalid')
+                        WHEN NEW.physical_condition != COALESCE((
+                            SELECT CASE
+                                WHEN l.expiry_date IS NOT NULL AND l.expiry_date < substr(NEW.inspected_at_utc,1,10)
+                                    THEN 'EXPIRED'
+                                ELSE l.quality_state
+                            END
+                            FROM v3_inventory_lots l
+                            WHERE l.farm_id=NEW.farm_id AND l.lot_id=NEW.lot_id
+                        ), '')
+                            THEN RAISE(ABORT, 'C-10 returned stock condition does not match the original lot quality')
+                        WHEN NOT EXISTS (
+                            SELECT 1 FROM v3_stock_movements m
+                            WHERE m.farm_id=NEW.farm_id AND m.movement_id=NEW.original_movement_id
+                              AND m.item_id=NEW.item_id AND m.lot_id=NEW.lot_id
+                              AND m.quantity_delta_base_units < 0
+                              AND m.movement_type IN ('STOCK_ISSUE','VACCINATION_USAGE','ADJUSTMENT_OUT')
+                        ) THEN RAISE(ABORT, 'C-10 original movement must be an eligible outbound movement for the same lot')
+                        WHEN NEW.reversed_quantity_base_units >
+                            ABS((SELECT quantity_delta_base_units FROM v3_stock_movements
+                                 WHERE farm_id=NEW.farm_id AND movement_id=NEW.original_movement_id))
+                            - COALESCE((SELECT SUM(reversed_quantity_base_units) FROM v3_stock_reversal_cases
+                                        WHERE farm_id=NEW.farm_id AND original_movement_id=NEW.original_movement_id),0)
+                            THEN RAISE(ABORT, 'C-10 reversal exceeds the unreversed original quantity')
+                        WHEN NEW.physical_count_base_units !=
+                            COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements
+                                      WHERE farm_id=NEW.farm_id AND lot_id=NEW.lot_id),0)
+                            + NEW.reversed_quantity_base_units
+                            THEN RAISE(ABORT, 'C-10 physical count does not exactly reconcile to the proposed reversal quantity')
+                        WHEN NOT EXISTS (SELECT 1 FROM farm_person_links WHERE farm_id=NEW.farm_id AND person_id=NEW.actor_person_id AND is_active=1)
+                          OR NOT EXISTS (SELECT 1 FROM farm_person_links WHERE farm_id=NEW.farm_id AND person_id=NEW.verifier_person_id AND is_active=1)
+                            THEN RAISE(ABORT, 'C-10 actor and verifier must be active farm members')
+                        WHEN NOT EXISTS (SELECT 1 FROM farm_person_links WHERE farm_id=NEW.farm_id AND person_id=NEW.approver_person_id AND is_active=1 AND role IN ('FARM_OWNER','MANAGER'))
+                            THEN RAISE(ABORT, 'C-10 approver must be an active FARM_OWNER or MANAGER')
+                        WHEN EXISTS (SELECT 1 FROM v3_stock_movements WHERE farm_id=NEW.farm_id AND movement_id=NEW.inbound_movement_id)
+                            THEN RAISE(ABORT, 'C-10 inbound movement ID already exists')
+                    END;
+                END;
+                """.trimIndent(),
+                """
+                CREATE TRIGGER IF NOT EXISTS trg_v3_stock_reversal_cases_create_movement
+                AFTER INSERT ON v3_stock_reversal_cases
+                BEGIN
+                    INSERT INTO v3_stock_movements (
+                        movement_id, farm_id, item_id, lot_id, movement_type,
+                        quantity_delta_base_units, occurred_at_utc, recorded_by_person_id,
+                        source_type, source_id, idempotency_key, payload_hash
+                    ) VALUES (
+                        NEW.inbound_movement_id, NEW.farm_id, NEW.item_id, NEW.lot_id,
+                        'C10_REVERSAL_INBOUND', NEW.reversed_quantity_base_units,
+                        NEW.created_at_utc, NEW.actor_person_id, 'C10_REVERSAL',
+                        NEW.reversal_id, 'C10:' || NEW.idempotency_key, NEW.movement_payload_hash
+                    );
+                END;
+                """.trimIndent(),
+                """
+                CREATE TRIGGER IF NOT EXISTS trg_v3_stock_reversal_cases_append_only_update
+                BEFORE UPDATE ON v3_stock_reversal_cases
+                BEGIN SELECT RAISE(ABORT, 'v3_stock_reversal_cases is append-only'); END;
+                """.trimIndent(),
+                """
+                CREATE TRIGGER IF NOT EXISTS trg_v3_stock_reversal_cases_append_only_delete
+                BEFORE DELETE ON v3_stock_reversal_cases
+                BEGIN SELECT RAISE(ABORT, 'v3_stock_reversal_cases is append-only'); END;
+                """.trimIndent(),
+                """
+                CREATE TRIGGER IF NOT EXISTS trg_v3_c10_evidence_attachments_append_only_update
+                BEFORE UPDATE ON attachments
+                WHEN OLD.entity_type='STOCK_REVERSAL'
+                BEGIN SELECT RAISE(ABORT, 'C-10 evidence attachments are append-only'); END;
+                """.trimIndent(),
+                """
+                CREATE TRIGGER IF NOT EXISTS trg_v3_c10_evidence_attachments_append_only_delete
+                BEFORE DELETE ON attachments
+                WHEN OLD.entity_type='STOCK_REVERSAL'
+                BEGIN SELECT RAISE(ABORT, 'C-10 evidence attachments are append-only'); END;
+                """.trimIndent(),
+            )
+            c10Statements.forEach { statement -> db.execSQL(statement) }
+        }
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -639,25 +920,28 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideGfmDatabase(@ApplicationContext context: Context): GfmDatabase {
-        return Room.databaseBuilder(
-            context,
-            GfmDatabase::class.java,
-            "gfm_farm_offline.db"
-        )
-            .addMigrations(MIGRATION_1_2)
+    fun provideGfmDatabase(@ApplicationContext context: Context): GfmDatabase =
+        buildDatabase(context, "gfm_farm_offline.db")
+
+    internal fun buildDatabase(context: Context, databaseName: String): GfmDatabase {
+        return Room.databaseBuilder(context, GfmDatabase::class.java, databaseName)
+            .addMigrations(MIGRATION_1_2, GfmMigrations.MIGRATION_2_3, GfmMigrations.MIGRATION_3_4, GfmMigrations.MIGRATION_4_5)
             .openHelperFactory(ForeignKeyEnforcingOpenHelperFactory())
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {
                     super.onOpen(db)
                     db.execSQL("PRAGMA foreign_keys = ON;")
                     GfmSchemaContract.installTriggersViewsAndGuards(db)
+                    V3StockSchemaContract.install(db)
+                    HatchSchemaContract.install(db)
                 }
 
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)
                     db.execSQL("PRAGMA foreign_keys = ON;")
                     GfmSchemaContract.installTriggersViewsAndGuards(db)
+                    V3StockSchemaContract.install(db)
+                    HatchSchemaContract.install(db)
                 }
             })
             .build()
@@ -669,4 +953,5 @@ object DatabaseModule {
     @Provides fun provideHatchDao(db: GfmDatabase): HatchDao = db.hatchDao()
     @Provides fun provideHealthDao(db: GfmDatabase): HealthDao = db.healthDao()
     @Provides fun provideInventoryDao(db: GfmDatabase): InventoryDao = db.inventoryDao()
+    @Provides fun provideV3StockDao(db: GfmDatabase): V3StockDao = db.v3StockDao()
 }

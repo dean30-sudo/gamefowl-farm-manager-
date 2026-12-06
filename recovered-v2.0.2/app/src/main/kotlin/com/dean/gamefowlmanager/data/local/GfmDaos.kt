@@ -286,7 +286,7 @@ interface HatchDao {
     fun observeAssignments(farmId: String): Flow<List<IncubationAssignmentEntity>>
 
     @Query("SELECT COALESCE(SUM(quantity_set), 0) FROM incubation_assignments WHERE farm_id = :farmId AND source_lot_id = :lotId")
-    suspend fun assignedQuantityForLot(farmId: String, lotId: String): Int
+    suspend fun assignedQuantityForLot(farmId: String, lotId: String): Long
 
     @Query("SELECT * FROM incubation_assignments WHERE farm_id = :farmId AND assignment_id = :assignmentId LIMIT 1")
     suspend fun getAssignment(farmId: String, assignmentId: String): IncubationAssignmentEntity?
@@ -298,7 +298,31 @@ interface HatchDao {
     fun observeOutcomes(farmId: String): Flow<List<HatchOutcomeEntity>>
 
     @Query("SELECT COALESCE(SUM(hatched_count + failed_count + infertile_count + unknown_count), 0) FROM hatch_outcomes WHERE farm_id = :farmId AND assignment_id = :assignmentId")
-    suspend fun cumulativeOutcomeQuantity(farmId: String, assignmentId: String): Int
+    suspend fun cumulativeOutcomeQuantity(farmId: String, assignmentId: String): Long
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertHatchChickEvent(event: HatchChickEventEntity)
+
+    @Query("SELECT * FROM hatch_chick_events WHERE farm_id = :farmId ORDER BY occurred_at_utc DESC")
+    fun observeHatchChickEvents(farmId: String): Flow<List<HatchChickEventEntity>>
+
+    @Query("SELECT * FROM hatch_chick_events WHERE farm_id=:farmId AND idempotency_key=:key LIMIT 1")
+    suspend fun getHatchChickEventByIdempotencyKey(farmId: String, key: String): HatchChickEventEntity?
+
+    @Query("""
+        SELECT COALESCE((SELECT SUM(hatched_count) FROM hatch_outcomes WHERE farm_id=:farmId AND assignment_id=:assignmentId),0)
+             + COALESCE((SELECT SUM(delta_count) FROM hatch_chick_events WHERE farm_id=:farmId AND assignment_id=:assignmentId),0)
+    """)
+    suspend fun getAssignmentAvailableChicks(farmId: String, assignmentId: String): Long
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertBirdHatchSourceLink(link: BirdHatchSourceLinkEntity)
+
+    @Query("SELECT * FROM bird_hatch_source_links WHERE farm_id=:farmId ORDER BY linked_at_utc DESC")
+    fun observeBirdHatchSourceLinks(farmId: String): Flow<List<BirdHatchSourceLinkEntity>>
+
+    @Query("SELECT * FROM bird_hatch_source_links WHERE farm_id=:farmId AND idempotency_key=:key LIMIT 1")
+    suspend fun getBirdHatchSourceLinkByIdempotencyKey(farmId: String, key: String): BirdHatchSourceLinkEntity?
 
     @Query("SELECT * FROM incubation_cycles WHERE farm_id = :farmId ORDER BY started_at_utc DESC")
     fun observeIncubationCycles(farmId: String): Flow<List<IncubationCycleEntity>>
@@ -377,6 +401,9 @@ interface HealthDao {
 
     @Query("SELECT * FROM health_subjects WHERE farm_id = :farmId AND subject_type = 'CHICK_COHORT' AND cohort_id = :cohortId LIMIT 1")
     suspend fun getHealthSubjectByCohort(farmId: String, cohortId: String): HealthSubjectEntity?
+
+    @Query("SELECT * FROM health_subjects WHERE farm_id = :farmId AND subject_type = 'HATCH_ASSIGNMENT' AND assignment_id = :assignmentId LIMIT 1")
+    suspend fun getHealthSubjectByAssignment(farmId: String, assignmentId: String): HealthSubjectEntity?
 
     @Query("SELECT * FROM health_cases WHERE farm_id = :farmId ORDER BY opened_at_utc DESC")
     fun observeHealthCases(farmId: String): Flow<List<HealthCaseEntity>>
@@ -500,4 +527,54 @@ interface InventoryDao {
 
     @Query("SELECT * FROM feeding_records WHERE farm_id = :farmId ORDER BY fed_at_utc DESC")
     fun observeFeedingRecords(farmId: String): Flow<List<FeedingRecordEntity>>
+}
+
+
+@Dao
+interface V3StockDao {
+    @Query("SELECT * FROM v3_inventory_items WHERE farm_id=:farmId ORDER BY name ASC")
+    fun observeItems(farmId: String): Flow<List<V3InventoryItemEntity>>
+
+    @Query("SELECT * FROM v3_inventory_lots WHERE farm_id=:farmId ORDER BY lot_code ASC")
+    fun observeLots(farmId: String): Flow<List<V3InventoryLotEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertItem(entity: V3InventoryItemEntity)
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertLot(entity: V3InventoryLotEntity)
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertMovement(entity: V3StockMovementEntity)
+
+    @Query("SELECT * FROM v3_inventory_items WHERE farm_id=:farmId AND item_id=:itemId AND is_active=1 LIMIT 1")
+    suspend fun getActiveItem(farmId: String, itemId: String): V3InventoryItemEntity?
+
+    @Query("SELECT * FROM v3_inventory_lots WHERE farm_id=:farmId AND lot_id=:lotId LIMIT 1")
+    suspend fun getLot(farmId: String, lotId: String): V3InventoryLotEntity?
+
+    @Query("SELECT * FROM v3_stock_movements WHERE farm_id=:farmId AND idempotency_key=:key LIMIT 1")
+    suspend fun getByIdempotencyKey(farmId: String, key: String): V3StockMovementEntity?
+
+    @Query("SELECT COALESCE(SUM(quantity_delta_base_units),0) FROM v3_stock_movements WHERE farm_id=:farmId AND item_id=:itemId")
+    suspend fun getItemBalance(farmId: String, itemId: String): Long
+
+    @Query("SELECT COALESCE(SUM(quantity_delta_base_units),0) FROM v3_stock_movements WHERE farm_id=:farmId AND lot_id=:lotId")
+    suspend fun getLotBalance(farmId: String, lotId: String): Long
+
+    @Query("SELECT * FROM v3_stock_movements WHERE farm_id=:farmId ORDER BY occurred_at_utc DESC")
+    fun observeMovements(farmId: String): Flow<List<V3StockMovementEntity>>
+
+    @Query("SELECT * FROM v3_stock_movements WHERE farm_id=:farmId AND movement_id=:movementId LIMIT 1")
+    suspend fun getMovement(farmId: String, movementId: String): V3StockMovementEntity?
+
+    @Query("SELECT * FROM v3_stock_reversal_cases WHERE farm_id=:farmId AND idempotency_key=:key LIMIT 1")
+    suspend fun getReversalByIdempotencyKey(farmId: String, key: String): V3StockReversalCaseEntity?
+
+    @Query("SELECT COALESCE(SUM(reversed_quantity_base_units),0) FROM v3_stock_reversal_cases WHERE farm_id=:farmId AND original_movement_id=:movementId")
+    suspend fun getReversedBaseUnits(farmId: String, movementId: String): Long
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertReversalCase(entity: V3StockReversalCaseEntity)
+
+    @Query("SELECT * FROM v3_stock_reversal_cases WHERE farm_id=:farmId ORDER BY created_at_utc DESC")
+    fun observeReversalCases(farmId: String): Flow<List<V3StockReversalCaseEntity>>
+
+    @Query("UPDATE v3_inventory_lots SET quality_state=:qualityState WHERE farm_id=:farmId AND lot_id=:lotId")
+    suspend fun updateLotQuality(farmId: String, lotId: String, qualityState: String)
 }

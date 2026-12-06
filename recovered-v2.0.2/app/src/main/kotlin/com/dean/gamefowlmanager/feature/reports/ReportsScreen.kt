@@ -65,10 +65,11 @@ class ReportsViewModel @Inject constructor(
             val f1 = combine(
                 birdRepository.observeBirdEffectiveStatuses(farmId),
                 breedingRepository.observePairings(farmId),
-                hatchRepository.observeHatchBatches(farmId),
-                hatchRepository.observeCohortCounts(farmId)
-            ) { birds, pairings, batches, cohorts ->
-                Quad(birds, pairings, batches, cohorts)
+                hatchRepository.observeAssignments(farmId),
+                hatchRepository.observeOutcomes(farmId),
+                hatchRepository.observeHatchChickEvents(farmId)
+            ) { birds, pairings, assignments, outcomes, chickEvents ->
+                HatchReportSnapshot(birds, pairings, assignments, outcomes, chickEvents)
             }
             val f2 = combine(
                 healthRepository.observeHealthCases(farmId),
@@ -78,10 +79,11 @@ class ReportsViewModel @Inject constructor(
                 Triple(cases, items, audits)
             }
             combine(f1, f2) { a, b ->
-                val birdStatuses = a.first
-                val pairings = a.second
-                val batches = a.third
-                val cohorts = a.fourth
+                val birdStatuses = a.birds
+                val pairings = a.pairings
+                val assignments = a.assignments
+                val outcomes = a.outcomes
+                val chickEvents = a.chickEvents
                 val cases = b.first
                 val balances = b.second
                 val audits = b.third
@@ -92,18 +94,17 @@ class ReportsViewModel @Inject constructor(
                 val activeCount = birdStatuses.count { it.effectiveStatus == "ACTIVE" || it.effectiveStatus == "BREEDING" }
                 val openCases = cases.count { it.status !in listOf("CLOSED", "VOIDED") }
                 val lowStockItems = balances.filter { it.onHandQty <= it.reorderThreshold }
-                val chicks = cohorts.sumOf { it.currentCount }
-                val hatchRate = GfmBusinessRules.calculateHatchRatePercent(
-                    batches.sumOf { it.chicksHatched },
-                    batches.sumOf { it.eggsSet }
-                )
+                val hatched = outcomes.sumOf { it.hatchedCount.toLong() }
+                val chicks = hatched + chickEvents.sumOf { it.deltaCount.toLong() }
+                val eggsSet = assignments.sumOf { it.quantitySet.toLong() }
+                val hatchRate = GfmBusinessRules.calculateHatchRatePercent(hatched, eggsSet)
                 val md = NonFinancialReportFormatter.buildMarkdownSummary(
                     farmName = farm.name,
                     generatedAtUtc = generatedUtc,
                     birdCount = birdStatuses.size,
                     activeBirds = activeCount,
                     pairingCount = pairings.size,
-                    activeChicksInCohorts = chicks,
+                    activeUnidentifiedChicks = chicks,
                     openHealthCases = openCases,
                     lowStockItemCount = lowStockItems.size,
                     hatchRatePercent = hatchRate
@@ -115,7 +116,7 @@ class ReportsViewModel @Inject constructor(
                     statusCounts = statusCounts,
                     birdCount = birdStatuses.size,
                     pairingCount = pairings.size,
-                    chicksInCohorts = chicks,
+                    unidentifiedChicks = chicks,
                     hatchRatePercent = hatchRate,
                     openHealthCases = openCases,
                     lowStockItems = lowStockItems
@@ -128,7 +129,8 @@ class ReportsViewModel @Inject constructor(
                     moduleTotals = listOf(
                         "Birds" to birdStatuses.size,
                         "Pairings" to pairings.size,
-                        "Cohort Chicks" to chicks,
+                        "Unidentified Chicks" to chicks.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                        "Incubation Assignments" to assignments.size,
                         "Open Health" to openCases,
                         "Low Stock" to lowStockItems.size
                     ),
@@ -147,7 +149,7 @@ class ReportsViewModel @Inject constructor(
         statusCounts: List<Pair<String, Int>>,
         birdCount: Int,
         pairingCount: Int,
-        chicksInCohorts: Int,
+        unidentifiedChicks: Long,
         hatchRatePercent: Double,
         openHealthCases: Int,
         lowStockItems: List<InventoryBalanceProjection>
@@ -162,7 +164,7 @@ class ReportsViewModel @Inject constructor(
                 JSONObject().apply {
                     put("registeredBirds", birdCount)
                     put("breedingPairings", pairingCount)
-                    put("chicksInCohorts", chicksInCohorts)
+                    put("unidentifiedChicks", unidentifiedChicks)
                     put("overallHatchRatePercent", hatchRatePercent)
                     put("openHealthCases", openHealthCases)
                     put("lowStockAlertCount", lowStockItems.size)
@@ -194,7 +196,13 @@ class ReportsViewModel @Inject constructor(
         return root.toString(2)
     }
 
-    private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+    private data class HatchReportSnapshot(
+        val birds: List<BirdEffectiveStatusProjection>,
+        val pairings: List<PairingEntity>,
+        val assignments: List<IncubationAssignmentEntity>,
+        val outcomes: List<HatchOutcomeEntity>,
+        val chickEvents: List<HatchChickEventEntity>
+    )
 }
 
 @Composable

@@ -177,6 +177,11 @@ object GfmBusinessRules {
         return (chicksHatched.toDouble() / eggsSet.toDouble()) * 100.0
     }
 
+    fun calculateHatchRatePercent(chicksHatched: Long, eggsSet: Long): Double {
+        if (eggsSet <= 0L) return 0.0
+        return (chicksHatched.toDouble() / eggsSet.toDouble()) * 100.0
+    }
+
     fun calculateFertilityRatePercent(fertileCount: Int, infertileCount: Int, earlyDeadCount: Int): Double {
         val total = fertileCount + infertileCount + earlyDeadCount
         if (total <= 0) return 0.0
@@ -311,7 +316,7 @@ object NonFinancialReportFormatter {
         birdCount: Int,
         activeBirds: Int,
         pairingCount: Int,
-        activeChicksInCohorts: Int,
+        activeUnidentifiedChicks: Long,
         openHealthCases: Int,
         lowStockItemCount: Int,
         hatchRatePercent: Double
@@ -325,7 +330,7 @@ object NonFinancialReportFormatter {
         appendLine("| Registered Birds | $birdCount |")
         appendLine("| Active Status Birds | $activeBirds |")
         appendLine("| Breeding Pairings (PO-06) | $pairingCount |")
-        appendLine("| Unidentified Chicks in Cohorts | $activeChicksInCohorts |")
+        appendLine("| Unidentified Chicks | $activeUnidentifiedChicks |")
         appendLine("| Overall Hatch Rate | ${"%.1f".format(java.util.Locale.US, hatchRatePercent)}% |")
         appendLine("| Open Health Cases | $openHealthCases |")
         appendLine("| Low-Stock Alerts | $lowStockItemCount |")

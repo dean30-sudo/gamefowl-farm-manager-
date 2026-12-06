@@ -501,6 +501,69 @@ data class HatchOutcomeEntity(
     val note: String = ""
 )
 
+/**
+ * Post-hatch population changes are scoped to the canonical incubation assignment.
+ * Positive hatch counts remain sourced from HatchOutcomeEntity; this table stores
+ * only negative post-hatch events such as mortality and individual identification.
+ */
+@Entity(
+    tableName = "hatch_chick_events",
+    indices = [
+        Index(value = ["farm_id", "assignment_id", "occurred_at_utc"]),
+        Index(value = ["farm_id", "bird_id"]),
+        Index(value = ["farm_id", "recorded_by_person_id"]),
+        Index(value = ["farm_id", "idempotency_key"], unique = true)
+    ],
+    foreignKeys = [
+        ForeignKey(entity = IncubationAssignmentEntity::class, parentColumns = ["farm_id", "assignment_id"], childColumns = ["farm_id", "assignment_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = BirdEntity::class, parentColumns = ["farm_id", "bird_id"], childColumns = ["farm_id", "bird_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = FarmPersonLinkEntity::class, parentColumns = ["farm_id", "person_id"], childColumns = ["farm_id", "recorded_by_person_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class HatchChickEventEntity(
+    @PrimaryKey @ColumnInfo(name = "event_id") val eventId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "assignment_id") val assignmentId: String,
+    @ColumnInfo(name = "event_type") val eventType: String,
+    @ColumnInfo(name = "delta_count") val deltaCount: Int,
+    @ColumnInfo(name = "bird_id") val birdId: String? = null,
+    @ColumnInfo(name = "idempotency_key") val idempotencyKey: String,
+    @ColumnInfo(name = "payload_hash") val payloadHash: String,
+    @ColumnInfo(name = "occurred_at_utc") val occurredAtUtc: String,
+    @ColumnInfo(name = "recorded_by_person_id") val recordedByPersonId: String,
+    val note: String
+)
+
+/**
+ * Explicitly managed birds retain a direct source link to the assignment.
+ * The payload hash makes a repeated command safe while rejecting key reuse
+ * with different bird details.
+ */
+@Entity(
+    tableName = "bird_hatch_source_links",
+    indices = [
+        Index(value = ["farm_id", "bird_id"], unique = true),
+        Index(value = ["farm_id", "idempotency_key"], unique = true),
+        Index(value = ["farm_id", "assignment_id"]),
+        Index(value = ["farm_id", "recorded_by_person_id"])
+    ],
+    foreignKeys = [
+        ForeignKey(entity = BirdEntity::class, parentColumns = ["farm_id", "bird_id"], childColumns = ["farm_id", "bird_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = IncubationAssignmentEntity::class, parentColumns = ["farm_id", "assignment_id"], childColumns = ["farm_id", "assignment_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = FarmPersonLinkEntity::class, parentColumns = ["farm_id", "person_id"], childColumns = ["farm_id", "recorded_by_person_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class BirdHatchSourceLinkEntity(
+    @PrimaryKey @ColumnInfo(name = "link_id") val linkId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "bird_id") val birdId: String,
+    @ColumnInfo(name = "assignment_id") val assignmentId: String,
+    @ColumnInfo(name = "idempotency_key") val idempotencyKey: String,
+    @ColumnInfo(name = "payload_hash") val payloadHash: String,
+    @ColumnInfo(name = "recorded_by_person_id") val recordedByPersonId: String,
+    @ColumnInfo(name = "linked_at_utc") val linkedAtUtc: String
+)
+
 @Entity(
     tableName = "incubation_cycles",
     indices = [Index(value = ["farm_id", "cycle_id"], unique = true)],
@@ -618,12 +681,14 @@ data class BirdCohortMembershipEntity(
     indices = [
         Index(value = ["farm_id", "subject_id"], unique = true),
         Index(value = ["farm_id", "bird_id"]),
-        Index(value = ["farm_id", "cohort_id"])
+        Index(value = ["farm_id", "cohort_id"]),
+        Index(value = ["assignment_id"], unique = true)
     ],
     foreignKeys = [
         ForeignKey(entity = FarmEntity::class, parentColumns = ["farm_id"], childColumns = ["farm_id"], onDelete = ForeignKey.RESTRICT),
         ForeignKey(entity = BirdEntity::class, parentColumns = ["farm_id", "bird_id"], childColumns = ["farm_id", "bird_id"], onDelete = ForeignKey.RESTRICT),
-        ForeignKey(entity = ChickCohortEntity::class, parentColumns = ["farm_id", "cohort_id"], childColumns = ["farm_id", "cohort_id"], onDelete = ForeignKey.RESTRICT)
+        ForeignKey(entity = ChickCohortEntity::class, parentColumns = ["farm_id", "cohort_id"], childColumns = ["farm_id", "cohort_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = IncubationAssignmentEntity::class, parentColumns = ["assignment_id"], childColumns = ["assignment_id"], onDelete = ForeignKey.RESTRICT)
     ]
 )
 data class HealthSubjectEntity(
@@ -632,6 +697,7 @@ data class HealthSubjectEntity(
     @ColumnInfo(name = "subject_type") val subjectType: String,
     @ColumnInfo(name = "bird_id") val birdId: String? = null,
     @ColumnInfo(name = "cohort_id") val cohortId: String? = null,
+    @ColumnInfo(name = "assignment_id") val assignmentId: String? = null,
     @ColumnInfo(name = "created_at_utc") val createdAtUtc: String
 )
 
@@ -896,4 +962,123 @@ data class FeedingRecordEntity(
     @ColumnInfo(name = "quantity_fed") val quantityFed: Double,
     @ColumnInfo(name = "fed_at_utc") val fedAtUtc: String,
     @ColumnInfo(name = "fed_by_person_id") val fedByPersonId: String
+)
+
+
+/**
+ * GFM v3 canonical integer stock model. The v2 REAL-valued tables remain as
+ * immutable legacy history during migration; all new stock writes use base units.
+ */
+@Entity(
+    tableName = "v3_inventory_items",
+    indices = [Index(value = ["farm_id", "item_id"], unique = true), Index(value = ["farm_id", "name"], unique = true)],
+    foreignKeys = [ForeignKey(entity = FarmEntity::class, parentColumns = ["farm_id"], childColumns = ["farm_id"], onDelete = ForeignKey.RESTRICT)]
+)
+data class V3InventoryItemEntity(
+    @PrimaryKey @ColumnInfo(name = "item_id") val itemId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    val name: String,
+    @ColumnInfo(name = "category_code") val categoryCode: String,
+    @ColumnInfo(name = "base_unit_code") val baseUnitCode: String,
+    @ColumnInfo(name = "unit_scale") val unitScale: Long,
+    @ColumnInfo(name = "is_active") val isActive: Int
+)
+
+@Entity(
+    tableName = "v3_inventory_lots",
+    indices = [
+        Index(value = ["farm_id", "lot_id"], unique = true),
+        Index(value = ["farm_id", "item_id"]),
+        Index(value = ["farm_id", "item_id", "lot_code"], unique = true)
+    ],
+    foreignKeys = [ForeignKey(entity = V3InventoryItemEntity::class, parentColumns = ["farm_id", "item_id"], childColumns = ["farm_id", "item_id"], onDelete = ForeignKey.RESTRICT)]
+)
+data class V3InventoryLotEntity(
+    @PrimaryKey @ColumnInfo(name = "lot_id") val lotId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "item_id") val itemId: String,
+    @ColumnInfo(name = "lot_code") val lotCode: String,
+    @ColumnInfo(name = "expiry_date") val expiryDate: String?,
+    @ColumnInfo(name = "quality_state") val qualityState: String
+)
+
+@Entity(
+    tableName = "v3_stock_movements",
+    indices = [
+        Index(value = ["farm_id", "movement_id"], unique = true),
+        Index(value = ["farm_id", "idempotency_key"], unique = true),
+        Index(value = ["farm_id", "item_id", "occurred_at_utc"]),
+        Index(value = ["farm_id", "lot_id"]),
+        Index(value = ["farm_id", "recorded_by_person_id"])
+    ],
+    foreignKeys = [
+        ForeignKey(entity = V3InventoryItemEntity::class, parentColumns = ["farm_id", "item_id"], childColumns = ["farm_id", "item_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3InventoryLotEntity::class, parentColumns = ["farm_id", "lot_id"], childColumns = ["farm_id", "lot_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = FarmPersonLinkEntity::class, parentColumns = ["farm_id", "person_id"], childColumns = ["farm_id", "recorded_by_person_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class V3StockMovementEntity(
+    @PrimaryKey @ColumnInfo(name = "movement_id") val movementId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "item_id") val itemId: String,
+    @ColumnInfo(name = "lot_id") val lotId: String?,
+    @ColumnInfo(name = "movement_type") val movementType: String,
+    @ColumnInfo(name = "quantity_delta_base_units") val quantityDeltaBaseUnits: Long,
+    @ColumnInfo(name = "occurred_at_utc") val occurredAtUtc: String,
+    @ColumnInfo(name = "recorded_by_person_id") val recordedByPersonId: String,
+    @ColumnInfo(name = "source_type") val sourceType: String,
+    @ColumnInfo(name = "source_id") val sourceId: String,
+    @ColumnInfo(name = "idempotency_key") val idempotencyKey: String,
+    @ColumnInfo(name = "payload_hash") val payloadHash: String
+)
+
+
+/**
+ * C-10 evidence-backed reversal case for the canonical integer stock ledger.
+ * The planned inbound movement ID is stored before its append-only movement is inserted
+ * in the same database transaction; the database trigger binds the two records.
+ */
+@Entity(
+    tableName = "v3_stock_reversal_cases",
+    indices = [
+        Index(value = ["farm_id", "reversal_id"], unique = true),
+        Index(value = ["farm_id", "original_movement_id"]),
+        Index(value = ["farm_id", "inbound_movement_id"], unique = true),
+        Index(value = ["farm_id", "lot_id"]),
+        Index(value = ["farm_id", "actor_person_id"]),
+        Index(value = ["farm_id", "approver_person_id"]),
+        Index(value = ["farm_id", "verifier_person_id"]),
+        Index(value = ["farm_id", "idempotency_key"], unique = true)
+    ],
+    foreignKeys = [
+        ForeignKey(entity = FarmEntity::class, parentColumns = ["farm_id"], childColumns = ["farm_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3StockMovementEntity::class, parentColumns = ["farm_id", "movement_id"], childColumns = ["farm_id", "original_movement_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = V3InventoryLotEntity::class, parentColumns = ["farm_id", "lot_id"], childColumns = ["farm_id", "lot_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = FarmPersonLinkEntity::class, parentColumns = ["farm_id", "person_id"], childColumns = ["farm_id", "actor_person_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = FarmPersonLinkEntity::class, parentColumns = ["farm_id", "person_id"], childColumns = ["farm_id", "approver_person_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = FarmPersonLinkEntity::class, parentColumns = ["farm_id", "person_id"], childColumns = ["farm_id", "verifier_person_id"], onDelete = ForeignKey.RESTRICT)
+    ]
+)
+data class V3StockReversalCaseEntity(
+    @PrimaryKey @ColumnInfo(name = "reversal_id") val reversalId: String,
+    @ColumnInfo(name = "farm_id") val farmId: String,
+    @ColumnInfo(name = "original_movement_id") val originalMovementId: String,
+    @ColumnInfo(name = "inbound_movement_id") val inboundMovementId: String,
+    @ColumnInfo(name = "movement_payload_hash") val movementPayloadHash: String,
+    @ColumnInfo(name = "item_id") val itemId: String,
+    @ColumnInfo(name = "lot_id") val lotId: String,
+    @ColumnInfo(name = "reversed_quantity_base_units") val reversedQuantityBaseUnits: Long,
+    @ColumnInfo(name = "physical_count_base_units") val physicalCountBaseUnits: Long,
+    @ColumnInfo(name = "physical_condition") val physicalCondition: String,
+    @ColumnInfo(name = "inspection_method") val inspectionMethod: String,
+    @ColumnInfo(name = "inspected_at_utc") val inspectedAtUtc: String,
+    @ColumnInfo(name = "evidence_reference") val evidenceReference: String,
+    @ColumnInfo(name = "evidence_sha256") val evidenceSha256: String,
+    @ColumnInfo(name = "evidence_mime_type") val evidenceMimeType: String,
+    @ColumnInfo(name = "actor_person_id") val actorPersonId: String,
+    @ColumnInfo(name = "approver_person_id") val approverPersonId: String,
+    @ColumnInfo(name = "verifier_person_id") val verifierPersonId: String,
+    val reason: String,
+    @ColumnInfo(name = "idempotency_key") val idempotencyKey: String,
+    @ColumnInfo(name = "created_at_utc") val createdAtUtc: String
 )

@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">ကြက်ခြံ စီမံခန့်ခွဲမှု</string>
+    <string name="nav_home">ပင်မ</string>
+    <string name="nav_birds">ကြက်များ</string>
+    <string name="nav_breeding">မျိုးပွား</string>
+    <string name="nav_hatch">ဥဖောက်ခြင်း</string>
+    <string name="nav_more">အခြား</string>
+    <string name="action_back">နောက်သို့</string>
+    <string name="title_health">ကျန်းမာရေးနှင့် ကာကွယ်ဆေး</string>
+    <string name="title_inventory">အစာနှင့် ကုန်ပစ္စည်းစာရင်း</string>
+    <string name="title_feeding">အစာကျွေးခြင်း</string>
+    <string name="title_reports">ဖတ်ရှုရန် အစီရင်ခံစာများ</string>
+    <string name="settings_title">ဆက်တင်များ</string>
+    <string name="settings_subtitle">အင်တာနက်မလိုသော ခြံတစ်ခြံစနစ် · စက်အတွင်းသိမ်းဆည်းထားသော မှတ်တမ်းများ</string>
+    <string name="modules_title">လုပ်ဆောင်ချက်များ</string>
+    <string name="module_health">ကျန်းမာရေးနှင့် ကာကွယ်ဆေး</string>
+    <string name="module_inventory">အစာနှင့် ကုန်ပစ္စည်းစာရင်း</string>
+    <string name="module_feeding">အစာကျွေးခြင်း</string>
+    <string name="module_reports">ဖတ်ရှုရန် အစီရင်ခံစာများ</string>
+    <string name="appearance_title">အသွင်အပြင်</string>
+    <string name="language_title">ဘာသာစကား</string>
+    <string name="language_english">English</string>
+    <string name="language_burmese">မြန်မာ</string>
+    <string name="local_operator_title">လက်ရှိအသုံးပြုသူ</string>
+    <string name="local_operator_limitation">အင်တာနက်မလိုသော စက်တစ်လုံးတည်းတွင် ID မတူခြင်းသည် လူတစ်ဦးချင်း မတူကြောင်း သက်သေမပြနိုင်ပါ။</string>
+    <string name="no_active_operator">လက်ရှိအသုံးပြုသူ မရွေးချယ်ရသေးပါ။ မှတ်တမ်းပြောင်းလဲစေမည့် လုပ်ဆောင်ချက်များကို အသုံးပြုရန် အသုံးပြုသူတစ်ဦးကို ရွေးချယ်ပါ။</string>
+    <string name="active_operator">လက်ရှိအသုံးပြုသူ</string>
+    <string name="no_active_staff">ဤခြံအတွက် အသုံးပြုနိုင်သော ဝန်ထမ်းမရှိပါ။</string>
+    <string name="offline_data_title">စက်အတွင်းဒေတာ</string>
+    <string name="offline_data_description">စက်အတွင်းရှိ ဒေတာဘေ့စ်သည် မူရင်းမှတ်တမ်းဖြစ်သည်။ Cloud sync နှင့် အကောင့်ဝန်ဆောင်မှုများကို မဖွင့်ထားပါ။</string>
+    <string name="backup_restore_gate">Backup နှင့် Restore ကို အတည်ပြုထားသော ကုဒ်ဝှက်ဖိုင်ဖြင့်သာ အသုံးပြုနိုင်ပါမည်။</string>
+    <string name="stock_reversal_security_gate_title">Stock ပြန်လည်ထည့်သွင်းမှုကို ယာယီပိတ်ထားသည်</string>
+    <string name="stock_reversal_security_gate_message">အသစ်ပြန်လည်ထည့်သွင်းမှုများအတွက် အသုံးပြုသူ သီးခြားအတည်ပြုခြင်း၊ အထောက်အထားစစ်ဆေးခြင်းနှင့် ပြန်လည်အတည်ပြုဝင်ရောက်ခြင်းတို့ကို ပိုင်ရှင်က အတည်ပြုရန် လိုအပ်သည်။ ယခင်မှတ်တမ်းများကို ဆက်လက်ကြည့်ရှုနိုင်သည်။</string>
+    <string name="stock_reversal_disabled_action">လုံခြုံရေးအတည်ပြုချက် မရမချင်း ပိတ်ထားသည်</string>
+</resources>
