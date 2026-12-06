@@ -161,7 +161,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("trg_c10_reversal_inbound_disabled", sql)
         self.assertIn("trg_c10_v3_reversal_fail_closed", v3_overlay)
         self.assertIn("trg_c10_v3_inbound_fail_closed", v3_overlay)
-        self.assertIn("Legacy REAL Stock Reversal — Disabled", inventory)  # legacy REAL reversal path remains disabled
+        self.assertIn("R.string.legacy_stock_reversal_disabled_title", inventory)  # legacy REAL reversal path remains disabled
         self.assertIn("suspend fun reverseMovement(command: V3StockReversalCommand)", repository)
         self.assertNotIn('?: approvers.firstOrNull()', inventory)
         self.assertNotIn('?: approvers.first()', inventory)
@@ -170,7 +170,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("MIGRATION_3_4", migration)
         self.assertIn("trg_v3_stock_reversal_cases_validate", database)
         self.assertIn("trg_v3_stock_reversal_cases_security_gate", database)
-        self.assertIn("C-10 · Evidence-backed stock reversal", inventory)
+        self.assertIn("R.string.stock_reversal_history_title", inventory)
         self.assertIn("throw PolicyViolation.C10PhysicalVerificationUnavailable()", repository)
         self.assertIn("C10_REVERSAL_INBOUND", database)
 
@@ -189,7 +189,8 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("a.mime_type=NEW.evidence_mime_type", database)
         self.assertIn("c.movement_payload_hash=NEW.payload_hash", database)
         self.assertIn("stock_reversal_security_gate_message", inventory)
-        self.assertIn("enabled = false", inventory)
+        self.assertNotIn("reverseV3Movement(", inventory)
+        self.assertNotIn("c10EvidencePicker.launch", inventory)
         self.assertIn("trg_v3_c10_evidence_attachments_append_only_delete", database)
         self.assertIn("evidence_mime_type", entities)
         self.assertIn("Open evidence", inventory)
