@@ -354,7 +354,7 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn('const val FEEDING = "more/feeding"', destinations)
         self.assertIn('const val SETTINGS = "more/settings"', destinations)
         self.assertIn("onNavigateFeeding", home)
-        self.assertIn('QuickActionButton("Feeding"', home)
+        self.assertIn("QuickActionButton(stringResource(R.string.module_feeding)", home)
         self.assertIn("onNavigateFeeding = { navController.navigate(MoreSubRoute.FEEDING) }", navigation)
         self.assertIn("initialTab = 2", navigation)
         self.assertIn("remember(initialTab)", inventory)
