@@ -24,7 +24,7 @@ This branch is a reconstructed successor based on the recovered Room v2 source a
 
 ## C-10 evidence-backed reversal
 
-The integer-ledger C-10 workflow is now implemented; the legacy REAL reversal path remains disabled.
+The evidence-backed integer-ledger reversal schema and historical audit trail remain present, but new V3 reversal posting is now disabled at UI, repository and SQLite layers pending explicit product-owner security approval. The legacy REAL reversal path remains read-only.
 
 1. The operator selects an eligible lot-linked outbound movement (STOCK_ISSUE, VACCINATION_USAGE or ADJUSTMENT_OUT).
 2. The proposed reversal quantity must be positive and cannot exceed the original movement's unreversed quantity.
@@ -63,7 +63,7 @@ The branch workflow runs source safety guards, SQLite contract suites, migration
 
 Prior run #46584654237 checked an earlier commit: source safety guards passed and Android build/APK assembly passed, but one integer-stock Python assertion failed because the negative-balance trigger masked the movement-sign assertion. The fixture was corrected by seeding stock before exercising the sign guard.
 
-Current C-10 contract tests cover valid reversal, distinct accounts, owner/manager approval, quantity cap, physical-count reconciliation, evidence MIME mismatch, attachment immutability, orphan movement rejection and exact paired-movement payload binding. Room instrumentation covers v3→v4 migration, valid C-10 case creation, orphan rejection, attachment immutability and foreign-key integrity.
+The historical C-10 schema/migration contract tests cover valid reversal fixtures, distinct account IDs, owner/manager approval, quantity cap, physical-count reconciliation, evidence MIME mismatch, attachment immutability, orphan movement rejection and exact paired-movement payload binding. These fixture tests do not mean the current app permits new reversal posting. Current Room instrumentation now also checks the fail-closed database trigger on a fresh Room database.
 
 **Latest status:** Room v5 hatch integration is committed on the feature branch. No CI run, generated Room v5 schema review, Gradle build or emulator migration result is yet verified for the latest head.
 
@@ -74,7 +74,7 @@ Current C-10 contract tests cover valid reversal, distinct accounts, owner/manag
 - Room v3→v4 and v4→v5 migration instrumentation and emulator assertions pass.
 - Manual device validation covers evidence selection, persisted permission, hash re-check, role separation, physical count, audit trail and evidence opening.
 - A real farm physical count and witnessed C-10 sign-off are completed by authorized people.
-- Feeding-to-integer-ledger integration requires current-head CI/device verification; legacy REAL data reconciliation, backup/restore, Burmese localization, accessibility, release signing and full product acceptance remain separate gates.
+- Feeding-to-integer-ledger integration requires current-head CI/device verification; legacy REAL data reconciliation, backup/restore, full-app Burmese localization, accessibility, release signing and full product acceptance remain separate gates. Dedicated Feeding and Settings routes and Feeding resource localization have been added, but runtime rendering is not yet verified.
 
 Do not merge this draft PR or mark the product release-ready until the applicable acceptance gates are verified.
 
@@ -93,7 +93,7 @@ This addendum supersedes any earlier wording that could be read as declaring the
 ### C-10 status — implementation exists, approval does not
 The integer-ledger C-10 reversal code records physical count, condition, inspection method/time, evidence URI/hash/MIME, initiator, approver, verifier, and creates a compensating movement atomically. However, the current branch still accepts three local membership IDs; this does not prove three distinct human beings or independent credential re-authentication.
 
-The Notion Open Decisions Resolution and Architecture Decision Register retain local identity/C-10 as security approval gates. Therefore C-10 must not be described as independently verified or release-ready. Keep posting disabled at UI, repository and database layers unless the product owner explicitly approves and the source enforces the actor enrollment, credential verification, re-authentication and role model. Preserve historical data. Do not use ID separation alone as a security claim.
+The Notion Open Decisions Resolution and Architecture Decision Register retain local identity/C-10 as security approval gates. Therefore C-10 must not be described as independently verified or release-ready. The current source enforces the disabled state at UI, repository and SQLite layers. Re-enable posting only after the product owner explicitly approves and the source enforces actor enrollment, credential verification, re-authentication and role provisioning. Preserve historical data. Do not use ID separation alone as a security claim.
 
 ### Backup/Restore status
 No complete backup/restore implementation is present in this source tree. The encrypted portable backup format, vetted cryptographic library/KDF parameters, passphrase-loss behavior, attachment packaging, staged restore, pre-restore snapshot, atomic activation and rollback are still outstanding. These cryptographic/security choices remain approval gates. A warning card or placeholder is not a backup feature.
