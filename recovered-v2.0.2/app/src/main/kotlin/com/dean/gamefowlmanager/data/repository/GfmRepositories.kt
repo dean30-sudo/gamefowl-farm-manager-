@@ -1,11 +1,22 @@
 package com.dean.gamefowlmanager.data.repository
 
+import android.content.Context
+import android.net.Uri
+import dagger.hilt.android.qualifiers.ApplicationContext
+
 import androidx.room.withTransaction
 import com.dean.gamefowlmanager.data.local.*
 import com.dean.gamefowlmanager.domain.policy.*
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
+import org.json.JSONObject
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.math.MathContext
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,12 +37,37 @@ class CoreRepository @Inject constructor(
     suspend fun getMembership(farmId: String, personId: String): FarmPersonLinkEntity? =
         coreDao.getMembership(farmId, personId)
 
+    internal fun requireCurrentSessionActor(farmId: String, personId: String) {
+        val activeSession = sessionManager.session.value
+        require(activeSession.farmId == farmId && activeSession.personId == personId) {
+            "C-10 initiator must match the current active farm/operator session."
+        }
+    }
+
+    internal suspend fun requireActiveMembership(
+        farmId: String,
+        personId: String,
+        actionName: String
+    ): FarmPersonLinkEntity {
+        require(personId.isNotBlank()) { "RBAC violation: $actionName requires a membership ID." }
+        val membership = coreDao.getMembership(farmId, personId)
+            ?: throw IllegalArgumentException("RBAC violation: $actionName requires farm membership.")
+        require(membership.isActive == 1) {
+            "RBAC violation: $actionName requires an active farm member."
+        }
+        return membership
+    }
+
     internal suspend fun requireActiveOperator(
         farmId: String,
         personId: String,
         actionName: String
     ): FarmPersonLinkEntity {
         require(personId.isNotBlank()) { "RBAC violation: $actionName requires an active operator ID." }
+        val activeSession = sessionManager.session.value
+        require(activeSession.farmId == farmId && activeSession.personId == personId) {
+            "RBAC violation: $actionName must be performed by the explicitly selected active farm operator."
+        }
         val membership = coreDao.getMembership(farmId, personId)
         val role = membership?.let { runCatching { FarmRole.valueOf(it.role) }.getOrNull() }
         GfmBusinessRules.requireActiveMutatorRole(role, membership?.isActive == 1, actionName)
@@ -579,21 +615,8 @@ class BirdRepository @Inject constructor(
                     reviewNote = reviewNote
                 )
             )
-            if (decision == CorrectionCaseState.APPROVED) {
-                birdDao.insertStatusEvent(
-                    BirdStatusEventEntity(
-                        eventId = existing.reservedSuccessorEventId,
-                        farmId = existing.farmId,
-                        birdId = existing.birdId,
-                        status = existing.proposedStatus,
-                        effectiveAtUtc = now,
-                        recordedByPersonId = reviewerPersonId,
-                        reason = "Approved correction case ${existing.caseId}: $reviewNote",
-                        isCorrectionSuccessor = 1,
-                        supersedesEventId = existing.sourceEventId
-                    )
-                )
-            }
+            // C-07 successor event is created atomically by the Room v3 database trigger.
+            // Keep the repository as the single case-review transaction coordinator.
             coreDao.insertActivityLog(
                 ActivityLogEntity(
                     activityId = "act-${UUID.randomUUID()}",
@@ -833,8 +856,12 @@ class HatchRepository @Inject constructor(
         val id = "ias-${UUID.randomUUID()}"
         db.withTransaction {
             val lot = hatchDao.getEggLot(farmId, sourceLotId) ?: throw IllegalArgumentException("Egg lot not found in active farm.")
-            require(hatchDao.getCycle(farmId, cycleId) != null) { "Incubation cycle not found in active farm." }
-            require(hatchDao.assignedQuantityForLot(farmId, sourceLotId) + quantitySet <= lot.eggCount) { "Aggregate assignments cannot exceed the source lot count." }
+            val cycle = hatchDao.getCycle(farmId, cycleId)
+                ?: throw IllegalArgumentException("Incubation cycle not found in active farm.")
+            require(cycle.status == "ACTIVE") {
+                "Egg lots can only be assigned to an ACTIVE incubation cycle."
+            }
+            require(hatchDao.assignedQuantityForLot(farmId, sourceLotId) + quantitySet.toLong() <= lot.eggCount.toLong()) { "Aggregate assignments cannot exceed the source lot count." }
             hatchDao.insertAssignment(IncubationAssignmentEntity(id, farmId, cycleId, sourceLotId, quantitySet, Instant.now().toString()))
         }
         return id
@@ -844,12 +871,38 @@ class HatchRepository @Inject constructor(
     ): String {
         coreRepository.requireActiveOperator(farmId, actorPersonId, "recordAggregateOutcome")
         require(listOf(hatched, failed, infertile, unknown).all { it >= 0 }) { "Outcome counts must be non-negative." }
-        require(hatched + failed + infertile + unknown > 0) { "At least one outcome count is required." }
+        require(listOf(hatched, failed, infertile, unknown).any { it > 0 }) { "At least one outcome count is required." }
         val id = "ho-${UUID.randomUUID()}"
         db.withTransaction {
-            val assignment = hatchDao.getAssignment(farmId, assignmentId) ?: throw IllegalArgumentException("Assignment not found in active farm.")
-            require(hatchDao.cumulativeOutcomeQuantity(farmId, assignmentId) + hatched + failed + infertile + unknown <= assignment.quantitySet) { "Cumulative outcomes cannot exceed quantity_set." }
-            hatchDao.insertOutcome(HatchOutcomeEntity(id, farmId, assignmentId, hatched, failed, infertile, unknown, Instant.now().toString(), note.trim()))
+            val assignment = hatchDao.getAssignment(farmId, assignmentId)
+                ?: throw IllegalArgumentException("Assignment not found in active farm.")
+            val cycle = hatchDao.getCycle(farmId, assignment.cycleId)
+                ?: throw IllegalArgumentException("Incubation cycle not found in active farm.")
+            require(cycle.status != "ABORTED") {
+                "Hatch policy guard: Cannot record an outcome against an ABORTED incubation cycle."
+            }
+            require(note.trim().length <= 500) { "Hatch outcome note is too long." }
+            val total = listOf(hatched, failed, infertile, unknown).sumOf { it.toLong() }
+            val alreadyRecorded = hatchDao.cumulativeOutcomeQuantity(farmId, assignmentId)
+            require(alreadyRecorded + total <= assignment.quantitySet.toLong()) {
+                "Cumulative outcomes cannot exceed quantity_set."
+            }
+            val now = Instant.now().toString()
+            hatchDao.insertOutcome(
+                HatchOutcomeEntity(id, farmId, assignmentId, hatched, failed, infertile, unknown, now, note.trim())
+            )
+            coreDao.insertAuditLog(
+                AuditLogEntity(
+                    auditId = "aud-${UUID.randomUUID()}",
+                    farmId = farmId,
+                    actorPersonId = actorPersonId,
+                    entityType = "INCUBATION_ASSIGNMENT",
+                    entityId = assignmentId,
+                    action = "RECORD_AGGREGATE_HATCH_OUTCOME",
+                    detailJson = "{\\"hatched\\":$hatched,\\"failed\\":$failed,\\"infertile\\":$infertile,\\"unknown\\":$unknown}",
+                    createdAtUtc = now
+                )
+            )
         }
         return id
     }
@@ -969,150 +1022,72 @@ class HatchRepository @Inject constructor(
      * Atomically records a HatchBatch, creates a ChickCohort, and appends the
      * INITIAL_HATCH ChickCohortCountEventEntity inside a single transaction.
      */
+    /** Legacy writer disabled in schema v5; historical rows remain preserved and read-only. */
+    @Deprecated("Use aggregate incubation assignment and outcome workflow")
     suspend fun recordHatchBatchWithCohort(
-        farmId: String,
-        cycleId: String,
-        eggsSet: Int,
-        chicksHatched: Int,
-        unhatchedCount: Int,
-        cohortLabel: String,
-        actorPersonId: String,
+        farmId: String, cycleId: String, eggsSet: Int, chicksHatched: Int,
+        unhatchedCount: Int, cohortLabel: String, actorPersonId: String,
         idempotencyKey: String? = null
     ): String {
         coreRepository.requireActiveOperator(farmId, actorPersonId, "recordHatchBatchWithCohort")
-        GfmBusinessRules.validateHatchCounts(eggsSet, chicksHatched, unhatchedCount)
-        val cleanLabel = cohortLabel.trim()
-        require(cleanLabel.isNotEmpty()) { "Cohort label is required." }
-        val cycle = hatchDao.getCycle(farmId, cycleId)
-            ?: throw IllegalArgumentException("Incubation cycle $cycleId not found")
-        require(cycle.status != "ABORTED") {
-            "Hatch policy guard: Cannot record a hatch batch on an ABORTED cycle."
-        }
-
-        return coreRepository.runIdempotent(farmId, idempotencyKey, "RECORD_HATCH_BATCH") {
-            val now = Instant.now().toString()
-            val batchId = "hb-${UUID.randomUUID()}"
-            val cohortId = "coh-${UUID.randomUUID()}"
-            db.withTransaction {
-                hatchDao.insertHatchBatch(
-                    HatchBatchEntity(
-                        batchId = batchId,
-                        farmId = farmId,
-                        cycleId = cycleId,
-                        hatchedAtUtc = now,
-                        eggsSet = eggsSet,
-                        chicksHatched = chicksHatched,
-                        unhatchedCount = unhatchedCount
-                    )
-                )
-                hatchDao.insertCohort(
-                    ChickCohortEntity(
-                        cohortId = cohortId,
-                        farmId = farmId,
-                        batchId = batchId,
-                        cohortLabel = cleanLabel,
-                        createdAtUtc = now
-                    )
-                )
-                hatchDao.insertCohortCountEvent(
-                    ChickCohortCountEventEntity(
-                        eventId = "cce-${UUID.randomUUID()}",
-                        farmId = farmId,
-                        cohortId = cohortId,
-                        eventType = "INITIAL_HATCH",
-                        deltaCount = chicksHatched,
-                        occurredAtUtc = now,
-                        note = "Initial hatch batch ($eggsSet eggs set)"
-                    )
-                )
-                coreDao.insertActivityLog(
-                    ActivityLogEntity(
-                        activityId = "act-${UUID.randomUUID()}",
-                        farmId = farmId,
-                        actorPersonId = actorPersonId,
-                        moduleName = "HATCH",
-                        summary = "Recorded hatch '$cleanLabel': $chicksHatched/$eggsSet chicks",
-                        occurredAtUtc = now
-                    )
-                )
-            }
-            cohortId
-        }
+        throw IllegalStateException("Legacy hatch_batch creation is disabled. Record outcomes against an incubation assignment.")
     }
 
+    @Deprecated("Use assignment-scoped chick mortality")
     suspend fun recordCohortCountDelta(
-        farmId: String,
-        cohortId: String,
-        eventType: String,
-        deltaCount: Int,
-        note: String,
-        actorPersonId: String
+        farmId: String, cohortId: String, eventType: String, deltaCount: Int,
+        note: String, actorPersonId: String
     ) {
         coreRepository.requireActiveOperator(farmId, actorPersonId, "recordCohortCountDelta")
-        val now = Instant.now().toString()
-        db.withTransaction {
-            val current = hatchDao.getCohortCount(farmId, cohortId)
-            require(current + deltaCount >= 0) {
-                "Cohort count cannot drop below zero (current: $current, delta: $deltaCount)."
-            }
-            hatchDao.insertCohortCountEvent(
-                ChickCohortCountEventEntity(
-                    eventId = "cce-${UUID.randomUUID()}",
-                    farmId = farmId,
-                    cohortId = cohortId,
-                    eventType = eventType,
-                    deltaCount = deltaCount,
-                    occurredAtUtc = now,
-                    note = note.trim()
-                )
-            )
-            coreDao.insertAuditLog(
-                AuditLogEntity(
-                    auditId = "aud-${UUID.randomUUID()}",
-                    farmId = farmId,
-                    actorPersonId = actorPersonId,
-                    entityType = "CHICK_COHORT",
-                    entityId = cohortId,
-                    action = eventType,
-                    detailJson = "{\"deltaCount\":$deltaCount}",
-                    createdAtUtc = now
-                )
-            )
-        }
+        throw IllegalStateException("Legacy chick cohort writes are disabled. Use the canonical incubation assignment.")
     }
 
-    /**
-     * Atomically promotes one chick from a cohort into an identified Bird record,
-     * creates its initial ACTIVE status event, records cohort membership,
-     * and appends a -1 INDIVIDUAL_IDENTIFICATION count ledger event.
-     */
     suspend fun identifyChickAsBird(
         farmId: String,
-        cohortId: String,
+        assignmentId: String,
         wingBand: String,
         callName: String,
         sex: String,
         recordedByPersonId: String,
+        idempotencyKey: String,
         notes: String = ""
     ): String {
         coreRepository.requireActiveOperator(farmId, recordedByPersonId, "identifyChickAsBird")
         val cleanBand = wingBand.trim()
         val cleanName = callName.trim()
+        val cleanNotes = notes.trim()
         require(cleanBand.isNotEmpty() && cleanName.isNotEmpty()) {
             "Wing band and call name are required when identifying a chick."
         }
-        val now = Instant.now().toString()
-        val birdId = "bird-${UUID.randomUUID()}"
-        val statusEventId = "bse-${UUID.randomUUID()}"
-        val membershipId = "bcm-${UUID.randomUUID()}"
-        val countEventId = "cce-${UUID.randomUUID()}"
+        require(sex in setOf("MALE", "FEMALE", "UNKNOWN")) { "Sex must be MALE, FEMALE or UNKNOWN." }
+        require(idempotencyKey.isNotBlank() && idempotencyKey.length <= 128) { "A valid identification idempotency key is required." }
+        require(cleanBand.length <= 64 && cleanName.length <= 100 && cleanNotes.length <= 1000) {
+            "Bird identification details exceed the supported length."
+        }
+        val canonicalPayload = listOf("INDIVIDUAL_IDENTIFICATION", farmId, assignmentId, cleanBand, cleanName, sex, cleanNotes, recordedByPersonId)
+            .joinToString("") { value -> "${value.length}:$value" }
+        val payloadHash = MessageDigest.getInstance("SHA-256").digest(
+            canonicalPayload.toByteArray(StandardCharsets.UTF_8)
+        ).joinToString("") { "%02x".format(it) }
 
-        db.withTransaction {
-            val cohort = hatchDao.getCohort(farmId, cohortId)
-                ?: throw IllegalArgumentException("Cohort $cohortId not found in farm $farmId")
-            val remaining = hatchDao.getCohortCount(farmId, cohortId)
-            require(remaining >= 1) { "Cohort ${cohort.cohortLabel} has no remaining unidentified chicks." }
+        return db.withTransaction {
+            hatchDao.getBirdHatchSourceLinkByIdempotencyKey(farmId, idempotencyKey.trim())?.let { prior ->
+                require(prior.payloadHash == payloadHash) {
+                    "Identification idempotency key was already used with different Bird details."
+                }
+                return@withTransaction prior.birdId
+            }
+            val assignment = hatchDao.getAssignment(farmId, assignmentId)
+                ?: throw IllegalArgumentException("Incubation assignment not found in active farm.")
+            val cycle = hatchDao.getCycle(farmId, assignment.cycleId)
+                ?: throw IllegalArgumentException("Incubation cycle not found in active farm.")
+            require(cycle.status != "ABORTED") { "Cannot identify chicks from an ABORTED incubation cycle." }
+            require(hatchDao.getAssignmentAvailableChicks(farmId, assignmentId) > 0L) {
+                "No unidentified hatched chicks remain for this assignment."
+            }
 
+            val now = Instant.now().toString()
+            val birdId = "bird-${UUID.randomUUID()}"
             birdDao.insertBird(
                 BirdEntity(
                     birdId = birdId,
@@ -1120,38 +1095,45 @@ class HatchRepository @Inject constructor(
                     wingBand = cleanBand,
                     callName = cleanName,
                     sex = sex,
-                    notes = notes.trim(),
+                    notes = cleanNotes,
                     createdAtUtc = now
                 )
             )
             birdDao.insertStatusEvent(
                 BirdStatusEventEntity(
-                    eventId = statusEventId,
+                    eventId = "bse-${UUID.randomUUID()}",
                     farmId = farmId,
                     birdId = birdId,
                     status = BirdStatus.ACTIVE.name,
                     effectiveAtUtc = now,
                     recordedByPersonId = recordedByPersonId,
-                    reason = "Identified from cohort ${cohort.cohortLabel}"
+                    reason = "Individually identified from incubation assignment $assignmentId"
                 )
             )
-            hatchDao.insertBirdCohortMembership(
-                BirdCohortMembershipEntity(
-                    membershipId = membershipId,
+            hatchDao.insertBirdHatchSourceLink(
+                BirdHatchSourceLinkEntity(
+                    linkId = "bhsl-${UUID.randomUUID()}",
                     farmId = farmId,
                     birdId = birdId,
-                    cohortId = cohortId,
-                    identifiedAtUtc = now
+                    assignmentId = assignmentId,
+                    idempotencyKey = idempotencyKey.trim(),
+                    payloadHash = payloadHash,
+                    recordedByPersonId = recordedByPersonId,
+                    linkedAtUtc = now
                 )
             )
-            hatchDao.insertCohortCountEvent(
-                ChickCohortCountEventEntity(
-                    eventId = countEventId,
+            hatchDao.insertHatchChickEvent(
+                HatchChickEventEntity(
+                    eventId = "hce-${UUID.randomUUID()}",
                     farmId = farmId,
-                    cohortId = cohortId,
+                    assignmentId = assignmentId,
                     eventType = "INDIVIDUAL_IDENTIFICATION",
                     deltaCount = -1,
+                    birdId = birdId,
+                    idempotencyKey = idempotencyKey.trim(),
+                    payloadHash = payloadHash,
                     occurredAtUtc = now,
+                    recordedByPersonId = recordedByPersonId,
                     note = "Identified $cleanBand ($cleanName)"
                 )
             )
@@ -1160,16 +1142,87 @@ class HatchRepository @Inject constructor(
                     auditId = "aud-${UUID.randomUUID()}",
                     farmId = farmId,
                     actorPersonId = recordedByPersonId,
-                    entityType = "CHICK_COHORT",
-                    entityId = cohortId,
-                    action = "IDENTIFY_CHICK",
-                    detailJson = "{\"birdId\":\"$birdId\",\"wingBand\":\"$cleanBand\"}",
+                    entityType = "INCUBATION_ASSIGNMENT",
+                    entityId = assignmentId,
+                    action = "IDENTIFY_HATCHED_CHICK_AS_BIRD",
+                    detailJson = JSONObject().put("birdId", birdId).put("wingBand", cleanBand).toString(),
+                    createdAtUtc = now
+                )
+            )
+            birdId
+        }
+    }
+
+    suspend fun recordChickMortality(
+        farmId: String,
+        assignmentId: String,
+        count: Int,
+        note: String,
+        actorPersonId: String,
+        idempotencyKey: String
+    ) {
+        coreRepository.requireActiveOperator(farmId, actorPersonId, "recordChickMortality")
+        require(count > 0) { "Mortality count must be positive." }
+        val cleanNote = note.trim()
+        require(cleanNote.length in 3..500) { "Mortality observation must be 3 to 500 characters." }
+        require(idempotencyKey.isNotBlank() && idempotencyKey.length <= 128) { "A valid mortality idempotency key is required." }
+        val canonicalPayload = listOf("MORTALITY", farmId, assignmentId, count.toString(), cleanNote, actorPersonId)
+            .joinToString("") { value -> "${value.length}:$value" }
+        val payloadHash = MessageDigest.getInstance("SHA-256").digest(
+            canonicalPayload.toByteArray(StandardCharsets.UTF_8)
+        ).joinToString("") { "%02x".format(it) }
+        db.withTransaction {
+            hatchDao.getHatchChickEventByIdempotencyKey(farmId, idempotencyKey.trim())?.let { prior ->
+                require(prior.payloadHash == payloadHash) {
+                    "Mortality idempotency key was already used with a different payload."
+                }
+                return@withTransaction
+            }
+            val assignment = hatchDao.getAssignment(farmId, assignmentId)
+                ?: throw IllegalArgumentException("Incubation assignment not found in active farm.")
+            val cycle = hatchDao.getCycle(farmId, assignment.cycleId)
+                ?: throw IllegalArgumentException("Incubation cycle not found in active farm.")
+            require(cycle.status != "ABORTED") { "Cannot record chick mortality against an ABORTED cycle." }
+            require(count.toLong() <= hatchDao.getAssignmentAvailableChicks(farmId, assignmentId)) {
+                "Mortality count exceeds unidentified hatched chicks remaining."
+            }
+            val now = Instant.now().toString()
+            hatchDao.insertHatchChickEvent(
+                HatchChickEventEntity(
+                    eventId = "hce-${UUID.randomUUID()}",
+                    farmId = farmId,
+                    assignmentId = assignmentId,
+                    eventType = "MORTALITY",
+                    deltaCount = -count,
+                    birdId = null,
+                    idempotencyKey = idempotencyKey.trim(),
+                    payloadHash = payloadHash,
+                    occurredAtUtc = now,
+                    recordedByPersonId = actorPersonId,
+                    note = cleanNote
+                )
+            )
+            coreDao.insertAuditLog(
+                AuditLogEntity(
+                    auditId = "aud-${UUID.randomUUID()}",
+                    farmId = farmId,
+                    actorPersonId = actorPersonId,
+                    entityType = "INCUBATION_ASSIGNMENT",
+                    entityId = assignmentId,
+                    action = "RECORD_CHICK_MORTALITY",
+                    detailJson = "{\\"count\\":$count}",
                     createdAtUtc = now
                 )
             )
         }
-        return birdId
     }
+
+    fun observeHatchChickEvents(farmId: String) = hatchDao.observeHatchChickEvents(farmId)
+    fun observeBirdHatchSourceLinks(farmId: String) = hatchDao.observeBirdHatchSourceLinks(farmId)
+    suspend fun getAssignmentAvailableChicks(farmId: String, assignmentId: String) =
+        hatchDao.getAssignmentAvailableChicks(farmId, assignmentId)
+
+
 }
 
 @Singleton
@@ -1177,7 +1230,8 @@ class HealthRepository @Inject constructor(
     private val db: GfmDatabase,
     private val healthDao: HealthDao,
     private val coreDao: CoreDao,
-    private val coreRepository: CoreRepository
+    private val coreRepository: CoreRepository,
+    private val hatchDao: HatchDao
 ) {
     fun observeHealthSubjects(farmId: String) = healthDao.observeHealthSubjects(farmId)
     fun observeHealthCases(farmId: String) = healthDao.observeHealthCases(farmId)
@@ -1190,14 +1244,27 @@ class HealthRepository @Inject constructor(
         farmId: String,
         subjectType: String,
         birdId: String?,
-        cohortId: String?
+        cohortId: String?,
+        assignmentId: String?
     ): String {
-        val existing = if (subjectType == "BIRD") {
-            require(!birdId.isNullOrBlank()) { "Bird ID is required for BIRD health subject." }
-            healthDao.getHealthSubjectByBird(farmId, birdId)
-        } else {
-            require(!cohortId.isNullOrBlank()) { "Cohort ID is required for CHICK_COHORT health subject." }
-            healthDao.getHealthSubjectByCohort(farmId, cohortId)
+        val existing = when (subjectType) {
+            "BIRD" -> {
+                require(!birdId.isNullOrBlank()) { "Bird ID is required for BIRD health subject." }
+                healthDao.getHealthSubjectByBird(farmId, birdId)
+            }
+            "CHICK_COHORT" -> {
+                require(!cohortId.isNullOrBlank()) { "Cohort ID is required for legacy CHICK_COHORT health subject." }
+                healthDao.getHealthSubjectByCohort(farmId, cohortId)
+            }
+            "HATCH_ASSIGNMENT" -> {
+                require(!assignmentId.isNullOrBlank()) { "Incubation assignment ID is required for HATCH_ASSIGNMENT health subject." }
+                requireNotNull(hatchDao.getAssignment(farmId, assignmentId)) { "Incubation assignment not found in active farm." }
+                require(hatchDao.getAssignmentAvailableChicks(farmId, assignmentId) > 0L) {
+                    "No unidentified hatched chicks remain for this health subject."
+                }
+                healthDao.getHealthSubjectByAssignment(farmId, assignmentId)
+            }
+            else -> throw IllegalArgumentException("Unsupported health subject type: $subjectType")
         }
         if (existing != null) return existing.subjectId
 
@@ -1209,6 +1276,7 @@ class HealthRepository @Inject constructor(
                 subjectType = subjectType,
                 birdId = if (subjectType == "BIRD") birdId else null,
                 cohortId = if (subjectType == "CHICK_COHORT") cohortId else null,
+                assignmentId = if (subjectType == "HATCH_ASSIGNMENT") assignmentId else null,
                 createdAtUtc = Instant.now().toString()
             )
         )
@@ -1220,6 +1288,7 @@ class HealthRepository @Inject constructor(
         subjectType: String,
         birdId: String?,
         cohortId: String?,
+        assignmentId: String?,
         title: String,
         severity: String,
         notes: String,
@@ -1232,7 +1301,7 @@ class HealthRepository @Inject constructor(
         val caseId = "hc-${UUID.randomUUID()}"
 
         db.withTransaction {
-            val subjectId = getOrCreateSubject(farmId, subjectType, birdId, cohortId)
+            val subjectId = getOrCreateSubject(farmId, subjectType, birdId, cohortId, assignmentId)
             healthDao.insertHealthCase(
                 HealthCaseEntity(
                     caseId = caseId,
@@ -1364,6 +1433,7 @@ class HealthRepository @Inject constructor(
         subjectType: String,
         birdId: String?,
         cohortId: String?,
+        assignmentId: String?,
         administeredByPersonId: String,
         lotNumber: String,
         nextDueAtUtc: String?
@@ -1378,7 +1448,7 @@ class HealthRepository @Inject constructor(
         val now = Instant.now().toString()
         val vaccId = "vac-${UUID.randomUUID()}"
         db.withTransaction {
-            val subjectId = getOrCreateSubject(farmId, subjectType, birdId, cohortId)
+            val subjectId = getOrCreateSubject(farmId, subjectType, birdId, cohortId, assignmentId)
             healthDao.insertVaccinationRecord(
                 VaccinationRecordEntity(
                     vaccinationId = vaccId,
@@ -1643,4 +1713,259 @@ class InventoryRepository @Inject constructor(
         // recordStockMovement(); the append-only movement ledger remains the sole stock source.
     }
 
+}
+
+
+/** Exact decimal conversion: fractional quantities not representable at unitScale are rejected. */
+object V3StockUnits {
+    fun toBaseUnits(quantity: BigDecimal, unitScale: Long): Long {
+        require(unitScale > 0L) { "unitScale must be positive" }
+        require(quantity.signum() >= 0) { "quantity cannot be negative" }
+        return quantity.multiply(BigDecimal.valueOf(unitScale))
+            .setScale(0, RoundingMode.UNNECESSARY)
+            .longValueExact()
+    }
+
+    fun fromBaseUnits(quantityBaseUnits: Long, unitScale: Long): BigDecimal {
+        require(unitScale > 0L) { "unitScale must be positive" }
+        return BigDecimal.valueOf(quantityBaseUnits).divide(BigDecimal.valueOf(unitScale), MathContext.DECIMAL128)
+    }
+}
+
+
+data class V3StockReversalCommand(
+    val farmId: String,
+    val originalMovementId: String,
+    val reversedQuantity: BigDecimal,
+    val physicalCount: BigDecimal,
+    val physicalCondition: String,
+    val inspectionMethod: String,
+    val inspectedAtUtc: String,
+    val evidenceReference: String,
+    val evidenceSha256: String,
+    val evidenceMimeType: String,
+    val actorPersonId: String,
+    val approverPersonId: String,
+    val verifierPersonId: String,
+    val reason: String,
+    val idempotencyKey: String
+)
+
+data class V3StockMovementCommand(
+    val farmId: String,
+    val itemId: String,
+    val lotId: String?,
+    val movementType: String,
+    val quantity: BigDecimal,
+    val occurredAtUtc: String,
+    val recordedByPersonId: String,
+    val sourceType: String,
+    val sourceId: String,
+    val idempotencyKey: String
+)
+
+/**
+ * New stock writes use this integer ledger only. Legacy Double-based stock
+ * tables are retained for historical reads and are not silently converted.
+ */
+@Singleton
+class V3StockRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val db: GfmDatabase,
+    private val dao: V3StockDao,
+    private val coreDao: CoreDao,
+    private val coreRepository: CoreRepository
+) {
+    fun observeItems(farmId: String): Flow<List<V3InventoryItemEntity>> = dao.observeItems(farmId)
+
+    fun observeLots(farmId: String): Flow<List<V3InventoryLotEntity>> = dao.observeLots(farmId)
+
+    suspend fun createItem(
+        farmId: String, actorPersonId: String, name: String,
+        categoryCode: String, baseUnitCode: String, unitScale: Long
+    ): String = db.withTransaction {
+        coreRepository.requireActiveOperator(farmId, actorPersonId, "createV3InventoryItem")
+        require(name.isNotBlank() && categoryCode.isNotBlank() && baseUnitCode.isNotBlank() && unitScale > 0L)
+        val id = UUID.randomUUID().toString()
+        dao.insertItem(V3InventoryItemEntity(id, farmId, name.trim(), categoryCode, baseUnitCode, unitScale, 1))
+        id
+    }
+
+    suspend fun createLot(
+        farmId: String, actorPersonId: String, itemId: String,
+        lotCode: String, expiryDate: String?, qualityState: String = "USABLE"
+    ): String = db.withTransaction {
+        coreRepository.requireActiveOperator(farmId, actorPersonId, "createV3InventoryLot")
+        require(dao.getActiveItem(farmId, itemId) != null) { "Inventory item not found" }
+        require(lotCode.isNotBlank())
+        expiryDate?.let { LocalDate.parse(it) }
+        require(qualityState in setOf("USABLE","DAMAGED","QUARANTINED","EXPIRED"))
+        val id = UUID.randomUUID().toString()
+        dao.insertLot(V3InventoryLotEntity(id, farmId, itemId, lotCode.trim(), expiryDate, qualityState))
+        id
+    }
+
+    suspend fun recordMovement(command: V3StockMovementCommand): V3StockMovementEntity = db.withTransaction {
+        coreRepository.requireActiveOperator(command.farmId, command.recordedByPersonId, "recordV3StockMovement")
+        require(command.idempotencyKey.isNotBlank() && command.sourceType.isNotBlank() && command.sourceId.isNotBlank())
+        Instant.parse(command.occurredAtUtc)
+        val item = requireNotNull(dao.getActiveItem(command.farmId, command.itemId)) { "Active inventory item not found" }
+        require(command.quantity.signum() > 0) { "Stock quantity must be positive" }
+        val baseUnits = V3StockUnits.toBaseUnits(command.quantity, item.unitScale)
+        require(baseUnits > 0L) { "Stock quantity rounds to zero base units" }
+        val inbound = setOf("GOODS_RECEIPT","ADJUSTMENT_IN")
+        val outbound = setOf("STOCK_ISSUE","VACCINATION_USAGE","ADJUSTMENT_OUT")
+        require(command.movementType in inbound + outbound) {
+            "Unsupported stock movement; C-10 REVERSAL_INBOUND remains disabled in v3"
+        }
+        val delta = if (command.movementType in inbound) baseUnits else -baseUnits
+        val payloadHash = digest(listOf(command.farmId,command.itemId,command.lotId.orEmpty(),
+            command.movementType,baseUnits.toString(),command.occurredAtUtc,
+            command.recordedByPersonId,command.sourceType,command.sourceId).joinToString("|"))
+        dao.getByIdempotencyKey(command.farmId, command.idempotencyKey)?.let { existing ->
+            require(existing.payloadHash == payloadHash) {
+                "Idempotency key was already used with a different stock movement payload"
+            }
+            return@withTransaction existing
+        }
+        val lot = command.lotId?.let { lotId ->
+            requireNotNull(dao.getLot(command.farmId, lotId)) { "Inventory lot not found" }.also {
+                require(it.itemId == command.itemId) { "Lot belongs to a different item" }
+            }
+        }
+        if (delta < 0L) {
+            // Every outbound movement consumes the item-wide balance, including lot-specific issues.
+            require(Math.addExact(dao.getItemBalance(command.farmId, command.itemId), delta) >= 0L) {
+                "Insufficient item balance"
+            }
+            if (lot != null) {
+                require(lot.qualityState == "USABLE") { "Damaged, quarantined or expired lots cannot be issued" }
+                require(lot.expiryDate == null || lot.expiryDate >= command.occurredAtUtc.take(10)) {
+                    "Expired lot cannot be issued"
+                }
+                require(Math.addExact(dao.getLotBalance(command.farmId, command.lotId!!), delta) >= 0L) {
+                    "Insufficient lot balance"
+                }
+            }
+        }
+        val movement = V3StockMovementEntity(
+            UUID.randomUUID().toString(), command.farmId, command.itemId, command.lotId,
+            command.movementType, delta, command.occurredAtUtc, command.recordedByPersonId,
+            command.sourceType, command.sourceId, command.idempotencyKey, payloadHash
+        )
+        dao.insertMovement(movement)
+        movement
+    }
+
+
+    fun observeReversalCases(farmId: String): Flow<List<V3StockReversalCaseEntity>> =
+        dao.observeReversalCases(farmId)
+
+    /**
+     * Reconcile an eligible outbound movement against an independently recorded physical count.
+     * Three separate active membership accounts and an owner/manager approval are required.
+     * This is account-level separation; the offline app cannot biometrically prove three humans.
+     */
+    /**
+     * Explicit feed issue action. Feeding observations never call this method;
+     * the operator must separately confirm the actual quantity issued.
+     */
+    suspend fun issueFeedConsumption(
+        farmId: String,
+        itemId: String,
+        lotId: String,
+        quantity: BigDecimal,
+        actorPersonId: String,
+        feedingReference: String,
+        idempotencyKey: String
+    ): V3StockMovementEntity = db.withTransaction {
+        coreRepository.requireActiveOperator(farmId, actorPersonId, "issueFeedConsumption")
+        val reference = feedingReference.trim()
+        val key = idempotencyKey.trim()
+        require(reference.isNotBlank()) { "Feeding reference is required." }
+        require(key.isNotBlank()) { "Idempotency key is required." }
+        val item = requireNotNull(dao.getActiveItem(farmId, itemId)) { "Active feed item not found." }
+        require(item.categoryCode.equals("FEED", ignoreCase = true)) {
+            "Only inventory items categorized as FEED can be issued through feeding."
+        }
+        val lot = requireNotNull(dao.getLot(farmId, lotId)) { "Feed lot not found." }
+        require(lot.itemId == itemId) { "Selected feed lot belongs to another item." }
+        val baseUnits = V3StockUnits.toBaseUnits(quantity, item.unitScale)
+        require(baseUnits > 0L) { "Feed issue quantity must be positive at the item's configured precision." }
+
+        // The timestamp is generated only for a new movement. A retry with the same
+        // business payload returns the original movement instead of hashing a new time.
+        dao.getByIdempotencyKey(farmId, key)?.let { prior ->
+            require(
+                prior.itemId == itemId &&
+                    prior.lotId == lotId &&
+                    prior.movementType == "STOCK_ISSUE" &&
+                    prior.quantityDeltaBaseUnits == -baseUnits &&
+                    prior.recordedByPersonId == actorPersonId &&
+                    prior.sourceType == "FEEDING" &&
+                    prior.sourceId == reference
+            ) {
+                "Feed issue idempotency key was already used for a different payload."
+            }
+            return@withTransaction prior
+        }
+
+        val movement = recordMovement(
+            V3StockMovementCommand(
+                farmId = farmId,
+                itemId = itemId,
+                lotId = lotId,
+                movementType = "STOCK_ISSUE",
+                quantity = quantity,
+                occurredAtUtc = Instant.now().toString(),
+                recordedByPersonId = actorPersonId,
+                sourceType = "FEEDING",
+                sourceId = reference,
+                idempotencyKey = key
+            )
+        )
+        coreDao.insertAuditLog(
+            AuditLogEntity(
+                auditId = "aud-${UUID.randomUUID()}",
+                farmId = farmId,
+                actorPersonId = actorPersonId,
+                entityType = "V3_STOCK_MOVEMENT",
+                entityId = movement.movementId,
+                action = "FEED_CONSUMPTION_ISSUED",
+                detailJson = """{"itemId":"$itemId","lotId":"$lotId","quantityBaseUnits":${movement.quantityDeltaBaseUnits}}""",
+                createdAtUtc = movement.occurredAtUtc
+            )
+        )
+        movement
+    }
+
+    suspend fun reverseMovement(command: V3StockReversalCommand): V3StockReversalCaseEntity {
+        throw PolicyViolation.C10PhysicalVerificationUnavailable()
+    }
+
+    fun observeMovements(farmId: String): Flow<List<V3StockMovementEntity>> = dao.observeMovements(farmId)
+
+    suspend fun getItemBalanceBaseUnits(farmId: String, itemId: String): Long =
+        dao.getItemBalance(farmId, itemId)
+
+    private fun hashPersistedEvidence(uriString: String): String {
+        val uri = Uri.parse(uriString)
+        require(uri.scheme == "content") { "C-10 evidence URI must use persisted content access" }
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IllegalArgumentException("C-10 evidence attachment cannot be reopened")
+        val digest = MessageDigest.getInstance("SHA-256")
+        input.use { stream ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun digest(value: String): String =
+        MessageDigest.getInstance("SHA-256").digest(value.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 }

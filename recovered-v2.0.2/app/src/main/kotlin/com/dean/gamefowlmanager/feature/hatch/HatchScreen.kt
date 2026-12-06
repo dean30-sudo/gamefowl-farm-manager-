@@ -9,8 +9,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -20,14 +20,12 @@ import com.dean.gamefowlmanager.data.local.*
 import com.dean.gamefowlmanager.data.repository.BreedingRepository
 import com.dean.gamefowlmanager.data.repository.CoreRepository
 import com.dean.gamefowlmanager.data.repository.HatchRepository
-import com.dean.gamefowlmanager.domain.policy.GfmBusinessRules
 import com.dean.gamefowlmanager.ui.components.*
 import com.dean.gamefowlmanager.ui.theme.GfmSpacing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 
@@ -36,13 +34,13 @@ data class HatchUiState(
     val hasFarm: Boolean = false,
     val farmId: String? = null,
     val activePersonId: String? = null,
-    val cohorts: List<CohortCurrentCountProjection> = emptyList(),
+    val chickEvents: List<HatchChickEventEntity> = emptyList(),
+    val birdHatchSourceLinks: List<BirdHatchSourceLinkEntity> = emptyList(),
     val eggLots: List<EggCollectionLotEntity> = emptyList(),
     val cycles: List<IncubationCycleEntity> = emptyList(),
     val assignments: List<IncubationAssignmentEntity> = emptyList(),
     val outcomes: List<HatchOutcomeEntity> = emptyList(),
     val candlingSessions: List<CandlingSessionEntity> = emptyList(),
-    val batches: List<HatchBatchEntity> = emptyList(),
     val pairings: List<PairingEntity> = emptyList()
 )
 
@@ -64,9 +62,7 @@ class HatchViewModel @Inject constructor(
     }.flatMapLatest { (farmId, personId) ->
         if (farmId == null) flowOf(null to null)
         else coreRepository.observeStaffMembers(farmId).map { staff ->
-            farmId to (staff.find { it.personId == personId && it.isActive == 1 }?.personId
-                ?: staff.firstOrNull { it.isActive == 1 }?.personId
-            )
+            farmId to staff.find { it.personId == personId && it.isActive == 1 }?.personId
         }
     }
 
@@ -74,35 +70,35 @@ class HatchViewModel @Inject constructor(
         if (farmId == null) flowOf(HatchUiState(hasFarm = false))
         else {
             val f1 = combine(
-                hatchRepository.observeCohortCounts(farmId),
+                hatchRepository.observeHatchChickEvents(farmId),
                 hatchRepository.observeEggLots(farmId),
                 hatchRepository.observeIncubationCycles(farmId)
-            ) { cohorts, lots, cycles -> Triple(cohorts, lots, cycles) }
+            ) { chickEvents, lots, cycles -> Triple(chickEvents, lots, cycles) }
 
             val f2 = combine(
                 hatchRepository.observeCandlingSessions(farmId),
-                hatchRepository.observeHatchBatches(farmId),
                 breedingRepository.observePairings(farmId)
-            ) { candling, batches, pairings -> Triple(candling, batches, pairings) }
+            ) { candling, pairings -> candling to pairings }
 
             val f3 = combine(
                 hatchRepository.observeAssignments(farmId),
-                hatchRepository.observeOutcomes(farmId)
-            ) { assignments, outcomes -> assignments to outcomes }
+                hatchRepository.observeOutcomes(farmId),
+                hatchRepository.observeBirdHatchSourceLinks(farmId)
+            ) { assignments, outcomes, links -> Triple(assignments, outcomes, links) }
 
-            combine(f1, f2, f3) { (cohorts, lots, cycles), (candling, batches, pairings), (assignments, outcomes) ->
+            combine(f1, f2, f3) { (chickEvents, lots, cycles), (candling, pairings), (assignments, outcomes, links) ->
                 HatchUiState(
                     isLoading = false,
                     hasFarm = true,
                     farmId = farmId,
                     activePersonId = personId,
-                    cohorts = cohorts,
+                    chickEvents = chickEvents,
                     eggLots = lots,
                     cycles = cycles,
                     assignments = assignments,
                     outcomes = outcomes,
                     candlingSessions = candling,
-                    batches = batches,
+                    birdHatchSourceLinks = links,
                     pairings = pairings
                 )
             }
@@ -184,54 +180,25 @@ class HatchViewModel @Inject constructor(
         }
     }
 
-    fun recordHatchBatch(
-        cycleId: String,
-        eggsSet: Int,
-        chicksHatched: Int,
-        unhatched: Int,
-        cohortLabel: String,
-        idempotencyKey: String? = null,
-        onResult: (String?) -> Unit
-    ) {
+    fun recordMortality(assignmentId: String, count: Int, note: String, idempotencyKey: String, onResult: (String?) -> Unit) {
         val state = uiState.value
         val farmId = state.farmId ?: return onResult("No active farm")
         val actorId = state.activePersonId ?: return onResult("No active operator")
         viewModelScope.launch {
             runCatching {
-                hatchRepository.recordHatchBatchWithCohort(
-                    farmId = farmId,
-                    cycleId = cycleId,
-                    eggsSet = eggsSet,
-                    chicksHatched = chicksHatched,
-                    unhatchedCount = unhatched,
-                    cohortLabel = cohortLabel,
-                    actorPersonId = actorId,
-                    idempotencyKey = idempotencyKey
-                )
-            }.onSuccess { onResult(null) }
-                .onFailure { onResult(it.message ?: "Hatch batch failed") }
-        }
-    }
-
-    fun recordMortality(cohortId: String, count: Int, note: String, onResult: (String?) -> Unit) {
-        val state = uiState.value
-        val farmId = state.farmId ?: return onResult("No active farm")
-        val actorId = state.activePersonId ?: return onResult("No active operator")
-        viewModelScope.launch {
-            runCatching {
-                hatchRepository.recordCohortCountDelta(farmId, cohortId, "MORTALITY", -kotlin.math.abs(count), note, actorId)
+                hatchRepository.recordChickMortality(farmId, assignmentId, count, note, actorId, idempotencyKey)
             }.onSuccess { onResult(null) }
                 .onFailure { onResult(it.message ?: "Mortality log failed") }
         }
     }
 
-    fun identifyChick(cohortId: String, wingBand: String, callName: String, sex: String, onResult: (String?) -> Unit) {
+    fun identifyChick(assignmentId: String, wingBand: String, callName: String, sex: String, idempotencyKey: String, onResult: (String?) -> Unit) {
         val state = uiState.value
         val farmId = state.farmId ?: return onResult("No active farm")
         val actorId = state.activePersonId ?: return onResult("No active operator")
         viewModelScope.launch {
             runCatching {
-                hatchRepository.identifyChickAsBird(farmId, cohortId, wingBand, callName, sex, actorId)
+                hatchRepository.identifyChickAsBird(farmId, assignmentId, wingBand, callName, sex, actorId, idempotencyKey)
             }.onSuccess { onResult(null) }
                 .onFailure { onResult(it.message ?: "Chick identification failed") }
         }
@@ -247,13 +214,15 @@ fun HatchScreen(
     var activeTab by remember { mutableIntStateOf(0) }
     var feedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
-    var identifyTargetCohortId by remember { mutableStateOf<String?>(null) }
-    var idWingBand by remember { mutableStateOf("") }
-    var idCallName by remember { mutableStateOf("") }
-    var idSex by remember { mutableStateOf("UNKNOWN") }
-    var mortalityTargetCohortId by remember { mutableStateOf<String?>(null) }
-    var mortalityQty by remember { mutableStateOf("1") }
-    var mortalityNote by remember { mutableStateOf("") }
+    var identifyTargetAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
+    var identifyIdempotencyKey by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var idWingBand by rememberSaveable { mutableStateOf("") }
+    var idCallName by rememberSaveable { mutableStateOf("") }
+    var idSex by rememberSaveable { mutableStateOf("UNKNOWN") }
+    var mortalityTargetAssignmentId by rememberSaveable { mutableStateOf<String?>(null) }
+    var mortalityQty by rememberSaveable { mutableStateOf("1") }
+    var mortalityNote by rememberSaveable { mutableStateOf("") }
+    var mortalityIdempotencyKey by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
 
     var eggCount by remember { mutableStateOf("") }
     var eggLocation by remember { mutableStateOf("") }
@@ -275,12 +244,6 @@ fun HatchScreen(
     var infertileTxt by remember { mutableStateOf("") }
     var earlyDeadTxt by remember { mutableStateOf("") }
 
-    var hatchEggsSet by remember { mutableStateOf("") }
-    var hatchChicks by remember { mutableStateOf("") }
-    var hatchUnhatched by remember { mutableStateOf("") }
-    var hatchCohortLabel by remember { mutableStateOf("") }
-    var isSubmittingHatch by remember { mutableStateOf(false) }
-    var hatchIdempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
 
     var pendingCycleTransition by remember { mutableStateOf<Pair<IncubationCycleEntity, String>?>(null) }
 
@@ -324,7 +287,7 @@ fun HatchScreen(
     ) {
         GfmSectionHeader(
             title = "Egg & Hatch Management",
-            subtitle = "Append-only chick_cohort_count_events ledger & atomic chick identification."
+            subtitle = "Aggregate assignment outcomes, chick mortality and individually identified Bird source links."
         )
 
         GfmSegmentTabs(
@@ -343,89 +306,77 @@ fun HatchScreen(
 
         when (activeTab) {
             0 -> {
-                if (state.cohorts.isEmpty()) {
+
+                val outcomesByAssignment = remember(state.outcomes) { state.outcomes.groupBy { it.assignmentId } }
+                val chickEventsByAssignment = remember(state.chickEvents) { state.chickEvents.groupBy { it.assignmentId } }
+                val identifiedByAssignment = remember(state.birdHatchSourceLinks) { state.birdHatchSourceLinks.groupBy { it.assignmentId } }
+                val chickAssignments = state.assignments.mapNotNull { assignment ->
+                    val outcomes = outcomesByAssignment[assignment.assignmentId].orEmpty()
+                    val hatched = outcomes.sumOf { it.hatchedCount.toLong() }
+                    if (hatched <= 0L) null else {
+                        val events = chickEventsByAssignment[assignment.assignmentId].orEmpty()
+                        Triple(assignment, hatched, hatched + events.sumOf { it.deltaCount.toLong() })
+                    }
+                }
+                if (chickAssignments.isEmpty()) {
                     GfmEmptyState(
-                        title = "No Chick Cohorts Recorded",
-                        message = "Start an incubation cycle and record a hatch batch to initialize chick cohorts."
+                        title = "No Hatched Chicks Available",
+                        message = "Record an aggregate hatched outcome against an incubation assignment. Bird records are created only when you identify individual chicks."
                     )
                 } else {
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(GfmSpacing.sm)
                     ) {
-                        items(state.cohorts, key = { it.cohortId }) { cohort ->
+                        items(chickAssignments, key = { it.first.assignmentId }) { (assignment, hatched, remaining) ->
+                            val cycleName = cycleById[assignment.cycleId]?.incubatorName ?: assignment.cycleId
+                            val sourceLot = state.eggLots.firstOrNull { it.lotId == assignment.sourceLotId }
+                            val linkedBirds = identifiedByAssignment[assignment.assignmentId].orEmpty()
                             GfmCard {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(cohort.cohortLabel, style = MaterialTheme.typography.titleMedium)
-                                    GfmStatusText(
-                                        "${cohort.currentCount} chicks remaining",
-                                        if (cohort.currentCount > 0) StatusTone.NOMINAL else StatusTone.RESTRICTED
-                                    )
+                                    Text(cycleName, style = MaterialTheme.typography.titleMedium)
+                                    GfmStatusText("$remaining unidentified chicks", if (remaining > 0L) StatusTone.NOMINAL else StatusTone.RESTRICTED)
                                 }
-                                Text("Created: ${cohort.createdAtUtc}", style = MaterialTheme.typography.bodyMedium)
+                                Text("Assignment: ${assignment.assignmentId}", style = MaterialTheme.typography.bodySmall)
+                                Text("Source: ${sourceLot?.storageLocation?.ifBlank { sourceLot.lotId.take(8) } ?: assignment.sourceLotId}", style = MaterialTheme.typography.bodySmall)
+                                Text("Hatched: $hatched · Individually identified: ${linkedBirds.size}", style = MaterialTheme.typography.bodyMedium)
                                 Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.sm)) {
-                                    Button(
-                                        onClick = {
-                                            identifyTargetCohortId = if (identifyTargetCohortId == cohort.cohortId) null else cohort.cohortId
-                                        },
-                                        enabled = cohort.currentCount > 0
-                                    ) { Text("Identify Chick -> Bird") }
-                                    OutlinedButton(
-                                        onClick = {
-                                            mortalityTargetCohortId = if (mortalityTargetCohortId == cohort.cohortId) null else cohort.cohortId
-                                        },
-                                        enabled = cohort.currentCount > 0
-                                    ) { Text("Log Mortality") }
+                                    Button(onClick = { identifyTargetAssignmentId = if (identifyTargetAssignmentId == assignment.assignmentId) null else assignment.assignmentId }, enabled = remaining > 0L) { Text("Identify Chick → Bird") }
+                                    OutlinedButton(onClick = { mortalityTargetAssignmentId = if (mortalityTargetAssignmentId == assignment.assignmentId) null else assignment.assignmentId }, enabled = remaining > 0L) { Text("Log Mortality") }
                                 }
-
-                                if (identifyTargetCohortId == cohort.cohortId) {
-                                    LaunchedEffect(cohort.cohortId) {
-                                        idWingBand = ""; idCallName = ""; idSex = "UNKNOWN"
-                                    }
+                                if (identifyTargetAssignmentId == assignment.assignmentId) {
+                                    LaunchedEffect(assignment.assignmentId) { idWingBand = ""; idCallName = ""; idSex = "UNKNOWN" }
                                     OutlinedTextField(value = idWingBand, onValueChange = { idWingBand = it }, label = { Text("New Wing Band *") }, modifier = Modifier.fillMaxWidth())
                                     OutlinedTextField(value = idCallName, onValueChange = { idCallName = it }, label = { Text("Call Name *") }, modifier = Modifier.fillMaxWidth())
                                     Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
-                                        listOf("MALE", "FEMALE", "UNKNOWN").forEach { s ->
-                                            FilterChip(selected = idSex == s, onClick = { idSex = s }, label = { Text(s) })
+                                        listOf("MALE", "FEMALE", "UNKNOWN").forEach { sexValue ->
+                                            FilterChip(selected = idSex == sexValue, onClick = { idSex = sexValue }, label = { Text(sexValue) })
                                         }
                                     }
-                                    Button(
-                                        onClick = {
-                                            viewModel.identifyChick(cohort.cohortId, idWingBand, idCallName, idSex) { err ->
-                                                if (err != null) feedback = err to true else {
-                                                    feedback = "Atomically created Bird + membership + -1 cohort event" to false
-                                                    idWingBand = ""; idCallName = ""; identifyTargetCohortId = null
-                                                }
+                                    Button(onClick = {
+                                        viewModel.identifyChick(assignment.assignmentId, idWingBand, idCallName, idSex, identifyIdempotencyKey) { err ->
+                                            if (err != null) feedback = err to true else {
+                                                feedback = "Created Bird with assignment source link and immutable identification event." to false
+                                                idWingBand = ""; idCallName = ""; identifyTargetAssignmentId = null
+                                                identifyIdempotencyKey = UUID.randomUUID().toString()
                                             }
-                                        },
-                                        enabled = idWingBand.isNotBlank() && idCallName.isNotBlank()
-                                    ) { Text("Confirm Atomic Chick Promotion") }
+                                        }
+                                    }, enabled = idWingBand.isNotBlank() && idCallName.isNotBlank()) { Text("Confirm Bird Registration") }
                                 }
-
-                                if (mortalityTargetCohortId == cohort.cohortId) {
-                                    LaunchedEffect(cohort.cohortId) {
-                                        mortalityQty = "1"; mortalityNote = ""
-                                    }
-                                    OutlinedTextField(
-                                        value = mortalityQty,
-                                        onValueChange = { mortalityQty = it },
-                                        label = { Text("Loss Count") },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    OutlinedTextField(value = mortalityNote, onValueChange = { mortalityNote = it }, label = { Text("Reason *") }, modifier = Modifier.fillMaxWidth())
-                                    Button(
-                                        onClick = {
-                                            val qty = mortalityQty.toIntOrNull() ?: 0
-                                            viewModel.recordMortality(cohort.cohortId, qty, mortalityNote) { err ->
-                                                if (err != null) feedback = err to true else {
-                                                    feedback = "Recorded cohort mortality event" to false
-                                                    mortalityNote = ""; mortalityTargetCohortId = null
-                                                }
+                                if (mortalityTargetAssignmentId == assignment.assignmentId) {
+                                    LaunchedEffect(assignment.assignmentId) { mortalityQty = "1"; mortalityNote = "" }
+                                    OutlinedTextField(value = mortalityQty, onValueChange = { mortalityQty = it }, label = { Text("Mortality Count") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                                    OutlinedTextField(value = mortalityNote, onValueChange = { mortalityNote = it }, label = { Text("Observation / Reason *") }, modifier = Modifier.fillMaxWidth())
+                                    Button(onClick = {
+                                        val qty = mortalityQty.toIntOrNull() ?: 0
+                                        viewModel.recordMortality(assignment.assignmentId, qty, mortalityNote, mortalityIdempotencyKey) { err ->
+                                            if (err != null) feedback = err to true else {
+                                                feedback = "Recorded assignment-linked chick mortality." to false
+                                                mortalityNote = ""; mortalityTargetAssignmentId = null
+                                                mortalityIdempotencyKey = UUID.randomUUID().toString()
                                             }
-                                        },
-                                        enabled = (mortalityQty.toIntOrNull() ?: 0) > 0 && mortalityNote.isNotBlank()
-                                    ) { Text("Save Mortality Ledger Entry") }
+                                        }
+                                    }, enabled = (mortalityQty.toIntOrNull() ?: 0) > 0 && mortalityNote.isNotBlank()) { Text("Save Mortality Event") }
                                 }
                             }
                         }
@@ -585,78 +536,18 @@ fun HatchScreen(
                                     }
                                 }) { Text("Save Candling Session") }
 
-                                HorizontalDivider()
-                                Text("Legacy cohort initialization (separate workflow)", style = MaterialTheme.typography.labelMedium)
-                                Text("This older hatch-batch ledger initializes a chick cohort; it is not linked to aggregate assignments/outcomes above.", style = MaterialTheme.typography.bodySmall)
-                                OutlinedTextField(value = hatchCohortLabel, onValueChange = { hatchCohortLabel = it }, label = { Text("Cohort Label *") }, modifier = Modifier.fillMaxWidth())
-                                Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
-                                    OutlinedTextField(
-                                        value = hatchEggsSet,
-                                        onValueChange = { hatchEggsSet = it },
-                                        label = { Text("Eggs Set *") },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    OutlinedTextField(
-                                        value = hatchChicks,
-                                        onValueChange = { hatchChicks = it },
-                                        label = { Text("Hatched *") },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    OutlinedTextField(
-                                        value = hatchUnhatched,
-                                        onValueChange = { hatchUnhatched = it },
-                                        label = { Text("Unhatched *") },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                val eggsSetVal = hatchEggsSet.toIntOrNull()
-                                val hatchedVal = hatchChicks.toIntOrNull()
-                                val unhatchedVal = hatchUnhatched.toIntOrNull()
-                                val countsConsistent = eggsSetVal != null && hatchedVal != null && unhatchedVal != null &&
-                                    eggsSetVal > 0 && hatchedVal >= 0 && unhatchedVal >= 0 &&
-                                    (hatchedVal + unhatchedVal <= eggsSetVal)
-                                if (hatchEggsSet.isNotBlank() && hatchChicks.isNotBlank() && hatchUnhatched.isNotBlank() && !countsConsistent) {
-                                    GfmBanner(
-                                        title = "Invalid Hatch Counts",
-                                        message = "Hatched + Unhatched cannot exceed Eggs Set, and Eggs Set must be > 0.",
-                                        tone = StatusTone.CRITICAL
-                                    )
-                                }
-                                Button(
-                                    onClick = {
-                                        isSubmittingHatch = true
-                                        viewModel.recordHatchBatch(
-                                            resolvedCycle.cycleId,
-                                            eggsSetVal ?: 0,
-                                            hatchedVal ?: 0,
-                                            unhatchedVal ?: 0,
-                                            hatchCohortLabel,
-                                            idempotencyKey = hatchIdempotencyKey
-                                        ) { err ->
-                                            isSubmittingHatch = false
-                                            if (err != null) feedback = err to true else {
-                                                feedback = "Recorded hatch batch & initialized chick cohort" to false
-                                                hatchEggsSet = ""; hatchChicks = ""; hatchUnhatched = ""; hatchCohortLabel = ""
-                                                hatchIdempotencyKey = UUID.randomUUID().toString()
-                                            }
-                                        }
-                                    },
-                                    enabled = !isSubmittingHatch && hatchCohortLabel.isNotBlank() && countsConsistent
-                                ) { Text(if (isSubmittingHatch) "Recording..." else "Record Legacy Hatch & Create Cohort") }
+
                             }
                         }
                     }
 
                     val assignedByLot = remember(state.assignments) {
                         state.assignments.groupBy { it.sourceLotId }
-                            .mapValues { (_, assignments) -> assignments.sumOf { it.quantitySet } }
+                            .mapValues { (_, assignments) -> assignments.sumOf { it.quantitySet.toLong() } }
                     }
                     val lotsWithCapacity = remember(state.eggLots, assignedByLot) {
-                        state.eggLots.map { lot -> lot to (lot.eggCount - (assignedByLot[lot.lotId] ?: 0)) }
-                            .filter { (_, remaining) -> remaining > 0 }
+                        state.eggLots.map { lot -> lot to (lot.eggCount.toLong() - (assignedByLot[lot.lotId] ?: 0L)) }
+                            .filter { (_, remaining) -> remaining > 0L }
                     }
                     val aggregateCycles = remember(state.cycles) { state.cycles.filter { it.status != "ABORTED" } }
                     val chosenLot = selectedAggregateLot?.let { selected -> lotsWithCapacity.firstOrNull { it.first.lotId == selected.lotId } }
@@ -667,8 +558,8 @@ fun HatchScreen(
                     val aggregateAssignmentsWithCapacity = remember(state.assignments, state.outcomes) {
                         state.assignments.filter { assignment ->
                             val used = state.outcomes.filter { it.assignmentId == assignment.assignmentId }
-                                .sumOf { it.hatchedCount + it.failedCount + it.infertileCount + it.unknownCount }
-                            used < assignment.quantitySet
+                                .sumOf { it.hatchedCount.toLong() + it.failedCount.toLong() + it.infertileCount.toLong() + it.unknownCount.toLong() }
+                            used < assignment.quantitySet.toLong()
                         }
                     }
                     val chosenAggregateAssignment = selectedAggregateAssignmentId?.let { id ->
@@ -716,7 +607,7 @@ fun HatchScreen(
                                         }
                                     }
                                 },
-                                enabled = requestedAssignmentQuantity > 0 && requestedAssignmentQuantity <= chosenLot.second
+                                enabled = requestedAssignmentQuantity > 0 && requestedAssignmentQuantity.toLong() <= chosenLot.second
                             ) { Text("Save Aggregate Assignment") }
                         } else {
                             Text("Add an egg collection lot with unassigned quantity and start an incubation cycle first.", style = MaterialTheme.typography.bodySmall)
@@ -737,8 +628,8 @@ fun HatchScreen(
                                 onSelected = { selectedAggregateAssignmentId = it.assignmentId }
                             )
                             val previousOutcomes = outcomesByAssignment[chosenAggregateAssignment.assignmentId].orEmpty()
-                            val usedOutcomeCount = previousOutcomes.sumOf { it.hatchedCount + it.failedCount + it.infertileCount + it.unknownCount }
-                            val remainingOutcomeCount = chosenAggregateAssignment.quantitySet - usedOutcomeCount
+                            val usedOutcomeCount = previousOutcomes.sumOf { it.hatchedCount.toLong() + it.failedCount.toLong() + it.infertileCount.toLong() + it.unknownCount.toLong() }
+                            val remainingOutcomeCount = chosenAggregateAssignment.quantitySet.toLong() - usedOutcomeCount
                             Text("Unclassified outcome capacity: $remainingOutcomeCount eggs", style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)) {
                                 OutlinedTextField(value = aggregateHatched, onValueChange = { aggregateHatched = it }, label = { Text("Hatched") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
@@ -750,7 +641,7 @@ fun HatchScreen(
                             }
                             OutlinedTextField(value = aggregateOutcomeNote, onValueChange = { aggregateOutcomeNote = it }, label = { Text("Observation note (optional)") }, modifier = Modifier.fillMaxWidth())
                             val aggregateCounts = listOf(aggregateHatched, aggregateFailed, aggregateInfertile, aggregateUnknown).map { it.toIntOrNull() ?: 0 }
-                            val aggregateTotal = aggregateCounts.sum()
+                            val aggregateTotal = aggregateCounts.sumOf { it.toLong() }
                             Button(
                                 onClick = {
                                     viewModel.recordAggregateOutcome(
@@ -780,24 +671,6 @@ fun HatchScreen(
                                 outcomes.forEach { outcome ->
                                     Text("${outcome.hatchedCount} hatched Â· ${outcome.failedCount} failed Â· ${outcome.infertileCount} infertile Â· ${outcome.unknownCount} unknown Â· ${outcome.recordedAtUtc.take(10)}", style = MaterialTheme.typography.bodySmall)
                                 }
-                            }
-                        }
-                    }
-
-                    if (state.batches.isNotEmpty()) {
-                        Text("Recorded Hatch Batches (${state.batches.size})", style = MaterialTheme.typography.titleMedium)
-                        state.batches.forEach { batch ->
-                            val rate = GfmBusinessRules.calculateHatchRatePercent(batch.chicksHatched, batch.eggsSet)
-                            val incName = cycleById[batch.cycleId]?.incubatorName ?: batch.cycleId
-                            GfmCard {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Batch Â· $incName", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                                    GfmStatusText("${String.format(Locale.US, "%.1f", rate)}% Hatch", StatusTone.NOMINAL)
-                                }
-                                Text(
-                                    "Eggs set: ${batch.eggsSet} Â· Hatched: ${batch.chicksHatched} Â· Unhatched: ${batch.unhatchedCount}",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
-                                )
                             }
                         }
                     }

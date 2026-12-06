@@ -10,12 +10,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dean.gamefowlmanager.R
 import com.dean.gamefowlmanager.ui.components.*
 import com.dean.gamefowlmanager.ui.theme.GfmRadius
 import com.dean.gamefowlmanager.ui.theme.GfmSpacing
@@ -28,6 +30,7 @@ fun HomeScreen(
     onNavigateHatch: () -> Unit,
     onNavigateHealth: () -> Unit,
     onNavigateInventory: () -> Unit,
+    onNavigateFeeding: () -> Unit,
     onNavigateReports: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -249,8 +252,8 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.spacedBy(GfmSpacing.md)
         ) {
             GfmStatTile(
-                label = "Cohort Chicks",
-                value = state.chickCohortCount.toString(),
+                label = "Unidentified Chicks",
+                value = state.unidentifiedChickCount.toString(),
                 supporting = "${state.activeIncubationCount} incubating · ${String.format(Locale.US, "%.1f", state.hatchRatePercent)}% hatch",
                 tone = StatusTone.NOMINAL,
                 modifier = Modifier.weight(1f)
@@ -302,7 +305,7 @@ fun HomeScreen(
                 PipelineMetric("Active Cycles", state.activeIncubationCount.toString(), Modifier.weight(1f))
                 PipelineMetric("Fertility", "${String.format(Locale.US, "%.1f", state.candlingFertilityPercent)}%", Modifier.weight(1f))
                 PipelineMetric("Hatch Rate", "${String.format(Locale.US, "%.1f", state.hatchRatePercent)}%", Modifier.weight(1f))
-                PipelineMetric("Batches", state.completedBatchCount.toString(), Modifier.weight(1f))
+                PipelineMetric("Fully Classified", state.completedAssignmentCount.toString(), Modifier.weight(1f))
             }
         }
 
@@ -323,6 +326,7 @@ fun HomeScreen(
             ) {
                 QuickActionButton("Health", Icons.Outlined.MedicalServices, onNavigateHealth, Modifier.weight(1f))
                 QuickActionButton("Stock", Icons.Outlined.Inventory2, onNavigateInventory, Modifier.weight(1f))
+                QuickActionButton(stringResource(R.string.module_feeding), Icons.Outlined.Restaurant, onNavigateFeeding, Modifier.weight(1f))
             }
             OutlinedButton(
                 onClick = onNavigateReports,
@@ -376,7 +380,7 @@ fun HomeScreen(
         }
 
         // 9. Empty State vs Module Record Distribution Chart
-        if (state.birdCount == 0 && state.pairingCount == 0 && state.chickCohortCount == 0 && state.inventoryItemCount == 0) {
+        if (state.birdCount == 0 && state.pairingCount == 0 && state.unidentifiedChickCount == 0 && state.inventoryItemCount == 0) {
             GfmEmptyState(
                 title = "No Farm Records Recorded Yet",
                 message = "Statistics remain at zero until you record birds, pairings, hatches, health cases, or stock.",
@@ -389,7 +393,7 @@ fun HomeScreen(
                 bars = listOf(
                     "Registered Birds" to state.birdCount,
                     "Pairings" to state.pairingCount,
-                    "Cohort Chicks" to state.chickCohortCount,
+                    "Unidentified Chicks" to state.unidentifiedChickCount.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                     "Open Health" to state.openHealthCaseCount,
                     "Inventory SKUs" to state.inventoryItemCount,
                 )

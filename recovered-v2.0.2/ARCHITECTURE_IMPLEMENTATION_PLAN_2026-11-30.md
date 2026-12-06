@@ -1,5 +1,7 @@
 # GFM v2.0.2 Architecture Implementation Plan — 2026-11-30
 
+> **Status note (2026-12-05):** This is a historical architecture plan dated 2026-11-30. It describes the earlier Room v2 state and must not be read as the current branch inventory. The active Android project is `recovered-v2.0.2/`, Room is now declared version 5, and migrations 1→2→3→4→5 plus integer stock and assignment-linked Hatch changes are present in source. Current acceptance gaps and security gates are recorded in `README.md`, `PROJECT_HANDOVER.md`, `GFM_V3_ROOM_MIGRATION_INTEGRATION.md`, and the repository-root `AI_STUDIO_FINAL_COMPLETION_PROMPT.md`. Verify code directly; do not infer that the old plan's phase status is current.
+>
 ## Current verified architecture
 
 Compose Screens

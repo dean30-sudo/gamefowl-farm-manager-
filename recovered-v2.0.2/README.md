@@ -1,11 +1,39 @@
-# Gamefowl Farm Manager v2.0.2 (repaired work copy)
+# Gamefowl Farm Manager v2.0.2 — Reconstructed Room v5 successor
 
-This continues the owner-supplied repaired Android project; it is not a greenfield replacement. The exact input ZIP was preserved byte-for-byte outside this source tree. The app remains Kotlin, Jetpack Compose, Room, Hilt/KSP, and offline-first. V1 scope exclusions remain: no Finance, farm assets/structures/maps/maintenance, cloud sync/accounts/subscriptions/billing, or per-egg CRUD. Feeding is intended as observation only, without stock deduction. The aggregate incubation assignment and hatch outcome APIs are now wired to the Hatch UI; the legacy cohort workflow remains separately labeled.
+This directory is the active Android Gradle project for the GFM development branch. Run all Gradle commands from this directory. The repository-root `app/`, `core/`, `data/`, `domain/` and `feature/` directories are an earlier architecture scaffold, not the active application.
 
-## Current verification status
+## Source identity
 
-A reproducible Gradle 8.13 wrapper and an official-source Android SDK provisioning script are included. `assembleDebug` completed successfully, the Room/KSP-backed Kotlin source and Android instrumentation-test sources compiled, and the SQLite contract suite passed 7/7. The Gradle JVM unit-test task succeeds but is `NO-SOURCE` (zero JVM unit tests exist). The connected instrumentation task did not start any tests: the software emulator was still booting and Android rejected APK installation. Thus fresh Room creation, real Room migration execution/rollback, app launch, and visual UI checks remain unverified.
+- Development branch: `feature/gfm-v3-room-migration-integration`
+- Draft PR: https://github.com/dean30-sudo/gamefowl-farm-manager-/pull/3
+- Source baseline: recovered GFM v2.0.2 Room source.
+- Current source: reconstructed successor with Room schema version 5. It is not claimed to be a byte-for-byte recovered historical v3 source tree.
+- Original uploaded archives and the default GitHub branch remain unchanged.
 
-See [`REPAIR_VERIFICATION.md`](REPAIR_VERIFICATION.md) for commands, APK metadata, checksums, precise test results, emulator failure evidence, and outstanding risks. See [`tools/BUILD_INSTRUCTIONS.md`](tools/BUILD_INSTRUCTIONS.md) for portable toolchain provisioning/build steps.
+## Implemented source areas
 
-The produced APK is debug-signed and debuggable; it is not a release artifact. Release signing remains user-controlled. No deployment or publishing was performed.
+- Kotlin, Jetpack Compose, Material 3, Hilt/KSP, Navigation Compose and Coroutines/Flow.
+- Room v5 with explicit migration chain 1→2→3→4→5 and no destructive fallback.
+- Integer stock ledger using SQLite INTEGER / Kotlin Long base units; legacy REAL history is preserved.
+- Explicit feed stock issue is separate from feeding observations.
+- Aggregate incubation assignments/outcomes and assignment-linked chick mortality/Bird provenance.
+- Farm/operator session validation, C-07 database-owned successor creation and audit history.
+- Burmese/English locale configuration and resource folders; complete resource parity and runtime checks are not yet proven.
+
+## Current validation state
+
+- Uploaded Room v2.0.2 baseline: v3 SQL generator executed and Python SQLite contract suite passed 14/14 in the current session. This validates the uploaded baseline contract only, not every later branch change.
+- Feature-branch source/SQLite suites: CI workflow exists, but recent runs failed before assigning a runner (runner ID 0, empty steps, no downloadable logs). These runs do not establish source-test failures or passes.
+- Current Room v5 schema export: only schema 2.json is currently tracked. Generate, inspect and commit the required schema exports.
+- Full populated Room v2→v5 migration execution on an Android emulator/device: NOT VERIFIED.
+- Gradle build of the current feature-branch head: NOT VERIFIED in this session.
+- JVM/Room/UI/device/accessibility tests: inspect actual reports; do not infer execution from test-source compilation.
+
+## Release and security gates
+
+- V3 stock reversal (labelled C-10 in branch documentation) retains its evidence schema and historical audit trail, but new posting is now blocked at UI, repository and SQLite layers. Local actor IDs do not prove distinct humans; owner approval of independent identity, credential verification and re-authentication is still required. This is separate from the owner-confirmed C10 multi-owner requirement.
+- Backup/Restore is not a completed feature. Encryption library, KDF parameters, passphrase-loss behavior, staging, rollback and runtime tests remain required; security-sensitive choices require approval.
+- Dedicated Feeding and Settings routes are implemented. The Feeding workflow has paired Burmese/English resources for its labels, stages, warnings and feedback. Full-app Burmese/English parity, accessibility, runtime UI, migration parity and final product acceptance remain outstanding.
+- The APK previously delivered with the recovered v2.0.2 baseline is debug-signed and is not a release artifact. Do not reuse it as evidence of a current Room v5 build.
+
+See `GFM_V3_ROOM_MIGRATION_INTEGRATION.md`, `PROJECT_HANDOVER.md` and the repository-root `AI_STUDIO_FINAL_COMPLETION_PROMPT.md` for current handoff requirements.

@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dean.gamefowlmanager.data.local.*
 import com.dean.gamefowlmanager.data.repository.*
-import com.dean.gamefowlmanager.domain.policy.FarmRole
 import com.dean.gamefowlmanager.domain.policy.GfmBusinessRules
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,8 +28,8 @@ data class HomeUiState(
     val pairingCount: Int = 0,
     val activePairingCount: Int = 0,
     val activeIncubationCount: Int = 0,
-    val completedBatchCount: Int = 0,
-    val chickCohortCount: Int = 0,
+    val completedAssignmentCount: Int = 0,
+    val unidentifiedChickCount: Long = 0L,
     val hatchRatePercent: Double = 0.0,
     val candlingFertilityPercent: Double = 0.0,
     val openHealthCaseCount: Int = 0,
@@ -73,8 +72,6 @@ class HomeViewModel @Inject constructor(
         } else {
             coreRepository.observeStaffMembers(farm.farmId).map { staff ->
                 val resolvedPerson = staff.find { it.personId == personId && it.isActive == 1 }?.personId
-                    ?: staff.firstOrNull { it.role == FarmRole.FARM_OWNER.name && it.isActive == 1 }?.personId
-                    ?: staff.firstOrNull { it.isActive == 1 }?.personId
                 ResolvedFarmContext(farms, farm, resolvedPerson, staff)
             }
         }
@@ -93,14 +90,18 @@ class HomeViewModel @Inject constructor(
                 birdRepository.observeBirdEffectiveStatuses(farmId)
             ) { birds, birdStatuses -> birds to birdStatuses }
 
+            val hatchSourceFlow = combine(
+                hatchRepository.observeAssignments(farmId),
+                hatchRepository.observeOutcomes(farmId),
+                hatchRepository.observeHatchChickEvents(farmId)
+            ) { assignments, outcomes, chickEvents -> Triple(assignments, outcomes, chickEvents) }
             val hatchBreedingFlow = combine(
                 breedingRepository.observePairings(farmId),
                 hatchRepository.observeIncubationCycles(farmId),
                 hatchRepository.observeCandlingSessions(farmId),
-                hatchRepository.observeHatchBatches(farmId),
-                hatchRepository.observeCohortCounts(farmId)
-            ) { pairings, cycles, candling, batches, cohorts ->
-                HatchBreedingSnapshot(pairings, cycles, candling, batches, cohorts)
+                hatchSourceFlow
+            ) { pairings, cycles, candling, hatchSource ->
+                HatchBreedingSnapshot(pairings, cycles, candling, hatchSource.first, hatchSource.second, hatchSource.third)
             }
 
             val careAndSupplyFlow = combine(
@@ -113,8 +114,15 @@ class HomeViewModel @Inject constructor(
             }
 
             combine(birdFlow, hatchBreedingFlow, careAndSupplyFlow) { (birds, birdStatuses), ops, care ->
-                val totalEggsSet = ops.batches.sumOf { it.eggsSet }
-                val totalHatched = ops.batches.sumOf { it.chicksHatched }
+                val totalEggsSet = ops.assignments.sumOf { it.quantitySet.toLong() }
+                val totalHatched = ops.outcomes.sumOf { it.hatchedCount.toLong() }
+                val unidentifiedChicks = totalHatched + ops.chickEvents.sumOf { it.deltaCount.toLong() }
+                val classifiedByAssignment = ops.outcomes.groupBy { it.assignmentId }
+                val completedAssignments = ops.assignments.count { assignment ->
+                    classifiedByAssignment[assignment.assignmentId].orEmpty().sumOf {
+                        it.hatchedCount.toLong() + it.failedCount.toLong() + it.infertileCount.toLong() + it.unknownCount.toLong()
+                    } >= assignment.quantitySet.toLong()
+                }
                 val totalFertile = ops.candling.sumOf { it.fertileCount }
                 val totalInfertile = ops.candling.sumOf { it.infertileCount }
                 val totalEarlyDead = ops.candling.sumOf { it.earlyDeadCount }
@@ -136,8 +144,8 @@ class HomeViewModel @Inject constructor(
                     pairingCount = ops.pairings.size,
                     activePairingCount = ops.pairings.count { it.status == "IN_PROGRESS" || it.status == "PLANNED" },
                     activeIncubationCount = ops.cycles.count { it.status == "ACTIVE" || it.status == "LOCKDOWN" },
-                    completedBatchCount = ops.batches.size,
-                    chickCohortCount = ops.cohorts.sumOf { it.currentCount },
+                    completedAssignmentCount = completedAssignments,
+                    unidentifiedChickCount = unidentifiedChicks,
                     hatchRatePercent = GfmBusinessRules.calculateHatchRatePercent(totalHatched, totalEggsSet),
                     candlingFertilityPercent = GfmBusinessRules.calculateFertilityRatePercent(
                         totalFertile,
@@ -168,11 +176,12 @@ class HomeViewModel @Inject constructor(
         val target = uiState.value.allFarms.find { it.farmId == farmId } ?: return
         viewModelScope.launch {
             val staff = coreRepository.observeStaffMembers(target.farmId).first()
-            val ownerOrFirst = staff.firstOrNull { it.role == FarmRole.FARM_OWNER.name && it.isActive == 1 }?.personId
-                ?: staff.firstOrNull { it.isActive == 1 }?.personId
-            if (ownerOrFirst != null) {
-                sessionManager.setSession(target.farmId, ownerOrFirst)
-            }
+            val currentPersonId = sessionManager.session.value.personId
+            val retainedOperator = staff.find {
+                it.personId == currentPersonId && it.isActive == 1
+            }?.personId
+            // Selecting a farm must not silently select another human operator.
+            sessionManager.setSession(target.farmId, retainedOperator)
         }
     }
 
@@ -206,8 +215,9 @@ class HomeViewModel @Inject constructor(
         val pairings: List<PairingEntity>,
         val cycles: List<IncubationCycleEntity>,
         val candling: List<CandlingSessionEntity>,
-        val batches: List<HatchBatchEntity>,
-        val cohorts: List<CohortCurrentCountProjection>
+        val assignments: List<IncubationAssignmentEntity>,
+        val outcomes: List<HatchOutcomeEntity>,
+        val chickEvents: List<HatchChickEventEntity>
     )
 
     private data class CareSupplySnapshot(
