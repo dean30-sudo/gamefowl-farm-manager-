@@ -352,10 +352,11 @@ class InventoryViewModel @Inject constructor(
 @Composable
 fun InventoryScreen(
     onNavigateHome: () -> Unit,
+    initialTab: Int = 0,
     viewModel: InventoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var activeTab by remember { mutableIntStateOf(0) }
+    var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
     var feedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
     // Tab 0: Catalog & Lots
