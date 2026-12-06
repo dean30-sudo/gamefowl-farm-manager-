@@ -14,7 +14,7 @@ Continue the GFM Android app to a verified release candidate in Google AI Studio
 - Draft PR: https://github.com/dean30-sudo/gamefowl-farm-manager-/pull/3
 - Active Android project root: `recovered-v2.0.2/`
 - Code checkpoint with the feed idempotency fix and source guard: `29508f0c0a9799453e59cec44c731de69b494145`
-- Latest implementation checkpoint before this status update: `8fc2d5e6da39959c9a654df9d943230d8bd77eb1`. This status-file commit advances the branch again; import the live branch head from GitHub and report its exact SHA.
+- Latest implementation checkpoint before this status update: `1622e2a15f0547f19917b6b6e54f01ad11ecbef0`. This status-file commit advances the branch again; import the live branch head from GitHub and report its exact SHA.
 - PR #3 remains open, Draft and unmerged. Default branch is unchanged.
 
 **Important project-root distinction:** The repository-root `app/`, `core/`, `data/`, `domain/` and `feature/` directories are an earlier architecture scaffold. The active Android Gradle project is `recovered-v2.0.2/`. AI Studio must run Gradle from that directory and must not silently merge the scaffold into the app.
@@ -75,9 +75,10 @@ Changes committed to the development branch after the previous status snapshot:
 - Added a dedicated Feeding destination. Home quick launch and More module hub navigate to it; it opens the existing Inventory screen directly on tab index 2, preserving the distinction between feeding observations and explicit stock issue.
 - Split Settings from the More module hub into its own reachable `more/settings` route. Appearance, language, active operator and offline-data/security-gate settings are now presented on SettingsScreen.
 - Added English and Burmese resource labels for the new routes and the reversal security gate.
-- Disabled new V3 stock reversal posting at three layers: UI action, repository entry point and SQLite BEFORE INSERT trigger. Historical reversal records are not deleted or rewritten.
+- Disabled new V3 stock reversal posting at three layers: UI (the inactive form and evidence picker were removed), repository entry point and SQLite BEFORE INSERT trigger. Historical reversal records are not deleted or rewritten.
 - Added a Room instrumentation test for the fresh-database V3 reversal trigger and refactored the Room factory so production and instrumentation use the same callbacks. Added source guards for dedicated routes, fail-closed reversal and Burmese/English Feeding resource parity.
-- Localized the Feeding workflow labels, stage names, hints, warnings, validation messages, success feedback and history labels with 35 paired English/Burmese resource keys. This does not yet prove full-app localization parity.
+- Localized the Feeding workflow labels, stage names, hints, warnings, validation messages, success feedback and history labels with 35 paired English/Burmese resource keys. Added paired reversal-gate/history labels and clarified the Backup/Restore approval gate. This does not yet prove full-app localization parity.
+- Renamed the v3→v4 reversal instrumentation fixture to make clear that it validates historical migration/schema behavior, not permission to post reversals in the current app. README and integration notes now state the current fail-closed behavior.
 - No Gradle build, unit/instrumentation test, emulator/runtime test or APK generation was run; the owner requested build/runtime testing later. The added instrumentation/source guards are authored but not executed.
 - Backup/Restore remains intentionally unavailable pending an approved encryption/KDF/library/parameter and passphrase-loss policy.
 
