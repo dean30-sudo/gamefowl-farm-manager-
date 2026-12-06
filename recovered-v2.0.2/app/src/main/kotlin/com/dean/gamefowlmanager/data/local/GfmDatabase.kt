@@ -668,6 +668,8 @@ object GfmSchemaContract {
 object V3StockSchemaContract {
     fun install(db: SupportSQLiteDatabase) {
         db.execSQL("DROP TRIGGER IF EXISTS trg_v3_stock_movement_sign_guard")
+        // Replace the old trigger definition on every open so existing installs receive the aggregate guard.
+        db.execSQL("DROP TRIGGER IF EXISTS trg_v3_stock_no_negative_balance")
         val statements = listOf(
             """
             CREATE TRIGGER IF NOT EXISTS trg_v3_stock_movements_append_only_update
@@ -728,16 +730,15 @@ object V3StockSchemaContract {
             WHEN NEW.quantity_delta_base_units < 0
             BEGIN
                 SELECT CASE
+                    WHEN COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements
+                                   WHERE farm_id=NEW.farm_id AND item_id=NEW.item_id),0)
+                         + NEW.quantity_delta_base_units < 0
+                        THEN RAISE(ABORT, 'Stock item balance cannot become negative')
                     WHEN NEW.lot_id IS NOT NULL AND
                       COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements
                                 WHERE farm_id=NEW.farm_id AND lot_id=NEW.lot_id),0)
                       + NEW.quantity_delta_base_units < 0
-                      THEN RAISE(ABORT, 'Stock lot balance cannot become negative')
-                    WHEN NEW.lot_id IS NULL AND
-                      COALESCE((SELECT SUM(quantity_delta_base_units) FROM v3_stock_movements
-                                WHERE farm_id=NEW.farm_id AND item_id=NEW.item_id),0)
-                      + NEW.quantity_delta_base_units < 0
-                      THEN RAISE(ABORT, 'Stock item balance cannot become negative')
+                        THEN RAISE(ABORT, 'Stock lot balance cannot become negative')
                     WHEN NEW.lot_id IS NOT NULL AND EXISTS(
                       SELECT 1 FROM v3_inventory_lots l
                       WHERE l.farm_id=NEW.farm_id AND l.lot_id=NEW.lot_id
