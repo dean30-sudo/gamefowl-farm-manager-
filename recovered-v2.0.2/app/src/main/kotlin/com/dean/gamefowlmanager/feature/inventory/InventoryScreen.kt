@@ -725,18 +725,19 @@ fun InventoryScreen(
                     GfmCard {
                         Text(stringResource(R.string.feed_formulation_create_title), style = MaterialTheme.typography.titleMedium)
                         OutlinedTextField(value = formName, onValueChange = { formName = it }, label = { Text(stringResource(R.string.feed_formulation_name_hint)) }, modifier = Modifier.fillMaxWidth())
+                        val feedStageLabels = mapOf(
+                            "CHICK" to stringResource(R.string.feed_stage_chick),
+                            "GROWER" to stringResource(R.string.feed_stage_grower),
+                            "BREEDER" to stringResource(R.string.feed_stage_breeder),
+                            "CONDITIONING" to stringResource(R.string.feed_stage_conditioning)
+                        )
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(GfmSpacing.xs)
                         ) {
                             listOf("CHICK", "GROWER", "BREEDER", "CONDITIONING").forEach { stage ->
-                                val stageLabel = when (stage) {
-                                    "CHICK" -> stringResource(R.string.feed_stage_chick)
-                                    "GROWER" -> stringResource(R.string.feed_stage_grower)
-                                    "BREEDER" -> stringResource(R.string.feed_stage_breeder)
-                                    else -> stringResource(R.string.feed_stage_conditioning)
-                                }
-                                FilterChip(selected = formStage == stage, onClick = { formStage = stage }, label = { Text(stageLabel) })
+                                FilterChip(selected = formStage == stage, onClick = { formStage = stage },
+                                    label = { Text(feedStageLabels.getValue(stage)) })
                             }
                         }
                         OutlinedTextField(value = formIngredients, onValueChange = { formIngredients = it }, label = { Text(stringResource(R.string.feed_formulation_ingredients_hint)) }, modifier = Modifier.fillMaxWidth())
