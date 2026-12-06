@@ -309,12 +309,36 @@ class RecoveredV2SafetyGuards(unittest.TestCase):
         self.assertIn("activeUnidentifiedChicks", reports)
         self.assertIn("unidentifiedChicks", reports)
 
-    def test_feeding_copy_matches_observation_only_behavior(self):
+    def test_feeding_copy_matches_observation_only_behavior_and_localizes(self):
         inventory = (KOTLIN / "feature/inventory/InventoryScreen.kt").read_text(encoding="utf-8")
+        english = (ROOT / "app/src/main/res/values/strings.xml").read_text(encoding="utf-8")
+        burmese = (ROOT / "app/src/main/res/values-my/strings.xml").read_text(encoding="utf-8")
         self.assertIn("R.string.feeding_observation_title", inventory)
         self.assertIn("R.string.feeding_observation_record", inventory)
         self.assertNotIn("Record Feeding & Deduct", inventory)
         self.assertNotIn("Deduct Stock", inventory)
+        feeding_keys = (
+            "feeding_observation_only_title", "feeding_observation_only_message",
+            "feed_formulation_create_title", "feed_formulation_name_hint",
+            "feed_formulation_ingredients_hint", "feed_stage_chick", "feed_stage_grower",
+            "feed_stage_breeder", "feed_stage_conditioning", "feed_formulation_save",
+            "feed_formulation_saved_format", "feeding_observation_title",
+            "feeding_observation_prerequisite", "feeding_formulation_label",
+            "feeding_source_lot_label", "feeding_quantity_fed_label",
+            "feeding_observation_record", "feeding_observation_saved",
+            "feed_stock_issue_title", "feed_stock_issue_separate_title",
+            "feed_stock_issue_separate_message", "feed_item_create_prerequisite",
+            "feed_item_label", "feed_lot_create_prerequisite", "feed_lot_label",
+            "feed_available_format", "feed_actual_quantity_issued_format",
+            "feed_reference_label", "feed_issue_quantity_positive_error",
+            "feed_issue_reference_required_error", "feed_issue_confirm",
+            "feed_issue_posted", "feeding_history_count_format",
+            "feeding_history_quantity_format", "feeding_history_lot_format",
+        )
+        for key in feeding_keys:
+            with self.subTest(key=key):
+                self.assertIn(f'name="{key}"', english)
+                self.assertIn(f'name="{key}"', burmese)
 
 
 
