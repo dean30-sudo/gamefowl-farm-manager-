@@ -31,9 +31,9 @@ This directory is the active Android Gradle project for the GFM development bran
 
 ## Release and security gates
 
-- C-10 has an evidence-backed integer-ledger implementation in the branch, but local actor IDs do not prove distinct humans. The owner security decision remains an approval gate; keep posting disabled unless approved identity, re-authentication and separation controls are enforced at UI, repository and database layers.
+- V3 stock reversal (labelled C-10 in branch documentation) retains its evidence schema and historical audit trail, but new posting is now blocked at UI, repository and SQLite layers. Local actor IDs do not prove distinct humans; owner approval of independent identity, credential verification and re-authentication is still required. This is separate from the owner-confirmed C10 multi-owner requirement.
 - Backup/Restore is not a completed feature. Encryption library, KDF parameters, passphrase-loss behavior, staging, rollback and runtime tests remain required; security-sensitive choices require approval.
-- Burmese/English parity, Settings/Feeding navigation completeness, accessibility, runtime UI, migration parity and final product acceptance remain outstanding.
+- Dedicated Feeding and Settings routes are implemented. The Feeding workflow has paired Burmese/English resources for its labels, stages, warnings and feedback. Full-app Burmese/English parity, accessibility, runtime UI, migration parity and final product acceptance remain outstanding.
 - The APK previously delivered with the recovered v2.0.2 baseline is debug-signed and is not a release artifact. Do not reuse it as evidence of a current Room v5 build.
 
 See `GFM_V3_ROOM_MIGRATION_INTEGRATION.md`, `PROJECT_HANDOVER.md` and the repository-root `AI_STUDIO_FINAL_COMPLETION_PROMPT.md` for current handoff requirements.
