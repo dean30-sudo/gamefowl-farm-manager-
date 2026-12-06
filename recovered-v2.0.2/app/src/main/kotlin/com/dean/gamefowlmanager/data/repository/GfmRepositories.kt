@@ -1937,9 +1937,7 @@ class V3StockRepository @Inject constructor(
     }
 
     suspend fun reverseMovement(command: V3StockReversalCommand): V3StockReversalCaseEntity {
-        throw IllegalStateException(
-            "V3 stock reversal is disabled pending explicit product-owner approval of independent actor verification and re-authentication."
-        )
+        throw PolicyViolation.C10PhysicalVerificationUnavailable()
     }
 
     fun observeMovements(farmId: String): Flow<List<V3StockMovementEntity>> = dao.observeMovements(farmId)
